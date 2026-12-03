@@ -1,0 +1,309 @@
+{
+  "oomm_version": 1,
+  "initialized": false,
+  "project": {
+    "name": "",
+    "description": "",
+    "type": "",
+    "stack": "",
+    "codebase": "existing"
+  },
+  "process": {
+    "preset": "standard",
+    "tiers": {
+      "initiative": [
+        "discovery",
+        "requirement",
+        "plan",
+        "breakdown",
+        "delivery",
+        "outcome",
+        "retro"
+      ],
+      "feature": [
+        "requirement",
+        "spec",
+        "plan",
+        "impl-plan",
+        "implement",
+        "review",
+        "security",
+        "qa",
+        "release",
+        "deploy",
+        "monitor",
+        "retro"
+      ],
+      "bug": [
+        "requirement",
+        "plan",
+        "impl-plan",
+        "implement",
+        "review",
+        "security",
+        "qa",
+        "release",
+        "deploy",
+        "monitor",
+        "retro"
+      ],
+      "tech": [
+        "requirement",
+        "plan",
+        "impl-plan",
+        "implement",
+        "review",
+        "security",
+        "qa",
+        "release",
+        "deploy",
+        "monitor",
+        "retro"
+      ],
+      "hotfix": [
+        "requirement",
+        "plan",
+        "implement",
+        "review",
+        "security",
+        "qa",
+        "release",
+        "deploy",
+        "monitor",
+        "retro"
+      ],
+      "spike": [
+        "requirement",
+        "spike"
+      ],
+      "test": [
+        "requirement",
+        "implement",
+        "review",
+        "qa"
+      ],
+      "trivial": [
+        "implement",
+        "review",
+        "release"
+      ]
+    },
+    "gates": [
+      "discovery",
+      "spec",
+      "plan",
+      "breakdown",
+      "impl-plan",
+      "release"
+    ],
+    "path_rules": {
+      "test": ""
+    },
+    "expedite_tiers": [
+      "hotfix"
+    ],
+    "approvals_via_pr": false
+  },
+  "team": {
+    "mode": "solo",
+    "roles": [
+      "product-owner",
+      "business-analyst",
+      "tech-lead",
+      "developer",
+      "qa",
+      "devops"
+    ],
+    "members": [],
+    "approvers": {
+      "discovery": [
+        "product-owner"
+      ],
+      "spec": [
+        "product-owner",
+        "business-analyst"
+      ],
+      "plan": [
+        "tech-lead"
+      ],
+      "breakdown": [
+        "product-owner",
+        "tech-lead"
+      ],
+      "impl-plan": [
+        "tech-lead",
+        "developer"
+      ],
+      "qa": [
+        "qa"
+      ],
+      "release": [
+        "tech-lead",
+        "product-owner"
+      ]
+    },
+    "phase_owners": {
+      "discovery": "product-owner",
+      "requirement": "business-analyst",
+      "spec": "business-analyst",
+      "plan": "tech-lead",
+      "breakdown": "product-owner",
+      "impl-plan": "developer",
+      "implement": "developer",
+      "spike": "developer",
+      "review": "developer",
+      "security": "developer",
+      "qa": "qa",
+      "release": "tech-lead",
+      "delivery": "product-owner",
+      "deploy": "devops",
+      "monitor": "devops",
+      "outcome": "product-owner",
+      "retro": "tech-lead"
+    }
+  },
+  "commands": {
+    "install": "",
+    "run": "",
+    "build": "",
+    "test": "",
+    "test_integration": "",
+    "coverage": "",
+    "coverage_min": 85,
+    "lint": "",
+    "format": "",
+    "typecheck": "",
+    "sast": "",
+    "dependency_audit": "",
+    "secrets_scan": "",
+    "licence_check": ""
+  },
+  "source_control": {
+    "default_branch": "main",
+    "branch_names": {
+      "feature": "feature/<id>",
+      "bug": "fix/<id>",
+      "tech": "chore/<id>",
+      "hotfix": "hotfix/<id>",
+      "spike": "spike/<id>",
+      "trivial": "chore/<id>",
+      "initiative": "initiative/<id>",
+      "test": "test/<id>"
+    },
+    "commit_convention": "Conventional Commits",
+    "ai_may_commit": false,
+    "ai_may_open_pr": false,
+    "versioning": "SemVer; CHANGELOG.md updated in each PR; the developer bumps the version",
+    "records_direct_to_default": false
+  },
+  "release": {
+    "model": "continuous",
+    "environments": [
+      "dev",
+      "staging",
+      "prod"
+    ],
+    "deployed_by": "CI/CD pipeline",
+    "ai_may_deploy": [],
+    "watch_window": "24h"
+  },
+  "observability": {
+    "dashboards": "",
+    "logs": "",
+    "alerts": "",
+    "error_tracker": ""
+  },
+  "tracker": {
+    "type": "none",
+    "project_key": "",
+    "url": "",
+    "comments": true,
+    "statuses": {},
+    "types": {}
+  },
+  "knowledge": {
+    "stale_after_days": 90,
+    "codeowners": false
+  },
+  "tools": {
+    "enabled": [
+      "claude",
+      "copilot",
+      "cursor",
+      "codex",
+      "gemini",
+      "antigravity",
+      "devin",
+      "kiro"
+    ]
+  },
+  "models": {
+    "routing": "auto",
+    "phases": {
+      "discovery": "deep",
+      "requirement": "standard",
+      "spec": "deep",
+      "plan": "deep",
+      "breakdown": "deep",
+      "impl-plan": "deep",
+      "spike": "deep",
+      "implement": "standard",
+      "review": "deep",
+      "security": "deep",
+      "qa": "standard",
+      "release": "standard",
+      "delivery": "light",
+      "deploy": "standard",
+      "monitor": "light",
+      "outcome": "standard",
+      "retro": "standard"
+    },
+    "skills": {
+      "oomm-intake": "standard",
+      "oomm-status": "light",
+      "oomm-sync": "standard",
+      "oomm-knowledge": "standard",
+      "oomm-init": "standard"
+    },
+    "agents": {
+      "author": "deep",
+      "investigator": "deep",
+      "reviewer": "deep",
+      "security-reviewer": "deep",
+      "qa": "standard",
+      "runner": "light"
+    },
+    "effort": {
+      "deep": "high",
+      "standard": "medium",
+      "light": "low"
+    },
+    "tools": {
+      "claude": {
+        "deep": "opus",
+        "standard": "sonnet",
+        "light": "haiku"
+      },
+      "antigravity": {
+        "deep": "pro",
+        "standard": "",
+        "light": "flash"
+      },
+      "devin": {
+        "deep": "opus",
+        "standard": "sonnet",
+        "light": "swe"
+      },
+      "codex": {
+        "deep": "",
+        "standard": "",
+        "light": ""
+      },
+      "gemini": {
+        "deep": "",
+        "standard": "",
+        "light": ""
+      }
+    }
+  }
+}

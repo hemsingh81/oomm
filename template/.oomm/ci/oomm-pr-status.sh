@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Pull request check (run by .github/workflows/oomm.yml). Posts or updates one status comment and
+# fails when code changed without the approvals the process needs, or the records are inconsistent.
+# Env: PR_NUMBER PR_AUTHOR BASE_REF HEAD_REF GH_TOKEN GITHUB_REPOSITORY
+#      OOMM_ROOT (pull request checkout)  OOMM_CONFIG and OOMM_BIN (default-branch copies)
+set -uo pipefail
+BIN=${OOMM_BIN:?}
+# shellcheck source=../lib.sh
+. "$(dirname "$BIN")/lib.sh"
+export OOMM_IGNORE_FREEZE=1   # merging after release approval is the point, not a violation
+cd "$ROOT" || exit 1
+git switch -q -C "$HEAD_REF" 2>/dev/null || true   # work items are matched by branch name
+git fetch -q origin "$BASE_REF" 2>/dev/null || true
+MARK='<!-- oomm:pr-status -->'
+fail=0
+body="$MARK"$'\n'"### Oomm"$'\n\n'
+
+case "${PR_AUTHOR:-}" in *"[bot]")
+  echo "Pull request by a bot ($PR_AUTHOR): process check skipped."; exit 0 ;;
+esac
+
+if ! changed=$(git diff --name-only "origin/$BASE_REF"...HEAD); then
+  echo "Can't compare with origin/$BASE_REF (check out with fetch-depth: 0)."; exit 1
+fi
+code=$(printf '%s\n' "$changed" | grep -vE "$EXEMPT_REGEX" | sed '/^$/d')
+items=$(work_items all)
+
+if [ -n "$items" ]; then
+  body+="| Item | Tier | Phase | Approvals | Waiting on |"$'\n'"|------|------|-------|-----------|------------|"$'\n'
+  while IFS= read -r f; do
+    tier=$(fm "$f" tier); ap=""
+    for g in $(gates_before "$tier" done); do
+      v=$(fm "$f" "$g"); ap+="${g%_approved} $( [ "$v" = true ] && echo ✅ || echo ⏳ ) "
+    done
+    body+="| $(fm "$f" id): $(fm "$f" title) | $tier | $(fm "$f" phase) | ${ap:--} | $(fm "$f" waiting_on) |"$'\n'
+    if in_list release "$(tier_phases "$tier")" && [ "$(fm "$f" release_approved)" != true ]; then
+      body+=$'\n'"Release of $(fm "$f" id) isn't approved yet. An approver can comment \`/oomm approve release\`."$'\n'
+    fi
+  done <<<"$items"
+else
+  body+="No Oomm work item on branch \`$HEAD_REF\`."$'\n'
+fi
+
+if [ -n "$code" ]; then
+  problems=""; n=0
+  while IFS= read -r c; do
+    why=$(edit_allowed "$c") && continue
+    fail=1; n=$((n + 1)); [ "$n" -le 3 ] && problems+="- \`$c\`: $(printf '%s' "$why" | head -n 2 | tr '\n' ' ')"$'\n'
+  done <<<"$code"
+  if [ "$fail" = 1 ]; then
+    body+=$'\n'"#### ❌ Code changed without the approvals the process needs ($n file(s))"$'\n'"$problems"
+  fi
+fi
+
+# Approvals added by this pull request. work.md is a text file, so check each new approval against the
+# default branch's roster (the person named must hold a role that may approve that stage) and, when
+# process.approvals_via_pr is on, that the bot recorded it from an /oomm approve comment.
+via_pr=$(cfg '.process.approvals_via_pr // false')
+expedite_tiers=$(cfg '(.process.expedite_tiers // ["hotfix"]) | join(" ")')
+appr=""
+if [ -n "$items" ]; then
+  basef=$(mktemp "${TMPDIR:-/tmp}/oomm-base.XXXXXX")
+  while IFS= read -r f; do
+    rel=$(relpath "$f"); id=$(fm "$f" id); tier=$(fm "$f" tier)
+    git show "origin/$BASE_REF:$rel" >"$basef" 2>/dev/null || : >"$basef"
+    for ph in $(tier_phases "$tier"); do
+      g=$(gate_of "$ph") || continue
+      [ "$(fm "$f" "$g")" = true ] || continue
+      [ "$(fm "$basef" "$g")" = true ] && continue   # approved before this pull request
+      by=$(fm "$f" "${g}_by")
+      case "$by" in
+        EXPEDITED*)
+          if [ "$(fm "$f" expedited)" != true ] || ! in_list "$tier" "$expedite_tiers"; then
+            appr+="- $id, $ph: marked as expedited, but it isn't an expedited item of a tier that allows it ($expedite_tiers)."$'\n'
+          fi
+          continue ;;
+      esac
+      who=$(printf '%s' "$by" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}$//; s/ via .*$//')
+      if [ -z "$who" ]; then
+        appr+="- $id, $ph: approved, but nobody is named (${g}_by is empty)."$'\n'
+      else
+        p=$(approver_problem "$who" "$ph"); [ -z "$p" ] || appr+="- $id, $ph: $p"$'\n'
+      fi
+      if [ "$via_pr" = true ]; then
+        authors=$(git log --format='%an' -G"^${g}: true" "origin/$BASE_REF..HEAD" -- "$rel" 2>/dev/null | sort -u | grep -vxF 'oomm[bot]')
+        [ -z "$authors" ] || appr+="- $id, $ph: recorded in a commit by $(printf '%s' "$authors" | tr '\n' ',' | sed 's/,$//'), not from an \`/oomm approve\` comment (this project requires that)."$'\n'
+      fi
+    done
+    c=$(fm "$f" expedite_confirmed_by)
+    if [ -n "$c" ] && [ "$c" != "$(fm "$basef" expedite_confirmed_by)" ]; then
+      first=""; for ph in $(tier_phases "$tier"); do [ "$ph" = implement ] && break; gate_of "$ph" >/dev/null && { first=$ph; break; }; done
+      who=$(printf '%s' "$c" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}$//')
+      if [ -n "$first" ]; then p=$(approver_problem "$who" "$first"); [ -z "$p" ] || appr+="- $id, expedite confirmation: $p"$'\n'; fi
+    fi
+  done <<<"$items"
+  rm -f "$basef"
+fi
+if [ -n "$appr" ]; then
+  fail=1; body+=$'\n'"#### ❌ Approvals that can't be accepted"$'\n'"$appr"
+fi
+
+stop=$(echo '{"stop_hook_active":false}' | bash "$(dirname "$BIN")/hooks/check-on-stop.sh" 2>&1 >/dev/null) || {
+  fail=1; body+=$'\n'"#### ❌ Records are inconsistent"$'\n'"$(printf '%s\n' "$stop" | grep '^- ')"$'\n'
+}
+
+# Each AI tool's files are generated from AGENTS.md, .agents/skills/ and .oomm/agents/; they must match.
+# (Uses the default branch's generator; skipped when this pull request changes the generator itself.)
+if ! printf '%s\n' "$changed" | grep -qx '.oomm/tools.sh'; then
+  tc=$(bash "$BIN" tools check 2>&1) || {
+    fail=1; body+=$'\n'"#### ❌ AI tool files are out of date or were edited by hand"$'\n'"$(printf '%s\n' "$tc" | grep '^  ' | sed 's/^  /- /')"$'\n'"Edit the sources (\`AGENTS.md\`, \`.agents/skills/\`, \`.oomm/agents/\`), then run \`bash .oomm/oomm.sh tools sync\`."$'\n'
+  }
+fi
+
+drift=$(bash "$BIN" drift "origin/$BASE_REF" 2>/dev/null)
+case "$drift" in "No documentation drift"*) ;; "") ;; *) body+=$'\n'"#### Docs that may need updating"$'\n'"$drift"$'\n' ;; esac
+
+[ "$fail" = 0 ] && body+=$'\n'"✅ Process check passed."$'\n'
+body+=$'\n'"<sub>Approve from here: comment \`/oomm approve <phase> [<item>]\` (the rest of your comment is recorded as your words).</sub>"
+
+printf '%s\n' "$body"
+if [ -n "${GH_TOKEN:-}" ] && [ -n "${PR_NUMBER:-}" ]; then
+  existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+    --jq "[.[] | select(.body | startswith(\"$MARK\"))][0].id // empty" 2>/dev/null | head -n 1)
+  if [ -n "$existing" ]; then
+    gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -f body="$body" >/dev/null 2>&1 || echo "(couldn't update the comment)"
+  else
+    gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$body" >/dev/null 2>&1 || echo "(couldn't comment; forks get a read-only token)"
+  fi
+fi
+exit "$fail"

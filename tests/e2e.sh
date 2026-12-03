@@ -1,0 +1,248 @@
+#!/usr/bin/env bash
+# End-to-end: first use, guards, every tier's lifecycle, team mode, work across branches and clones,
+# knowledge base. Usage: bash tests/e2e.sh
+# shellcheck source=lib.sh
+. "$(dirname "$0")/lib.sh"
+R=$W/repo; new_repo "$R"; cd "$R"
+mkdir -p src tests; echo x > src/a.js; echo t > tests/a.test.js; printf 'dist/\n' > .gitignore
+cat > package.json <<'EOF'
+{ "name": "invoicer", "scripts": { "test": "jest", "lint": "eslint .", "build": "tsc -p ." } }
+EOF
+git add -A; git commit -qm init
+export CLAUDE_PROJECT_DIR="$R"; H=.oomm/hooks
+O() { $B .oomm/oomm.sh "$@"; }
+guard() { echo "{\"tool_input\":{\"file_path\":\"$R/$1\"}}" | $B $H/guard-edit.sh >/dev/null 2>&1; echo $?; }
+gbash() { jq -n --arg c "$1" '{tool_input:{command:$c}}' | $B $H/guard-bash.sh >/dev/null 2>&1; echo $?; }
+stopc() { echo '{"stop_hook_active":false}' | $B $H/check-on-stop.sh >/dev/null 2>&1; echo $?; }
+ph() { awk '/^phase:/{print $2; exit}' docs/work/$1/work.md; }
+hook() { jq -n --arg p "$1" '{prompt:$p}' | $B $H/prompt-context.sh; }
+ho() { sedi "s/<fill in before stopping>/continue with the next phase/" docs/work/$1/work.md; }   # what Claude does before stopping
+Q='--quote'
+
+# ---------- setup and first use
+t "validate default" 0 "$(O validate >/dev/null; echo $?)"
+t "detect finds npm test" 1 "$(O detect | grep -c 'commands.test = npm run test')"
+t "detect dry run saves nothing" "" "$(jq -r .commands.test .oomm/config.json)"
+first=$(hook 'hi')
+t "first prompt auto-detects" 1 "$(echo "$first" | grep -c 'First use')"
+t "auto-detect saved test cmd" "npm run test" "$(jq -r .commands.test .oomm/config.json)"
+t "auto-detect project name" "invoicer" "$(jq -r .project.name .oomm/config.json)"
+t "initialized = auto" auto "$(jq -r .initialized .oomm/config.json)"
+t "second prompt no re-detect" 0 "$(hook 'hi' | grep -c 'First use')"
+t "validate after detect" 0 "$(O validate >/dev/null; echo $?)"
+git add -A; git commit -qm detect
+
+# ---------- guards with no work item
+t "no item: code blocked" 2 "$(guard src/a.js)"
+t "no item: docs allowed" 0 "$(guard docs/api/x.md)"
+t "no item: CODEOWNERS allowed" 0 "$(guard .github/CODEOWNERS)"
+t "outside project allowed" 0 "$(echo "{\"tool_input\":{\"file_path\":\"$W/zz\"}}" | $B $H/guard-edit.sh >/dev/null 2>&1; echo $?)"
+t "bash: redirect into code blocked" 2 "$(gbash 'echo x > src/a.js')"
+t "bash: sed -i on code blocked" 2 "$(gbash "sed -i '' 's/x/y/' src/a.js")"
+t "bash: tee code blocked" 2 "$(gbash 'echo x | tee src/b.js')"
+t "bash: cp into code blocked" 2 "$(gbash 'cp /tmp/x src/c.js')"
+t "bash: git apply blocked" 2 "$(gbash 'git apply fix.patch')"
+t "bash: tests to /tmp allowed" 0 "$(gbash 'npm test > /tmp/out.txt 2>&1')"
+t "bash: arrow in quotes allowed" 0 "$(gbash 'git commit -m "a -> b"')"
+t "bash: read-only allowed" 0 "$(gbash 'grep -rn foo src | head')"
+t "bash: ignored dir allowed" 0 "$(gbash 'rm -rf dist')"
+t "bash: docs allowed" 0 "$(gbash 'echo x >> docs/api/x.md')"
+t "bash: heredoc body ignored" 0 "$(gbash "$(printf 'cat > /tmp/x <<EOF\na > src/a.js\nEOF')")"
+t "bash: stderr redirect allowed" 0 "$(gbash 'ls 2>&1 >/dev/null')"
+# review finding 2: quoted targets are still targets; text inside quotes is not a target
+t "bash: quoted redirect target" 2 "$(gbash 'echo hi > "src/a.js"')"
+t "bash: BSD sed -i '' with quoted file" 2 "$(gbash "sed -i '' 's/a/b/' \"src/a.js\"")"
+t "bash: cp to quoted target" 2 "$(gbash 'cp x "src/b.js"')"
+t "bash: sed script with a space" 2 "$(gbash "sed -i 's/a b/c/' src/a.js")"
+t "bash: quoted name with a space" 2 "$(gbash "echo 'x' > 'my file.js'")"
+t "bash: perl -pi" 2 "$(gbash "perl -pi -e 's/a/b/' src/a.js")"
+t "bash: sed -i on docs with a spaced script" 0 "$(gbash "sed -i '' 's/a b/c/' docs/x.md")"
+t "bash: arrow in quoted tee input" 0 "$(gbash "echo 'a > b' | tee docs/x.md")"
+# review finding 3: .. can't turn a docs path into a code path
+t "edit: docs/../src blocked" 2 "$(guard docs/../src/a.js)"
+t "bash: docs/../src blocked" 2 "$(gbash 'echo hi > docs/../src/a.js')"
+t "edit: outside via .. allowed" 0 "$(guard ../outside.js)"
+
+# ---------- reserved words and intent
+for p in "oomm-init" "/oomm-status" "OOMM SYNC bootstrap" "Oomm-Init team"; do t "keyword '$p'" 1 "$(hook "$p" | grep -c 'RESERVED COMMAND')"; done
+t "keyword mid-sentence ignored" 0 "$(hook 'can you run oomm-init' | grep -c RESERVED)"
+t "intent: question" 1 "$(hook 'how does checkout work?' | grep -c 'Looks like a question')"
+t "intent: test" 1 "$(hook "let's test the invoice export" | grep -c 'request to test')"
+t "intent: incident" 1 "$(hook 'the site is down, urgent' | grep -c 'incident')"
+
+# ---------- feature lifecycle
+git switch -qc feature/f1
+O new F-1 feature "Invoice export to CSV" >/dev/null
+t "feature first phase" requirement "$(ph F-1)"
+# review finding 4: phase and approvals change only through oomm.sh
+WF="$R/docs/work/F-1/work.md"
+gedit() { jq -cn --arg f "$1" --argjson x "$2" '{tool_input: ({file_path: $f} + $x)}' | $B $H/guard-edit.sh >/dev/null 2>&1; echo $?; }
+t "work.md: hand approval blocked" 2 "$(gedit "$WF" '{"old_string":"spec_approved: false","new_string":"spec_approved: true"}')"
+t "work.md: hand phase blocked" 2 "$(gedit "$WF" '{"edits":[{"old_string":"x","new_string":"phase: implement"}]}')"
+t "work.md: approved_by forged blocked" 2 "$(gedit "$WF" '{"new_string":"plan_approved_by: Lee Lead"}')"
+t "work.md: other fields allowed" 0 "$(gedit "$WF" '{"old_string":"x","new_string":"title: Invoice export to CSV and XLSX"}')"
+t "work.md: rewrite keeping records allowed" 0 "$(gedit "$WF" "$(jq -n --rawfile c "$WF" '{content: ($c + "\nnotes\n")}')")"
+t "work.md: patch adding approval blocked" 2 "$(gedit "$WF" "$(jq -n --arg p "$(printf -- '--- a/w\n+++ b/w\n@@\n-plan_approved: false\n+plan_approved: true\n')" '{patch: $p}')")"
+t "work.md: new item by hand blocked" 2 "$(gedit "$R/docs/work/NEW-9/work.md" '{"content":"---\nid: NEW-9\n---"}')"
+t "bash: append approval blocked" 2 "$(gbash "echo 'spec_approved: true' >> docs/work/F-1/work.md")"
+t "bash: sed on work.md blocked" 2 "$(gbash "sed -i 's/^phase:.*/phase: implement/' docs/work/F-1/work.md")"
+t "bash: other docs still fine" 0 "$(gbash "echo note >> docs/work/F-1/notes.md")"
+t "log.md created" 1 "$(grep -c 'Work item created' docs/work/F-1/log.md)"
+t "no log in work.md" 0 "$(grep -c 'Work item created' docs/work/F-1/work.md)"
+t "stop blocks unfilled handoff" 2 "$(stopc)"
+ho F-1
+t "stop ok after handoff" 0 "$(stopc)"
+t "advance needs doc" 1 "$(O advance F-1 >/dev/null 2>&1; echo $?)"
+for d in requirement spec plan implementation-plan; do touch docs/work/F-1/$d.md; done
+O advance F-1 >/dev/null
+t "gate blocks advance" 1 "$(O advance F-1 >/dev/null 2>&1; echo $?)"
+t "guard at spec" 2 "$(guard src/a.js)"
+t "approve without quote refused" 1 "$(O approve F-1 spec >/dev/null 2>&1; echo $?)"
+O approve F-1 spec $Q "spec looks right" >/dev/null; O approve F-1 plan $Q "ok plan" >/dev/null
+t "quote in log" 1 "$(grep -c '"spec looks right"' docs/work/F-1/log.md)"
+t "guard needs impl-plan" 2 "$(guard src/a.js)"
+t "bash guard agrees" 2 "$(gbash 'echo y > src/a.js')"
+O approve F-1 impl-plan $Q "go" >/dev/null
+t "guard open at implement" 0 "$(guard src/a.js)"
+t "bash guard open" 0 "$(gbash 'echo y > src/a.js')"
+ho F-1; t "stop ok" 0 "$(stopc)"
+for d in review security qa release; do touch docs/work/F-1/$d.md; done
+t "advance --to qa" qa "$(O advance F-1 --to qa >/dev/null; ph F-1)"
+# review finding 5: --to never moves backwards (reset does, and clears approvals)
+t "advance --to backwards refused" "1 qa" "$(O advance F-1 --to spec >/dev/null 2>&1; echo $?) $(ph F-1)"
+t "advance --to same phase" "0 qa" "$(O advance F-1 --to qa >/dev/null 2>&1; echo $?) $(ph F-1)"
+O advance F-1 >/dev/null
+t "at release" release "$(ph F-1)"
+O approve F-1 release $Q "ship it" >/dev/null
+t "frozen after release" 2 "$(guard src/a.js)"
+O reset F-1 implement "late fix" >/dev/null
+t "reset reopens code" 0 "$(guard src/a.js)"
+t "reset cleared release" false "$(awk '/^release_approved:/{print $2}' docs/work/F-1/work.md)"
+t "reset kept earlier approvals" true "$(awk '/^plan_approved:/{print $2}' docs/work/F-1/work.md)"
+ho F-1
+sedi 's/^phase:.*/phase: qa/' docs/work/F-1/work.md; rm docs/work/F-1/security.md
+t "stop: hand-edited phase missing doc" 2 "$(stopc)"
+O reset F-1 implement "undo" >/dev/null; ho F-1
+t "stop ok after reset" 0 "$(stopc)"
+git add -A; git commit -qm f1
+
+# ---------- other tiers
+git switch -qc spike/s1; O new S-1 spike "Try lib" >/dev/null; ho S-1
+t "spike may edit" 0 "$(guard src/a.js)"
+git add -A; git commit -qm s1
+git switch -qc initiative/i1; O new I-1 initiative "Billing v2" >/dev/null; ho I-1
+t "initiative blocked" 2 "$(guard src/a.js)"
+git add -A; git commit -qm i1
+git switch -qc chore/t1; O new T-1 trivial "Typo" >/dev/null; ho T-1
+t "trivial allowed" 0 "$(guard src/a.js)"
+git add -A; git commit -qm t1
+git switch -qc test/q1; O new Q-1 test "Regression tests for export" >/dev/null; ho Q-1
+t "test tier: test file allowed" 0 "$(guard tests/a.test.js)"
+t "test tier: spec file allowed" 0 "$(guard src/export.spec.ts)"
+t "test tier: product code blocked" 2 "$(guard src/a.js)"
+git add -A; git commit -qm q1
+git switch -qc hotfix/h1; O new H-1 hotfix "500s on login" >/dev/null; ho H-1
+touch docs/work/H-1/requirement.md docs/work/H-1/plan.md; O advance H-1 >/dev/null
+O approve H-1 plan $Q "fix it" >/dev/null
+t "hotfix after plan allowed" 0 "$(guard src/a.js)"
+git add -A; git commit -qm h1
+git switch -qc hotfix/h2; O new H-2 hotfix "DB down" >/dev/null; ho H-2
+t "expedite needs quote" 1 "$(O expedite H-2 'outage' >/dev/null 2>&1; echo $?)"
+O expedite H-2 "outage" $Q "just fix it now" >/dev/null
+t "expedite opens code" 0 "$(guard src/a.js)"
+touch docs/work/H-2/requirement.md docs/work/H-2/plan.md
+O advance H-2 --to retro >/dev/null 2>&1
+for d in review security qa release deploy monitor retro; do touch docs/work/H-2/$d.md; done
+O advance H-2 --to release >/dev/null 2>&1
+t "expedite keeps release gate" 1 "$(O advance H-2 >/dev/null 2>&1; echo $?)"
+O approve H-2 release $Q "release it" >/dev/null
+O advance H-2 --to retro >/dev/null 2>&1
+t "expedited reaches retro" retro "$(ph H-2)"
+t "can't close unconfirmed expedite" 1 "$(O advance H-2 >/dev/null 2>&1; echo $?)"
+O confirm-expedite H-2 --by "Dev One" $Q "agreed after the fact" >/dev/null
+t "closes after confirm" done "$(O advance H-2 >/dev/null 2>&1; ph H-2)"
+t "feature can't be expedited" 1 "$(O expedite F-1 x $Q y >/dev/null 2>&1; echo $?)"
+git add -A; git commit -qm h2; git switch -q feature/f1
+
+# review finding 9: detect keeps a configured default branch
+cp .oomm/config.json "$W/cfg9"
+jq '.initialized = true | .source_control.default_branch = "develop"' "$W/cfg9" > .oomm/config.json
+O detect --write >/dev/null
+t "detect keeps develop" develop "$(jq -r .source_control.default_branch .oomm/config.json)"
+cp "$W/cfg9" .oomm/config.json
+
+# ---------- team mode
+cp .oomm/config.json $W/cfg
+TEAM='.initialized=true | .team.mode="team" | .team.members=[{"name":"Dev One","email":"dev@x.io","roles":["developer"]},{"name":"Pat Owner","email":"po@x.io","roles":["product-owner"]},{"name":"Lee Lead","email":"lead@x.io","roles":["tech-lead"]},{"name":"Quinn","email":"qa@x.io","roles":["qa"]}]'
+jq "$TEAM" $W/cfg > .oomm/config.json
+t "validate team" 0 "$(O validate >/dev/null; echo $?)"
+t "initialised: no notice" 0 "$(hook 'hi' | grep -c 'First use\|auto-detected')"
+O new F-2 feature "Payment reminders" >/dev/null; ho F-2; touch docs/work/F-2/requirement.md docs/work/F-2/spec.md; O advance F-2 >/dev/null
+t "dev can't approve spec" 1 "$(O approve F-2 spec $Q ok >/dev/null 2>&1; echo $?)"
+t "PO can (reported)" 0 "$(O approve F-2 spec --by po@x.io --via 'standup' $Q 'yes, spec approved' >/dev/null 2>&1; echo $?)"
+t "approved_by recorded" 1 "$(grep -c '^spec_approved_by: po@x.io via standup' docs/work/F-2/work.md)"
+t "waiting_on = tech-lead" tech-lead "$(awk '/^waiting_on:/{print $2}' docs/work/F-2/work.md)"
+t "hook shows roles" 1 "$(hook hi | grep -c 'roles: developer')"
+touch docs/work/F-2/plan.md docs/work/F-2/implementation-plan.md
+O approve F-2 plan --by lead@x.io $Q "plan ok" >/dev/null; O approve F-2 impl-plan $Q "tasks ok" >/dev/null
+for d in review security; do touch docs/work/F-2/$d.md; done
+O advance F-2 >/dev/null; O advance F-2 >/dev/null
+t "STOP at role boundary" 1 "$(O advance F-2 2>/dev/null | grep -c '^STOP:.*qa')"
+jq '.team.members=[{"name":"Dev One","email":"dev@x.io","roles":["developer"]}]' .oomm/config.json > c && mv c .oomm/config.json
+t "validate: gate without approver fails" 1 "$(O validate >/dev/null 2>&1; echo $?)"
+jq "$TEAM | .process.path_rules.test = \"([a-z\"" $W/cfg > .oomm/config.json
+t "validate: bad path rule fails" 1 "$(O validate >/dev/null 2>&1; echo $?)"
+jq "$TEAM" $W/cfg > .oomm/config.json; rm -f $W/cfg
+ho F-2; git add -A; git commit -qm f2
+
+# ---------- across branches
+git init -q --bare -b main "$R-remote"; git remote add origin "$R-remote"; git push -q --all origin 2>/dev/null
+git clone -q "$R-remote" "$R-mate" 2>/dev/null; cd "$R-mate"; git config user.name "Bea"; git config user.email ba@x.io; git switch -qc feature/ba1
+$B .oomm/oomm.sh new BA-1 feature "Overdue reminders by SMS" >/dev/null
+$B .oomm/oomm.sh wait BA-1 "product-owner: answer Q1" >/dev/null
+git add -A; git commit -qm ba; git push -q origin feature/ba1 2>/dev/null; cd "$R"
+# review finding 1: the engine works on its own clone even when the session's project is another one
+t "other clone's engine writes there" "1 0" "$( [ -f "$R-mate/docs/work/BA-1/work.md" ] && echo 1 || echo 0) $( [ -e "$R/docs/work/BA-1" ] && echo 1 || echo 0)"
+board=$(O status --fetch 2>&1)
+t "board shows teammate item" 1 "$(echo "$board" | grep -c '| BA-1 |')"
+t "board shows items from other branches" 6 "$(echo "$board" | grep -cE '\| (S-1|I-1|T-1|H-1|Q-1|F-2) \|')"
+t "board hides done" 0 "$(echo "$board" | grep -c '| H-2 |')"
+t "board hides templates" 0 "$(echo "$board" | grep -c '<id>')"
+t "board no errors" 0 "$(echo "$board" | grep -c 'unbound\|syntax')"
+t "status one remote item" 0 "$(O status BA-1 2>/dev/null | grep -q 'waiting on: product-owner: answer Q1'; echo $?)"
+t "find by words" 1 "$(O find 'sms reminders' | grep -c '| BA-1 |')"
+t "find by id" 1 "$(O find 'continue f-1 please' | grep -c '| F-1 |.*| id |\|| id | F-1 |')"
+# review finding 7: ids with '_' or '.' match exactly, also at the end of a sentence
+ms() { $B -c '. .oomm/lib.sh; match_score "$1" "$2"' _ "$1" "$2"; }
+t "match id with underscore" 100 "$(ms 'continue T_1 please' T_1)"
+t "match id with dot, end of sentence" 100 "$(ms 'ship the upgrade to v1.2.' v1.2)"
+t "no match on a longer id" 1 "$( [ "$(ms 'look at v1.20' v1.2)" != 100 ] && echo 1 || echo 0)"
+t "find no match" 1 "$(O find 'zebra unicorn' | grep -c 'No work item')"
+O items --refresh >/dev/null
+t "cache built" 1 "$( [ -s .git/oomm-items.tsv ] && echo 1 || echo 0)"
+hb=$(hook "let's test the SMS reminders")
+t "hook recognises remote item" 1 "$(echo "$hb" | grep -c 'work item BA-1')"
+t "hook says switch branch" 1 "$(echo "$hb" | grep -c 'git switch feature/ba1')"
+t "hook test intent" 1 "$(echo "$hb" | grep -c 'request to test')"
+t "hook approve intent" 1 "$(hook 'approve the plan for F-2' | grep -c 'Looks like an approval')"
+t "take" 0 "$(O take F-2 >/dev/null; echo $?)"
+
+# ---------- due items and union merge
+sedi 's/^| 20[0-9-]* |/| 2020-01-01 |/' docs/work/F-1/log.md
+t "status --due finds stale" 1 "$(O status --due | grep -c 'F-1.*no activity')"
+git checkout -q -- docs/work/F-1/log.md
+git switch -qc tmp-a; t "branch mismatch note" 1 "$(O wait F-1 "lead: A" 2>&1 >/dev/null | grep -c 'belongs to branch')"; ho F-1; git add -A; git commit -qm a
+git switch -q feature/f1; git switch -qc tmp-b; O wait F-1 "lead: B" >/dev/null 2>&1; ho F-1; git add -A; git commit -qm b
+git merge -q --no-edit tmp-a >/dev/null 2>&1
+t "log.md merges without conflict" 0 "$(git diff --name-only --diff-filter=U | grep -c log.md)"
+git merge --abort 2>/dev/null; git reset -q --hard; git switch -q feature/f1
+
+# ---------- knowledge base
+O kb new known-issue "Slow export" >/dev/null; O kb new improvement "Split billing" >/dev/null; O kb new adr "Use queues" >/dev/null
+t "registers indexed" 1 "$(grep -c 'Slow export' docs/known-issues/README.md)"
+t "board counts issues" 1 "$(O status | grep -c 'Open known issues: 1')"
+t "kb duplicate refused" 1 "$(O kb new known-issue 'Slow export' >/dev/null 2>&1; echo $?)"
+t "stop ok overall" 0 "$(stopc)"
+echo "bad json" > .oomm/config.json
+t "stop blocks invalid config" 2 "$(stopc)"
+finish e2e

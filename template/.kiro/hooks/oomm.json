@@ -1,0 +1,30 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "oomm-prompt",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "bash \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.oomm/hooks/run.sh\" kiro prompt"
+      }
+    },
+    {
+      "name": "oomm-guard",
+      "trigger": "PreToolUse",
+      "matcher": "write|shell|fs_write|execute_bash",
+      "action": {
+        "type": "command",
+        "command": "bash \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.oomm/hooks/run.sh\" kiro pre-tool"
+      }
+    },
+    {
+      "name": "oomm-stop",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "bash \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.oomm/hooks/run.sh\" kiro stop"
+      }
+    }
+  ]
+}

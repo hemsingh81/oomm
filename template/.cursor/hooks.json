@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "bash .oomm/hooks/run.sh cursor session",
+        "timeout": 30
+      }
+    ]
+  }
+}

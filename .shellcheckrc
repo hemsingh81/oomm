@@ -1,0 +1,7 @@
+# shellcheck settings for Oomm's own scripts (tests/shellcheck.sh). Not installed into projects.
+# Oomm's scripts are bash 3.2+, not POSIX sh.
+shell=bash
+# Follow the helpers each script sources (lib.sh, tools.sh, tracker.sh); the "# shellcheck source=" line
+# above each one says where it is, relative to the script's own folder.
+external-sources=true
+source-path=SCRIPTDIR

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Git pre-commit hook: the same rules as the AI tools' hooks, for every commit whoever or whatever made
+# the change (any AI tool, an IDE without hooks, a person). Installed per clone by `oomm.sh setup`
+# (core.hooksPath = .oomm/githooks). `git commit --no-verify` skips it; the pull request check doesn't.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+export OOMM_ROOT="${OOMM_ROOT:-$(cd "$HERE/../.." && pwd)}"
+# shellcheck source=../lib.sh
+. "$HERE/../lib.sh"
+command -v jq >/dev/null || { echo "oomm: jq is missing, so the process check was skipped (see oomm.sh doctor)." >&2; exit 0; }
+gd=$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null)
+[ -n "$gd" ] && [ -f "$gd/MERGE_HEAD" ] && exit 0   # merges bring in work that was checked on its own branch
+
+reasons=""; n=0
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  why=$(edit_allowed "$f") && continue
+  n=$((n + 1)); [ "$n" -le 5 ] && reasons+="  - $f: $(printf '%s' "$why" | head -n 1)"$'\n'
+done <<<"$(git -C "$ROOT" diff --cached --name-only --diff-filter=ACMRD)"
+
+problems=$(echo '{"stop_hook_active":false}' | OOMM_SKIP_HANDOFF=1 bash "$HERE/../hooks/check-on-stop.sh" 2>&1 >/dev/null) || true
+
+[ -z "$reasons" ] && [ -z "$problems" ] && exit 0
+{
+  echo "oomm: commit blocked by the development process (branch '$(current_branch)')."
+  [ -n "$reasons" ] && printf 'Code changed without the approvals it needs (%s file(s)):\n%s' "$n" "$reasons"
+  [ -n "$problems" ] && printf '%s\n' "$problems"
+  echo "Ask your AI assistant to continue the work item (it knows the next step), or run: bash .oomm/oomm.sh status"
+  echo "Emergency? 'git commit --no-verify' skips this check, but the pull request check will still flag it."
+} >&2
+exit 1

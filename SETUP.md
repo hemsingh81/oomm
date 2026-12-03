@@ -1,0 +1,248 @@
+# Oomm: an AI development process for any AI coding tool
+
+Oomm turns a repository into a place where product owners, business analysts, developers, QA and
+DevOps work with their AI assistants through one shared process and one shared memory, whichever
+assistant each person uses (Claude Code, GitHub Copilot, Cursor, OpenAI Codex, Gemini, Antigravity,
+Devin/Windsurf, Kiro, JetBrains Junie, Zed and more):
+
+- **A full engineering lifecycle**, from business idea to production and back. The assistant follows it
+  automatically whenever anyone asks for work, with approval gates that people control.
+- **A team knowledge base** in `docs/`: architecture, flows, data model, APIs, decisions, known issues,
+  improvements and runbooks. It is kept in step with the code by the process itself.
+- **Three reserved commands**; everything else is plain language. Nobody needs to learn the process:
+  a QA engineer says "let's test the invoice export" and the assistant finds that work item (on whatever
+  branch it lives), sees where it is, and tests it; a developer says "let's implement the payment
+  reminders" and the assistant continues that item from its current stage.
+
+```
+ DISCOVER       DEFINE             DESIGN                         BUILD       VERIFY                SHIP               OPERATE   LEARN
+ discovery ⛔ → requirement →      plan ⛔ → breakdown ⛔ →        implement → review → security →   release ⛔ → deploy → monitor → outcome → retro
+ spike          spec ⛔                     impl-plan ⛔                       qa
+                                                                     ⛔ = waits for approval · every stage can be switched on or off
+```
+
+## Install (2 minutes)
+
+```bash
+./install.sh /path/to/your-repo                       # every supported AI tool
+./install.sh /path/to/your-repo --tools copilot,cursor  # only the tools your team uses
+```
+
+The installer copies Oomm in without overwriting anything: an existing `AGENTS.md`, `CLAUDE.md`,
+`.gitattributes` or tool settings file is merged (Oomm's part goes between markers), and anything else
+that already exists is left alone. Then it runs `oomm.sh setup`: it installs the git hook for this
+clone, writes each chosen tool's files and checks the prerequisites (`git`, `bash` 3.2+ and `jq`; on
+Windows, Git Bash or WSL). Commit everything it added in one commit. Each teammate runs
+`bash .oomm/oomm.sh setup` once in their own clone.
+
+Tool ids: `claude`, `copilot`, `cursor`, `codex`, `gemini`, `antigravity`, `devin` (Devin Desktop and
+Windsurf), `kiro`. JetBrains Junie and AI Assistant, Zed, Cline, OpenCode, Amp, goose and Aider need no
+files of their own: they read `AGENTS.md` and `.agents/skills/`. Change the list at any time with
+`oomm-init tools` or `oomm.sh tools enable|disable`. **What works in which tool, and the one-time step
+each tool needs (trusting the folder, for example): `template/.oomm/TOOLS.md`.**
+
+Without the installer, copy `template/` into the repository root and run `bash .oomm/oomm.sh setup`.
+Newer version of Oomm later: `./install.sh /path/to/your-repo --upgrade` replaces the engine, skills and
+templates, and keeps your configuration, docs and instructions.
+
+Then open the repository in your AI tool and either type **`oomm-init`**, or just start working.
+
+**Zero setup:** on the first prompt in a repository, Oomm runs `oomm.sh detect --write`: it finds
+the build, test, lint, coverage and security commands (package.json, Makefile, pyproject, go.mod,
+Cargo, .NET, Maven, Gradle…), the default branch and the project name, and saves them with the
+recommended Standard process in solo mode. The assistant mentions once that `oomm-init` customises it.
+
+`oomm-init` reads the repository first (name, stack, commands, CI, branches, contributors, existing
+docs), then offers a **one-question fast path** ("use the recommended setup"; a team then only lists
+its members and roles), or walks through each part, every question with a recommended answer:
+
+| Section | It asks |
+|---------|---------|
+| Project | name, type, new or existing code, one-line description |
+| Stages | a preset (Lightweight, Standard, Strict, Custom), then which kinds of work, stages and approval gates are on |
+| Team | solo or team; roles; members, their roles and GitHub handles; who approves what; code owners for docs |
+| Commands | confirms the detected build, test, lint, coverage and security-scan commands; coverage minimum |
+| Release | who commits, versioning, release model, whether the AI may deploy, where post-merge records go, the GitHub workflow |
+| AI tools | which assistants the team uses (detected from the repository); writes each one's files |
+| Integrations | tracker (Jira, GitHub Issues, Azure Boards), project, which phases move the ticket's status; dashboards, logs, alerts |
+| Knowledge base | keep or move existing docs; document the existing system now |
+
+It writes `.oomm/config.json`, the project header in `AGENTS.md`, `CODEOWNERS` if chosen, and
+a row in `docs/process-changes.md`, then validates everything. Run it again at any time to change
+anything: `oomm-init` (it shows the current setup and asks what to change), or jump straight to a part
+with `oomm-init stages`, `oomm-init team`, `oomm-init commands`, `oomm-init tools` or `oomm-init docs`. Commit the result
+so the whole team gets the same process.
+
+## Daily use
+
+| Type | For |
+|------|-----|
+| `oomm-init` | Set up or change the process |
+| `oomm-status` | Team board: every work item on every branch, what's waiting on whom, what needs you |
+| `oomm-sync` | Bring the docs back in line with the code; `oomm-sync bootstrap` documents an existing system |
+
+These words are reserved: they are routed before the assistant reads anything else. Everything else is
+plain language, for example "we want customers to export invoices", "let's test the invoice export",
+"let's implement the reminders", "fix the login timeout", "approve the spec for ABC-12", "how does
+checkout work?", "log a known issue: …", "pick up ABC-9", "prod is down".
+
+### How plain language becomes the right action
+1. **The prompt hook** (or, in tools without one, `oomm.sh route`, which `AGENTS.md` makes the
+   assistant run first) adds facts to every prompt: who is at the keyboard and their roles, the work item
+   the prompt may be about (matched by id or title words against a cache of every branch's items), what
+   kind of request it looks like (question, start work, continue, test, review, approve, deploy,
+   incident), and the state of the current branch.
+2. **`AGENTS.md`** maps each kind of request to a skill, and has an *out-of-phase rule*: asked to test
+   something still in implement, the assistant says where it is and offers an ad-hoc test now rather than
+   skipping stages or refusing.
+3. **Skills** have descriptions written in the words people use ("let's test…", "is it ready to
+   ship?"), and intake always searches for existing work first, so work is continued, not duplicated.
+   Work already in progress on a branch without a work item is **adopted**: the assistant writes the missing
+   documents after the fact and gets them approved.
+4. **Hooks enforce the rest** whatever the assistant decides: no code changes (by edit or shell) without
+   the approvals, no finishing with inconsistent records or an unwritten handoff. The git pre-commit
+   hook and the pull request check apply the same rules to every commit, from any tool or person.
+
+`.oomm/evals/run-routing-evals.sh` checks step 1 against `evals/routing.tsv`, a list of real
+phrasings with the expected intent and work item. Add a row whenever something is misrouted.
+
+## Tracker: Jira, GitHub Issues, Azure Boards
+
+Oomm keeps the process in the repository. The tracker is still where the rest of the company follows the work,
+so the engine keeps the two connected. Set it up with `oomm-init` (or `tracker` in `.oomm/config.json`):
+
+```json
+"tracker": {
+  "type": "jira",                              // jira | github | azure | none
+  "url": "https://acme.atlassian.net",         // Jira site · Azure organisation · GitHub Enterprise API (else empty)
+  "project_key": "ABC",                        // Jira project · Azure project name · GitHub owner/repo (empty: origin)
+  "comments": true,                            // comment on the ticket as the work item moves
+  "statuses": { "implement": "In Progress", "qa": "In QA", "done": "Done" },  // optional; GitHub: open, closed, label:<name>
+  "types": { "Story": "feature" }              // optional; overrides the default issue type → tier mapping
+}
+```
+
+- **Ticket → work item.** "Pick up ABC-123" makes the assistant run `oomm.sh import ABC-123`: the title comes from
+  the ticket, the tier from its type (Bug → bug, Story/Task → feature, Epic → initiative, Spike → spike, Incident →
+  hotfix; the assistant says which tier it chose and why), and the ticket is saved as `docs/work/ABC-123/ticket.md`
+  for the requirement phase. An item whose id is a ticket key (`ABC-123`, `GH-12`, `AB-5`) is linked automatically;
+  `oomm.sh tracker link <id> <ticket>` links any other.
+- **Work item → ticket.** Creating, advancing, approving (with the approver's words), resetting and expediting an
+  item post a short comment to its ticket, and the phases mapped in `statuses` move the ticket's status (Jira
+  through its workflow transitions). The work item stays the record: a ticket moved by hand changes nothing in
+  the repository.
+- **Never blocking.** A tracker that is down, slow (15 s limit; after one failure the rest of the command skips it)
+  or refusing the token prints a `tracker:` warning, and the work item moves anyway. `oomm.sh tracker sync <id>`
+  posts the current state again.
+- **Credentials** come only from each person's environment, never from files: Jira `JIRA_API_TOKEN` (+ `JIRA_EMAIL`
+  on Jira Cloud; without it the token is used as a Data Center personal access token), GitHub `GH_TOKEN` or the
+  `gh` login, Azure `AZURE_DEVOPS_PAT`. They are handed to curl on its standard input, so they don't show in the
+  process list. `oomm.sh tracker check` tests the connection; `oomm.sh doctor` says whether a token is set.
+  For approvals given as `/oomm approve` pull request comments, add the same names as repository secrets.
+- `OOMM_TRACKER=off` turns the tracker off for one shell (offline work).
+
+## Kinds of work (tiers)
+
+`oomm-intake` picks the tier for each request and says why; the user can override it. Standard preset:
+
+| Tier | When | Stages |
+|------|------|--------|
+| initiative | business idea, epic, several features | discovery ⛔ → requirement (PRD) → plan ⛔ → breakdown ⛔ → delivery → outcome → retro |
+| feature | new or changed behaviour | requirement → spec ⛔ → plan ⛔ → impl-plan ⛔ → implement → review → security → qa → release ⛔ → deploy → monitor → retro |
+| bug / tech | wrong behaviour / refactor, upgrade, infrastructure | as feature, without spec |
+| hotfix | production broken now | requirement → plan ⛔ → implement → review → security → qa → release ⛔ → deploy → monitor → retro (postmortem) |
+| spike | answer a question first | requirement → spike |
+| test | automated tests only (QA); may change only test files | requirement → implement → review → qa |
+| trivial | no behaviour change | implement → review → release ⛔ |
+
+**Expedite:** in a production emergency an approver can let a hotfix start before its plan is approved
+(`oomm.sh expedite`, with their words recorded). Review, QA and release still apply, and the item can't
+close until an approver confirms after the fact.
+
+Lightweight and Strict presets are in `.oomm/presets/`. Any stage or gate can be switched off
+with `oomm-init stages`, within safe limits (code always gets implement and review).
+
+## How the team stays in sync
+
+The problem: each person's context lives in their own head and their own AI session. Decisions made
+in chat, why a design was chosen, what's half-done on someone's branch, what's broken: all invisible to
+everyone else, and documentation drifts from the code. Oomm's answer has nine parts:
+
+| # | Principle | How it works |
+|---|-----------|--------------|
+| 1 | **The repository is the memory, not the chat** | Every decision made in conversation is written to the work item's *Context and decisions* table or an ADR. A new session, or a new person, starts from the files. |
+| 2 | **Work is visible across branches** | `oomm-status` reads `docs/work/*/work.md` from every local and remote branch, so you see teammates' work in progress (stage, owner, what it's waiting on) as soon as they push, without merging. |
+| 3 | **Explicit handoffs** | Each stage has a usual owner role. When work passes to someone else, the engine prints STOP, the assistant rewrites the item's *Handoff* (state, next step, open questions, warnings; the stop hook and `oomm.sh check` refuse to finish while it's a placeholder) and records `waiting_on`. `oomm-status` shows each person what needs them and what's overdue. `oomm.sh take` picks an item up. |
+| 4 | **Approvals by role, recorded with the approver's words** | `oomm.sh approve` needs `--quote` (what the approver said), checks them against the roster in team mode (`spec` → product owner or BA, `plan` → tech lead…) and records who, how ("via Slack"), when and their words. On GitHub, approvers who never open an AI tool comment `/oomm approve spec` on the pull request; the roster is read from the default branch, so a PR can't grant itself approvers. Optional CODEOWNERS adds PR review by owners. |
+| 5 | **One place for each kind of knowledge** | `docs/README.md` is the map: product overview, glossary, features, architecture and flows (Mermaid diagrams), data model, APIs, ADRs, known issues, improvements, runbooks, test strategy, standards, each with an owner role. |
+| 6 | **Docs change in the same PR as the code** | The plan lists the pages affected (*Knowledge base impact*), implement updates them, the reviewer and `oomm.sh drift` check them, release confirms. Lasting knowledge is promoted from work items (history) into living pages (current truth). |
+| 7 | **Drift is detected, not hoped against** | Each living page declares the code it describes (`sources`) and when it was last checked (`last_reviewed`). `oomm.sh drift` flags pages whose code changed on a branch without the page changing; `oomm.sh stale` flags pages whose code changed since review. `oomm-sync` fixes them. |
+| 8 | **No merge conflicts in shared records** | ADRs, known issues and improvements are one file each (`YYYY-MM-DD-slug.md`); index tables are generated (`oomm.sh index`). Each work item's history is in `log.md`, which git merges with the union driver (`.gitattributes`), so rows added on two branches never conflict. Post-merge records (deploy, monitor, retro) go on short `oomm/<id>-<phase>` branches or straight to the default branch, as configured. |
+| 9 | **Nothing falls through the cracks** | `oomm.sh status --due` lists deployments not confirmed, watch windows that ended, items waiting or idle for days; on GitHub a daily issue carries the same list. |
+
+Process changes themselves are logged in `docs/process-changes.md`, so the team knows when and why the
+way of working changed.
+
+## What's inside
+
+| Layer | Files | Role |
+|-------|-------|------|
+| Instructions | `AGENTS.md` | Read by every AI tool: reserved commands, how to work in any tool, quick start per role, process, team and knowledge-base rules. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it. |
+| Configuration | `.oomm/config.json`, `presets/` | Project, stages and gates per tier, team roster, approvers, phase owners, commands, release, integrations, AI tools. Written by `oomm-init`. |
+| Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due]`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`; for any tool `route`, `check`, `pack`; setup `setup`, `doctor`, `tools`. Deterministic, so the rules apply the same way every time. |
+| Skills | `.agents/skills/oomm-*` (21) | `oomm-init`, `oomm-status`, `oomm-sync`, `oomm-knowledge`, `oomm-intake`, and one per stage. Agent Skills standard; copied to `.claude/skills/` for Claude Code. |
+| Subagents | `.oomm/agents/` | `reviewer`, `security-reviewer`, `qa`, run in fresh context for independent verification; `author` (drafts specs and plans), `investigator` (root causes) and `runner` (test and build runs). Generated into each tool's format. |
+| Models | `models` in `.oomm/config.json` | Deep work (specs, plans, hard debugging, reviews) on the strongest model, code on a standard one, mechanical runs on a light one, through subagents and skills in each tool's format. `oomm.sh models` shows it; `.oomm/TOOLS.md` lists what each tool supports. |
+| Hooks | `.oomm/hooks/` (`run.sh` adapts every tool's format), wired in `.claude/settings.json`, `.github/hooks/`, `.codex/`, `.gemini/`, `.cursor/`, `.agents/hooks.json`, `.kiro/` | Route reserved commands, recognise the work item and kind of request, and show state on every prompt; auto-detect settings on first use; block code changes (edits and shell writes) until approvals are recorded, freeze code after release approval; stop the assistant finishing with inconsistent records or an unwritten handoff. |
+| Git hook | `.oomm/githooks/pre-commit` | The same rules for every commit, from any tool or person (`oomm.sh setup` installs it per clone). |
+| CI | `.github/workflows/oomm.yml`, `.oomm/ci/` (GitLab, Azure DevOps, Bitbucket in `examples/`) | PR status comment and process check, including generated tool files being current; `/oomm approve` comments; daily overdue issue (GitHub). |
+| Evals | `.oomm/evals/` | Routing evals: real phrasings → expected intent and work item. |
+| Knowledge base | `docs/` | Living docs (map in `docs/README.md`), registers, standards, work items. |
+
+Edit the sources (`AGENTS.md`, `.agents/skills/`, `.oomm/agents/`) and run `bash .oomm/oomm.sh tools sync`;
+`.oomm/generated.txt` lists the generated files, and the pull request check fails if one is stale.
+
+Oomm's own test suites are in `tests/` beside this guide (they aren't installed into projects):
+`bash tests/run-all.sh` runs them all (`OOMM_TEST_BASH=/bin/bash` on macOS tests the oldest bash, 3.2),
+starting with shellcheck over every script when it is installed (`OOMM_REQUIRE_SHELLCHECK=1` makes a missing
+shellcheck a failure, for CI).
+
+## Limitations
+- **Model routing goes through subagents.** No AI tool lets a project switch the main conversation's
+  model automatically, so deep and light work is handed to subagents on those models, and each person
+  picks their session model (a standard one is best). Tools without subagent models (Copilot, Cursor,
+  Kiro) use their own automatic model picker. Model names pinned in `config.json` age; the defaults use
+  aliases that follow new versions where the tool has them.
+- **Approvals given outside the conversation are reported, not proven.** The roster check makes sure the
+  named person may approve, and git history shows who recorded it; for a hard guarantee, turn on
+  CODEOWNERS so changes to `docs/work/` need the owner's PR review.
+- **Identity comes from `git config user.email`**, which anyone can set. It's for routing and roles
+  within a trusted team, not for security.
+- **Tool hooks are guard rails, and they differ.** Claude Code, Codex, Gemini CLI, Antigravity, Devin and
+  Kiro get context on every prompt; Copilot and Cursor can't, so `AGENTS.md` makes them run `oomm.sh route`
+  first. Some tools (JetBrains Junie and AI Assistant, Zed, Visual Studio and Xcode Copilot, chat
+  assistants) have no hooks Oomm can use; for them the git hook and the pull request check are the
+  enforcement. Hook formats change between tool releases; `oomm.sh doctor` and `.oomm/TOOLS.md` say what
+  each needs.
+- **The shell guard catches common forms, not all.** Redirection, `sed -i`, `tee`, `cp`, `mv`, `rm`,
+  `touch`, `patch` and `git apply/checkout/restore` are checked; a script that writes files itself
+  isn't. The instructions forbid working around the hooks, and the git hook checks what is committed.
+- **`git commit --no-verify` skips the git hook.** The pull request check doesn't; make it required.
+- **Approvals recorded in a clone are as trustworthy as git authorship.** The hooks refuse hand edits
+  to approval lines, and the pull request check accepts a new approval only if the person named may
+  approve that stage according to the default branch's roster. It can't prove that person said it:
+  someone could commit a record by hand naming a real approver. Where that matters, turn on
+  `process.approvals_via_pr` (`oomm-init`, GitHub only): approvals are then recorded only from the
+  approver's own `/oomm approve` comment, and the check rejects any other. CODEOWNERS on `docs/work/`
+  adds a reviewer either way.
+- **The tracker link is one-way after import.** Oomm writes to the ticket; changes made in the tracker later (a
+  new description, a status moved by hand) don't flow back, apart from `tracker link` re-reading the ticket.
+  GitHub Projects (v2) board columns aren't moved: on GitHub a status is open, closed or a label.
+- **Recognising the work item is a word match.** The hook says "may be about"; the assistant confirms
+  when it isn't sure. Ids and ticket keys always match exactly.
+- **The tier is the assistant's call.** It must state the tier and reason; the user can override it.
+- **Teammates' work is visible once pushed.** Unpushed branches can't be seen by anyone else.
+- **Evidence from outside systems** (deployments, monitoring, analytics) needs access or the user's help;
+  the assistant never invents numbers.
+- **Chat assistants without the repository** (ChatGPT, Gemini, Claude.ai) get a brief from `oomm.sh pack`;
+  what they write is saved and moved on in the repository, where the rules apply.

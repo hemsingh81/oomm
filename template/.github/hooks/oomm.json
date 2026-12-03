@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "bash \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.oomm/hooks/run.sh\" copilot session",
+        "powershell": "bash \"$(git rev-parse --show-toplevel)/.oomm/hooks/run.sh\" copilot session",
+        "timeoutSec": 30
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "bash|powershell|edit|create|str_replace_editor|apply_patch|write|delete|Bash|Edit|Write",
+        "bash": "bash \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.oomm/hooks/run.sh\" copilot pre-tool",
+        "powershell": "bash \"$(git rev-parse --show-toplevel)/.oomm/hooks/run.sh\" copilot pre-tool",
+        "timeoutSec": 30
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "bash \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.oomm/hooks/run.sh\" copilot stop",
+        "powershell": "bash \"$(git rev-parse --show-toplevel)/.oomm/hooks/run.sh\" copilot stop",
+        "timeoutSec": 60
+      }
+    ]
+  }
+}

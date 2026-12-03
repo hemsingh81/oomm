@@ -1,0 +1,30 @@
+{
+  "oomm": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bash \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.oomm/hooks/run.sh\" antigravity prompt",
+        "timeout": 30
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command|delete_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.oomm/hooks/run.sh\" antigravity pre-tool",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bash \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.oomm/hooks/run.sh\" antigravity stop",
+        "timeout": 60
+      }
+    ]
+  }
+}

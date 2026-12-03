@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Runs every Oomm test suite. Usage: bash tests/run-all.sh   (OOMM_TEST_BASH=/bin/bash to test bash 3.2;
+# shellcheck runs first when installed, see tests/shellcheck.sh)
+cd "$(dirname "$0")" || exit 1
+rc=0
+# The template itself: valid config, and generated tool files matching their sources
+(cd ../template && OOMM_ROOT=$PWD bash .oomm/oomm.sh validate >/dev/null && OOMM_ROOT=$PWD bash .oomm/oomm.sh tools check) || rc=1
+for s in shellcheck e2e tools ci install tracker; do bash "$s.sh" || rc=1; done
+bash ../template/.oomm/evals/run-routing-evals.sh || rc=1
+[ $rc = 0 ] && echo "All suites passed." || echo "Some suites failed."
+exit $rc
