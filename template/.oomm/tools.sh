@@ -510,6 +510,7 @@ cmd_setup() {
     $CONFIG_OK || die ".oomm/config.json is missing or invalid"
     jq --argjson l '[]' '.tools.enabled = $l' "$CONFIG" >"$CONFIG.tmp" && mv "$CONFIG.tmp" "$CONFIG"
     CONFIG_OK=true
+    # shellcheck disable=SC2046  # one argument per tool id
     cmd_tools enable $(printf '%s' "$tools" | tr ',' ' ')
   else
     cmd_tools sync

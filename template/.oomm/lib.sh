@@ -17,6 +17,7 @@ CONFIG="${OOMM_CONFIG:-$OOMM_DIR/config.json}"   # CI points this at the base br
 EXEMPT_REGEX='^(docs/|\.oomm/|\.agents/|\.claude/|\.codex/|\.gemini/|\.cursor/|\.kiro/|\.devin/|\.windsurf/|\.junie/|\.github/(CODEOWNERS|copilot-instructions\.md|workflows/oomm\.yml|hooks/|instructions/|agents/|skills/|prompts/)|\.gitattributes$|CLAUDE\.md$|AGENTS\.md$|GEMINI\.md$|README\.md$|CHANGELOG\.md$)'
 
 # Every phase Oomm knows, in the only order they may appear in a tier.
+# shellcheck disable=SC2034  # used by the scripts that source lib.sh
 ALL_PHASES="discovery requirement spec plan breakdown impl-plan implement spike review security qa release delivery deploy monitor outcome retro"
 
 # Phases that happen after the branch is merged, or that aren't tied to one branch.
@@ -25,6 +26,7 @@ FOLLOW_UP_PHASES="delivery deploy monitor outcome retro"
 # Files a "test" tier item may change, unless config process.path_rules.test says otherwise.
 DEFAULT_TEST_PATHS='(^|/)(tests?|__tests__|specs?|e2e|cypress|playwright|testdata|fixtures)/|[._-](test|spec)\.[A-Za-z0-9]+$|_test\.go$|Tests?\.cs$'
 
+# shellcheck disable=SC2034  # used by the scripts that source lib.sh
 HANDOFF_TODO='<fill in before stopping>'
 
 # Used only when config.json is missing or unreadable (same as the "standard" preset).
@@ -152,11 +154,11 @@ oomm_version() { tr -d ' \n' <"$OOMM_DIR/VERSION" 2>/dev/null; }
 oomm_source() { local s; s=${OOMM_REPO:-$(cfg '.updates.source // empty')}; echo "${s:-https://github.com/hemsingh81/oomm}"; }
 # ver_newer A B: is version A newer than B? (X.Y.Z, with or without a leading v)
 ver_newer() {
-  local IFS=. a b i
-  read -r -a a <<<"${1#v}"; read -r -a b <<<"${2#v}"
+  local IFS=. va vb i
+  read -r -a va <<<"${1#v}"; read -r -a vb <<<"${2#v}"
   for i in 0 1 2; do
-    [ "${a[i]:-0}" -gt "${b[i]:-0}" ] 2>/dev/null && return 0
-    [ "${a[i]:-0}" -lt "${b[i]:-0}" ] 2>/dev/null && return 1
+    [ "${va[i]:-0}" -gt "${vb[i]:-0}" ] 2>/dev/null && return 0
+    [ "${va[i]:-0}" -lt "${vb[i]:-0}" ] 2>/dev/null && return 1
   done
   return 1
 }
@@ -344,7 +346,7 @@ STOPWORDS="the and for with from into onto this that these those lets let can co
 
 # match_score "QUERY" ID TITLE -> 100 if the id is mentioned, else the number of significant words shared
 match_score() {
-  local q id t hay w s=0
+  local q id hay w s=0
   id=$(lower "$2")
   # ids may contain . and _ (T_1, v1.2): compare them with those kept, minus sentence punctuation
   q=" $(lower "$1" | tr -c 'a-z0-9._-' ' ' | sed -E 's/[.]+( |$)/ /g; s/(^| )[.]+/ /g') "

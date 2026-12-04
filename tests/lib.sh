@@ -5,6 +5,7 @@ set -u
 TESTS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 NEWSETUP=$(cd "$TESTS/.." && pwd)
 TEMPLATE="$NEWSETUP/template"
+# shellcheck disable=SC2034  # used by the suites that source this file
 B=${OOMM_TEST_BASH:-bash}
 # The session running the tests may belong to another project (an AI tool sets CLAUDE_PROJECT_DIR, CI
 # sets OOMM_*): none of that may leak into the repositories under test.

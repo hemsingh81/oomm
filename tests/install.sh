@@ -4,7 +4,7 @@
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 N=$NEWSETUP; R=$W/repo
-mkdir -p "$R"; cd "$R"; git init -q -b main; git config user.name A; git config user.email a@x.io
+mkdir -p "$R"; cd "$R" || exit 1; git init -q -b main; git config user.name A; git config user.email a@x.io
 printf '# Our agent rules\nUse pnpm.\n' > AGENTS.md
 printf '# Claude notes\nBe brief.\n' > CLAUDE.md
 mkdir -p .claude; echo '{"permissions":{"allow":["Bash(pnpm test)"]}}' > .claude/settings.json
@@ -13,7 +13,7 @@ mkdir -p src; echo x > src/a.js; git add -A; git commit -qm init
 # review finding 1: run from an AI session whose project is another repository
 O2=$W/other; mkdir -p "$O2"; git -C "$O2" init -q
 out=$(CLAUDE_PROJECT_DIR="$O2" $B "$N/install.sh" "$R" --tools claude,copilot,codex 2>&1); rc=$?
-t "session's own project untouched" "|0" "$(git -C "$O2" config core.hooksPath)|$(ls -A "$O2" | grep -vc '^.git$')"
+t "session's own project untouched" "|0" "$(git -C "$O2" config core.hooksPath)|$(find "$O2" -mindepth 1 -maxdepth 1 ! -name .git | wc -l | tr -d ' ')"
 t "install exit 0" 0 "$rc"
 t "own AGENTS.md kept on top" "# Our agent rules" "$(head -1 AGENTS.md)"
 t "oomm added to AGENTS.md" 1 "$(grep -c '^# Oomm: how this team works' AGENTS.md)"

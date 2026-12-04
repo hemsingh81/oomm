@@ -5,3 +5,5 @@ shell=bash
 # above each one says where it is, relative to the script's own folder.
 external-sources=true
 source-path=SCRIPTDIR
+# SC1010: "done" is also a phase name ([ "$phase" = done ]); shellcheck 0.11 reads it as the keyword.
+disable=SC1010

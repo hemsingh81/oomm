@@ -3,7 +3,7 @@
 # route, check and pack. Usage: bash tests/tools.sh
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
-R=$W/repo; new_repo "$R"; cd "$R"
+R=$W/repo; new_repo "$R"; cd "$R" || exit 1
 mkdir -p src tests; echo x > src/a.js; echo t > tests/a.test.js
 git add -A; git commit -qm init
 O() { $B .oomm/oomm.sh "$@"; }

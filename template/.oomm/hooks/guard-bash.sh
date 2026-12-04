@@ -87,7 +87,7 @@ list_targets() {
           stash) case "${2:-}" in pop | apply) echo "__ANY__" ;; esac ;;
           checkout | restore)
             shift
-            for a in "$@"; do case "$a" in -* | --) ;; *) [ -f "$ROOT/$a" ] || [ -f "$a" ] || [ -d "$a" ] && echo "$a" ;; esac; done ;;
+            for a in "$@"; do case "$a" in -*) ;; *) [ -f "$ROOT/$a" ] || [ -f "$a" ] || [ -d "$a" ] && echo "$a" ;; esac; done ;;
         esac ;;
     esac
   done | grep -vE '^(/dev/|&|$)' | sed -E "s/^('_Q_'|\"_Q_\")$/__ANY__/" | sort -u

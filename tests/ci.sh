@@ -3,7 +3,7 @@
 # Usage: bash tests/ci.sh
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
-R=$W/repo; new_repo "$R"; cd "$R"
+R=$W/repo; new_repo "$R"; cd "$R" || exit 1
 mkdir -p src; echo x > src/a.js
 jq '.initialized=true | .team.mode="team" | .team.members=[{"name":"Dev One","email":"dev@x.io","github":"devone","roles":["developer"]},{"name":"Pat Owner","email":"po@x.io","github":"@PatO","roles":["product-owner"]},{"name":"Lee Lead","email":"lead@x.io","github":"lee","roles":["tech-lead"]}]' .oomm/config.json > c && mv c .oomm/config.json
 git add -A; git commit -qm init
@@ -84,6 +84,6 @@ printf 'devone\t/oomm approve plan\nlee\t/oomm approve plan F-2\n' >> "$W/commen
 t "strict: someone else's comment, or another item's, doesn't count" 1 "$(strict | grep -c "F-1, plan: 'Lee Lead <lead@x.io>' hasn't commented")"
 printf 'lee\t/oomm approve plan F-1\n' >> "$W/comments.tsv"
 t "strict: the approver's own comment accepted" 0 "$(strict | grep -c "can't be accepted")"
-t "strict: local approve refused" 1 "$(CI= $B .oomm/oomm.sh approve F-1 impl-plan --quote ok 2>&1 | grep -c 'only from pull request comments')"
+t "strict: local approve refused" 1 "$(CI='' $B .oomm/oomm.sh approve F-1 impl-plan --quote ok 2>&1 | grep -c 'only from pull request comments')"
 cp "$W/basecfg" "$R-base/.oomm/config.json"
 finish ci

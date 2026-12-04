@@ -209,7 +209,7 @@ tracker_tier() {
         epic | initiative | theme) t=initiative ;;
         incident | hotfix | outage) t=hotfix ;;
         spike | research | investigation) t=spike ;;
-        testcase | test | tests) t=test ;;
+        testcase | test | tests) t="test" ;;
         techdebt | technicaldebt | chore | refactor | refactoring | maintenance | dependencies) t=tech ;;
         story | userstory | feature | enhancement | task | productbacklogitem | requirement | improvement) t=feature ;;
         *) t="" ;;

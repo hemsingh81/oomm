@@ -546,7 +546,7 @@ show_item() {   # WORKFILE LOGFILE
 
 # ---------------------------------------------------------------- zero-config setup
 cmd_detect() {
-  local write=false found="" pm pyfiles k v s line
+  local write=false found="" pm pyfiles k v s
   [ "${1:-}" = "--write" ] && write=true
   $CONFIG_OK || die ".oomm/config.json is missing or invalid"
   cd "$ROOT" || die "can't enter $ROOT"
@@ -661,6 +661,7 @@ cmd_index() {
     hdr="| Title |"; sep="|-------|"
     for c in $cols; do hdr="$hdr $c |"; sep="$sep----|"; done
     { echo "$hdr"; echo "$sep"; } >"$table"
+    # shellcheck disable=SC2010  # register files are dated slugs (YYYY-MM-DD-slug.md), no spaces
     for f in $(ls "$dir" | grep -E '\.md$' | grep -vE '^(README|_template)\.md$' | { [ "$rev" = yes ] && sort -r || sort; }); do
       t=$(fm "$dir/$f" title); [ -n "$t" ] || t=$(grep -m1 '^# ' "$dir/$f" | sed 's/^# //'); [ -n "$t" ] || t=$f
       row="| [$(clean "$t")]($f) |"
@@ -714,6 +715,7 @@ cmd_stale() {
     [ -n "$rev" ] || continue
     case "$rev" in YYYY*) continue ;; esac
     if [ -n "$src" ]; then
+      # shellcheck disable=SC2046  # sources is a comma-separated list of paths without spaces
       last=$(cd "$ROOT" && git log -1 --format=%cs -- $(echo "$src" | tr ',' ' ') 2>/dev/null)
       if [ -n "$last" ] && [[ "$last" > "$rev" ]]; then
         found=1; echo "- $(relpath "$f"): its code changed on $last, after the last review ($rev). Owner: $(fm "$f" owner)."; continue
