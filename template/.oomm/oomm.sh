@@ -647,8 +647,8 @@ kb_types() {
 }
 
 cmd_index() {
-  local ty d cols rev dir readme table tmp f t c row hdr sep
-  while IFS='|' read -r ty d cols rev; do
+  local d cols rev dir readme table tmp f t c row hdr sep
+  while IFS='|' read -r _ d cols rev; do
     [ -n "$d" ] || continue
     dir="$ROOT/docs/$d"; readme="$dir/README.md"
     [ -d "$dir" ] || continue
