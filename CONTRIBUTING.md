@@ -7,8 +7,9 @@ Thank you for helping. Bug reports, fixes, new AI tool support and better wordin
   can agree on the approach before you write it.
 - **Security problems:** don't open a public issue. See [SECURITY.md](SECURITY.md).
 
-One change per pull request. The `test` workflow runs every suite on Linux (bash 5) and macOS (bash 3.2),
-and `main` only accepts pull requests that pass it.
+One change per pull request. The `test` workflow runs every suite on Linux (bash 5) and macOS (bash 3.2).
+`main` only accepts pull requests that pass it, have the maintainer's approval and have no unresolved
+conversations. On a first pull request from a fork, the workflows wait until the maintainer approves the run.
 
 ## Running the tests
 
