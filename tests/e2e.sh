@@ -188,12 +188,25 @@ O approve F-2 plan --by lead@x.io $Q "plan ok" >/dev/null; O approve F-2 impl-pl
 for d in review security; do touch docs/work/F-2/$d.md; done
 O advance F-2 >/dev/null; O advance F-2 >/dev/null
 t "STOP at role boundary" 1 "$(O advance F-2 2>/dev/null | grep -c '^STOP:.*qa')"
+# a person with several roles: approves as each, and gets no STOP for a stage one of them owns
+jq "$TEAM | .team.members[0].roles = [\"developer\", \"qa\"] | .team.members[2].roles = [\"tech-lead\", \"product-owner\"]" $W/cfg > .oomm/config.json
+t "validate: several roles" 0 "$(O validate >/dev/null; echo $?)"
+O new F-4 feature "Two hats" >/dev/null; ho F-4; touch docs/work/F-4/requirement.md docs/work/F-4/spec.md; O advance F-4 >/dev/null
+t "several roles: approves as product-owner" 0 "$(O approve F-4 spec --by lead@x.io $Q 'spec ok' >/dev/null 2>&1; echo $?)"
+touch docs/work/F-4/plan.md docs/work/F-4/implementation-plan.md
+t "several roles: approves as tech-lead" 0 "$(O approve F-4 plan --by lead@x.io $Q 'plan ok' >/dev/null 2>&1; echo $?)"
+O approve F-4 impl-plan $Q "tasks ok" >/dev/null; for d in review security; do touch docs/work/F-4/$d.md; done
+O advance F-4 >/dev/null; O advance F-4 >/dev/null
+t "several roles: no STOP at a stage they own" "0 qa" "$(O advance F-4 2>/dev/null | grep -c '^STOP') $(ph F-4)"
+t "process: a member's roles" 1 "$(O process | grep -c '^  Dev One <dev@x.io>: developer, qa$')"
+t "process: owners by name" 1 "$(O process | grep -c '^  qa  .*done by qa (Dev One, Quinn)$')"
+t "process: approvers by role and name" 1 "$(O process | grep -c 'spec .*⛔ approved by product-owner (Pat Owner, Lee Lead), business-analyst (nobody yet)$')"
 jq '.team.members=[{"name":"Dev One","email":"dev@x.io","roles":["developer"]}]' .oomm/config.json > c && mv c .oomm/config.json
 t "validate: gate without approver fails" 1 "$(O validate >/dev/null 2>&1; echo $?)"
 jq "$TEAM | .process.path_rules.test = \"([a-z\"" $W/cfg > .oomm/config.json
 t "validate: bad path rule fails" 1 "$(O validate >/dev/null 2>&1; echo $?)"
 jq "$TEAM" $W/cfg > .oomm/config.json; rm -f $W/cfg
-ho F-2; git add -A; git commit -qm f2
+ho F-2; ho F-4; git add -A; git commit -qm f2
 
 # ---------- across branches
 git init -q --bare -b main "$R-remote"; git remote add origin "$R-remote"; git push -q --all origin 2>/dev/null
@@ -242,6 +255,21 @@ O kb new known-issue "Slow export" >/dev/null; O kb new improvement "Split billi
 t "registers indexed" 1 "$(grep -c 'Slow export' docs/known-issues/README.md)"
 t "board counts issues" 1 "$(O status | grep -c 'Open known issues: 1')"
 t "kb duplicate refused" 1 "$(O kb new known-issue 'Slow export' >/dev/null 2>&1; echo $?)"
+# the team's own document type (knowledge.types)
+cp .oomm/config.json $W/cfg
+jq '.knowledge.types.rfc = {"folder": "rfc", "dated": true, "columns": ["status"], "about": "a proposal to discuss"}' $W/cfg > .oomm/config.json
+t "own type: no template yet" 1 "$(O kb new rfc 'Event bus' 2>&1 | grep -c 'docs/rfc/_template.md is missing')"
+t "own type: validate warns" 1 "$(O validate | grep -c 'knowledge.types.rfc: docs/rfc/_template.md is missing')"
+mkdir -p docs/rfc; cp docs/adr/_template.md docs/rfc/_template.md
+t "own type: created, dated" 1 "$(O kb new rfc 'Event bus' | grep -c "^Created docs/rfc/$(date +%Y-%m-%d)-event-bus.md$")"
+t "own type: indexed" 1 "$(grep -c 'Event bus' docs/rfc/README.md)"
+t "unknown type lists the types" 1 "$(O kb new memo x 2>&1 | grep -c 'types: adr, known-issue, improvement, flow, feature, api, runbook, rfc;')"
+t "process: where documents go" 1 "$(O process | grep -c '^  rfc  *docs/rfc/YYYY-MM-DD-<slug>.md  *a proposal to discuss$')"
+jq '.knowledge.types.bad = {"folder": "../outside"}' $W/cfg > .oomm/config.json
+t "type folder outside docs/ refused" 1 "$(O validate 2>&1 | grep -c 'knowledge.types.bad: needs a folder under docs/')"
+jq '.knowledge.types.adr.folder = "decisions"' $W/cfg > .oomm/config.json; mkdir -p docs/decisions; cp docs/adr/_template.md docs/decisions/
+t "moved type: kb new uses the new folder" 1 "$(O kb new adr 'Use events' | grep -c '^Created docs/decisions/')"
+cp $W/cfg .oomm/config.json; rm -rf docs/decisions
 t "stop ok overall" 0 "$(stopc)"
 echo "bad json" > .oomm/config.json
 t "stop blocks invalid config" 2 "$(stopc)"

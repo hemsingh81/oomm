@@ -223,7 +223,75 @@
   },
   "knowledge": {
     "stale_after_days": 90,
-    "codeowners": false
+    "codeowners": false,
+    "types": {
+      "adr": {
+        "folder": "adr",
+        "dated": true,
+        "columns": [
+          "status",
+          "date"
+        ],
+        "about": "a significant decision: context, options, decision, consequences"
+      },
+      "known-issue": {
+        "folder": "known-issues",
+        "dated": true,
+        "columns": [
+          "severity",
+          "status",
+          "work_item"
+        ],
+        "about": "a defect found but not fixed now: impact, reproduction, workaround"
+      },
+      "improvement": {
+        "folder": "improvements",
+        "dated": true,
+        "columns": [
+          "type",
+          "priority",
+          "status",
+          "work_item"
+        ],
+        "about": "a follow-up, idea or tech debt: problem, proposal, value"
+      },
+      "flow": {
+        "folder": "architecture/flows",
+        "dated": false,
+        "columns": [
+          "owner",
+          "last_reviewed"
+        ],
+        "about": "how a flow works, with a Mermaid sequence diagram from the code"
+      },
+      "feature": {
+        "folder": "product/features",
+        "dated": false,
+        "columns": [
+          "owner",
+          "last_reviewed"
+        ],
+        "about": "what a feature does today: behaviour, rules, limits"
+      },
+      "api": {
+        "folder": "api",
+        "dated": false,
+        "columns": [
+          "owner",
+          "last_reviewed"
+        ],
+        "about": "an API: endpoints and a link to the contract file"
+      },
+      "runbook": {
+        "folder": "runbooks",
+        "dated": false,
+        "columns": [
+          "owner",
+          "last_reviewed"
+        ],
+        "about": "how to handle an alert or an operation: exact commands"
+      }
+    }
   },
   "tools": {
     "enabled": [

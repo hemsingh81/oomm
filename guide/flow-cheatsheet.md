@@ -141,7 +141,8 @@ flowchart LR
 | `take <id>` | Picked up someone else's item | 5, 12 |
 | `reset <id> <phase> "<reason>"` | Change of mind, security fix, QA defect | 6, 7 |
 | `expedite` · `confirm-expedite` (or `/oomm confirm-expedite`) | Production emergency, then confirmation | 11 |
-| `kb new adr\|known-issue\|improvement\|runbook "…"` | Knowledge kept where it'll be found | 4, 9, 10, 11 |
+| `kb new adr\|known-issue\|improvement\|runbook "…"` | Knowledge kept where it'll be found (types and folders: `knowledge.types`) | 4, 9, 10, 11 |
+| `process` | The whole process on one page: stages, who does and approves each, team, where documents go | 2 |
 | `drift` · `stale` · `index` | Docs checked against code; registers re-indexed | 6, 8, 13 |
 | `tracker sync <id>` | Caught Jira up after an outage | 12 |
 | `tools sync` | Regenerated each AI tool's files after editing `AGENTS.md` | 12 |

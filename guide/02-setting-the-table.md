@@ -48,11 +48,16 @@ pull requests. Vikram reads it out from the HR sheet.
     { "name": "Vikram Malhotra", "email": "vikram@pg.example",  "github": "vikram-pg",  "roles": ["tech-lead"] },
     { "name": "Rohit Verma",     "email": "rohit@pg.example",   "github": "rohit-pg",   "roles": ["developer"] },
     { "name": "Ananya Mishra",   "email": "ananya@pg.example",  "github": "ananya-pg",  "roles": ["developer"] },
-    { "name": "Pooja Saxena",    "email": "pooja@pg.example",   "github": "pooja-pg",   "roles": ["qa"] },
+    { "name": "Pooja Saxena",    "email": "pooja@pg.example",   "github": "pooja-pg",   "roles": ["qa", "developer"] },
     { "name": "Arjun Chauhan",   "email": "arjun@pg.example",   "github": "arjun-pg",   "roles": ["devops"] }
   ]
 }
 ```
+
+**Assistant:** "Pooja has two roles?"
+
+**Vikram:** "She writes the automated tests herself, so she's QA and a developer. Anyone can hold several
+roles: they may do and approve whatever any of their roles allows."
 
 Then it shows who approves what and who usually does each stage, the Standard defaults:
 
@@ -62,7 +67,7 @@ Then it shows who approves what and who usually does each stage, the Standard de
 | spec | product-owner, business-analyst (Kavita, Neha) |
 | plan | tech-lead (Vikram) |
 | breakdown | product-owner, tech-lead (Kavita, Vikram) |
-| impl-plan | tech-lead, developer (Vikram, Rohit, Ananya) |
+| impl-plan | tech-lead, developer (Vikram, Rohit, Ananya, Pooja) |
 | release | tech-lead, product-owner (Vikram, Kavita) |
 
 | Stage | Usually done by |
@@ -110,6 +115,44 @@ morning, it opens an issue listing anything overdue.
 The assistant writes `.oomm/config.json`, the project header in `AGENTS.md`, and a first row in
 `docs/process-changes.md`, then validates everything. Vikram commits it all in one commit,
 `chore: adopt Oomm`, and pushes.
+
+Everything they just decided lives in that one file: the stages for each kind of work, the gates, the team
+and their roles, who approves what, where each kind of document goes, the branches and the environments.
+Vikram wants the team to see it without reading JSON, so he prints it and pins it in the team chat:
+
+```bash
+bash .oomm/oomm.sh process
+```
+
+```
+Oomm process for PG
+Preset: standard · team mode: team · Oomm v1.0.0 · settings: .oomm/config.json (change them with oomm-init)
+
+Kinds of work and their stages (⛔ = waits for an approval)
+  feature     requirement → spec⛔ → plan⛔ → impl-plan⛔ → implement → review → security → qa → release⛔ → deploy → monitor → retro
+  …
+
+Stages: what each writes, who usually does it, and who approves (⛔)
+  spec         spec.md                 done by business-analyst (Neha Agarwal) · ⛔ approved by product-owner (Kavita Sharma), business-analyst (Neha Agarwal)
+  impl-plan    implementation-plan.md  done by developer (Rohit Verma, Ananya Mishra, Pooja Saxena) · ⛔ approved by tech-lead (Vikram Malhotra), developer (Rohit Verma, Ananya Mishra, Pooja Saxena)
+  qa           qa.md                   done by qa (Pooja Saxena)
+  release      release.md              done by tech-lead (Vikram Malhotra) · ⛔ approved by tech-lead (Vikram Malhotra), product-owner (Kavita Sharma)
+  …
+
+Team
+  …
+  Pooja Saxena <pooja@pg.example> @pooja-pg: qa, developer
+  …
+
+Where things are written
+  adr          docs/adr/YYYY-MM-DD-<slug>.md            a significant decision: context, options, decision, consequences
+  runbook      docs/runbooks/<slug>.md                  how to handle an alert or an operation: exact commands
+  …
+```
+
+**Neha:** "So if I ever wonder who approves a spec, or where runbooks go…"
+
+**Vikram:** "Run that. It's generated from the settings, so it's never out of date."
 
 ---
 
@@ -198,10 +241,14 @@ read it. Rohit reads the payments page and fixes two things.
 | Set up the process: preset, team, approvers, tracker, workflow | Vikram | `oomm-init` (fast path), which writes `.oomm/config.json` and `docs/process-changes.md` |
 | One-time setup per clone (git hook, tool files, prerequisites) | Everyone with a clone | `bash .oomm/oomm.sh setup` |
 | Document the existing system | Vikram | `oomm-sync bootstrap`: living pages with `sources` and `last_reviewed` |
+| See the whole process on one page | Vikram (anyone) | `bash .oomm/oomm.sh process` |
 | Check the machine | Arjun | `bash .oomm/oomm.sh doctor`, `bash .oomm/oomm.sh tracker check` |
 | Approve without an AI tool | Kavita | `/oomm approve <phase>` on a pull request, or say it and have it recorded with `--by`, `--via` and `--quote` |
 
 **Things worth knowing**
+- **One file holds the whole process.** `.oomm/config.json` has the stages, gates, team, roles (several
+  per person if needed), approvers, document types and their folders, branches and environments.
+  `oomm.sh process` prints it; `oomm-init` changes it.
 - **The roster is the source of truth for roles.** Approvals are checked against the roster on the default
   branch, so a pull request can't add an approver to approve itself.
 - **Identity comes from `git config user.email`.** That's enough for routing work and showing who's at the

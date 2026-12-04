@@ -3,6 +3,20 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **The whole process on one page:** `oomm.sh process` prints each kind of work's stages, who usually does
+  and who approves each stage (by role and name), the team and their roles, where each kind of document
+  goes, branches, environments and the tracker.
+- **Your own document types:** the knowledge base's types and folders (ADR, known issue, improvement,
+  flow, feature, API, runbook) are now `knowledge.types` in `.oomm/config.json`. Add a type (an RFC, a
+  postmortem…) or move one to another folder; `kb new` and `index` follow it, and `validate` checks it.
+- **Several roles per person** is now tested and documented: a member with `"roles": ["qa", "developer"]`
+  may approve as either role, and isn't handed off at a stage either role owns.
+
+**Upgrade notes:** nothing to do. The upgrade adds `knowledge.types`, with the usual types, to your
+`config.json`.
+
 ## v1.0.0 (2026-12-04)
 
 The first release.

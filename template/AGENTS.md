@@ -118,7 +118,9 @@ don't wait to be asked.
   are the outputs of each phase. A new session or another person continues from these files.
 - The **tier** (kind of work) decides the **phases**: initiative, feature, bug, tech, hotfix, spike,
   test (automated tests only; may only change test files) and trivial. Tiers, phases and gates
-  (⛔ = waits for an approval) are set in `config.json`; `.oomm/oomm.sh validate` prints them.
+  (⛔ = waits for an approval) are set in `config.json`. `.oomm/oomm.sh process` prints the whole process
+  on one page: each tier's stages, who does and approves each stage, the team and their roles (a person
+  can have several), and where each kind of document goes.
 - Each phase has a skill and an output:
 
 | Phase | Skill | Output |
@@ -220,7 +222,9 @@ record of phase and approvals: a ticket moved by hand doesn't change the item.
 - **Update it in the same change as the code.** The plan lists the pages affected (*Knowledge base
   impact*), implement updates them, the reviewer and `oomm.sh drift` check them, and release confirms.
   Work items are history; anything that stays true is promoted into the living docs at release.
-- **Registers:** one file per entry, created with `oomm.sh kb new <adr|known-issue|improvement|flow|feature|api|runbook> "<title>"`.
+- **Registers:** one file per entry, created with `oomm.sh kb new <type> "<title>"`. The types and their
+  folders (adr, known-issue, improvement, flow, feature, api, runbook, and any the team added) are in
+  `knowledge.types` in `config.json`.
   Defects found but not fixed go to known issues; follow-ups and tech debt go to improvements;
   significant decisions get an ADR.
 - Diagrams in Mermaid; cite code as `path:line`; every living page has `owner`, `sources` and

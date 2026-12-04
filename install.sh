@@ -125,8 +125,10 @@ fi
 # config.json is the project's: an upgrade only adds settings it doesn't have yet (new features' defaults).
 if $upgrade && [ -f .oomm/config.json ]; then
   # New top-level sections are added whole; inside "models" (whose list of tools and phases grows) missing
-  # entries are added too. Other sections are left alone: a tier or gate you removed stays removed.
-  if jq -s '.[0] as $u | .[1] as $t | ($t + $u) | if ($t | has("models")) then .models = (($t.models // {}) * ($u.models // {})) else . end' \
+  # entries are added too, and knowledge.types if the project has none yet. Other sections are left alone:
+  # a tier, gate or document type you removed stays removed.
+  if jq -s '.[0] as $u | .[1] as $t | ($t + $u) | if ($t | has("models")) then .models = (($t.models // {}) * ($u.models // {})) else . end
+      | if ($t.knowledge.types != null) and ((.knowledge.types // null) == null) then .knowledge.types = $t.knowledge.types else . end' \
       .oomm/config.json "$SRC/.oomm/config.json" >.oomm/config.json.oomm 2>/dev/null && [ -s .oomm/config.json.oomm ]; then
     if [ "$(jq -S . .oomm/config.json.oomm)" != "$(jq -S . .oomm/config.json)" ]; then
       mv .oomm/config.json.oomm .oomm/config.json

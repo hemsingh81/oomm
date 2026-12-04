@@ -36,6 +36,10 @@ owner, front matter, index updated), then fill it in:
 | "write a runbook for…" | `runbook` | Exact commands; what good and bad look like. |
 | "add … to the glossary" | edit `docs/product/glossary.md` | |
 
+These are the default types. The project's own list, with each type's folder, is `knowledge.types` in
+`.oomm/config.json` (`oomm.sh process` shows it). Use a type the team added (an RFC, a postmortem…) when the
+request fits its `about`.
+
 Rules for every page:
 - Fill `sources` with the code the page describes, so drift and stale checks work.
 - Every statement must be true of the code now; cite `path:line`; diagrams in Mermaid.

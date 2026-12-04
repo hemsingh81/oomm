@@ -224,6 +224,10 @@ Also confirm the default branch, branch naming (`feature/<id>`, …) and environ
   reply, or "later". The monitor stage uses them.
 
 ## 7. Knowledge base
+- **Document types** (`knowledge.types`): show the defaults (ADR, known issue, improvement, flow, feature,
+  API, runbook, each with its folder under `docs/`) and ask: **Keep these (Recommended)** / **Add a type**
+  (for example `rfc` in `docs/rfc/`, dated). For a new type, set `folder`, `dated`, the index `columns` and
+  a one-line `about`, and create `docs/<folder>/_template.md` and a `README.md` for its index.
 - If `docs/` already has content in another structure, show it and ask: **Keep existing docs and link
   them from the map (Recommended)** / **Move them into the Oomm structure** (move with `git mv` so
   history is kept, and only after the user confirms the list).

@@ -29,7 +29,7 @@ t "next steps printed" 1 "$(echo "$out" | grep -c 'Next steps')"
 git add -A; t "first commit allowed (process files only)" 0 "$(git commit -qm adopt >/dev/null 2>&1; echo $?)"
 # local changes the upgrade must keep
 # review 2, finding 6: missing settings come back (inside models too); removed tiers stay removed
-jq '.project.name = "kept" | del(.models.tools.devin) | .models.routing = "advise" | del(.process.tiers.spike) | del(.tracker)' .oomm/config.json > c && mv c .oomm/config.json
+jq '.project.name = "kept" | del(.knowledge.types) | del(.models.tools.devin) | .models.routing = "advise" | del(.process.tiers.spike) | del(.tracker)' .oomm/config.json > c && mv c .oomm/config.json
 echo "custom" > docs/product/overview.md
 printf '\n## After Oomm\nmore rules\n' >> AGENTS.md
 echo "# old engine" >> .oomm/lib.sh
@@ -38,6 +38,7 @@ out=$($B "$N/install.sh" "$R" --upgrade 2>&1); rc=$?
 t "upgrade exit 0" 0 "$rc"
 t "upgrade keeps settings" "kept advise" "$(jq -r .project.name .oomm/config.json) $(jq -r .models.routing .oomm/config.json)"
 t "upgrade adds missing settings" "opus true" "$(jq -r .models.tools.devin.deep .oomm/config.json) $(jq 'has("tracker")' .oomm/config.json)"
+t "upgrade adds knowledge.types" adr "$(jq -r '.knowledge.types | keys[0]' .oomm/config.json)"
 t "upgrade keeps a removed tier removed" false "$(jq '.process.tiers | has("spike")' .oomm/config.json)"
 t "upgrade leaves no temp file" no "$([ -e .oomm/config.json.oomm ] && echo yes || echo no)"
 t "engine replaced" 0 "$(grep -c '# old engine' .oomm/lib.sh)"

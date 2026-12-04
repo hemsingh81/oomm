@@ -75,13 +75,45 @@ its members and roles), or walks through each part, every question with a recomm
 | Release | who commits, versioning, release model, whether the AI may deploy, where post-merge records go, the GitHub workflow |
 | AI tools | which assistants the team uses (detected from the repository); writes each one's files |
 | Integrations | tracker (Jira, GitHub Issues, Azure Boards), project, which phases move the ticket's status; dashboards, logs, alerts |
-| Knowledge base | keep or move existing docs; document the existing system now |
+| Knowledge base | document types and their folders (keep the defaults or add your own); keep or move existing docs; document the existing system now |
 
 It writes `.oomm/config.json`, the project header in `AGENTS.md`, `CODEOWNERS` if chosen, and
 a row in `docs/process-changes.md`, then validates everything. Run it again at any time to change
 anything: `oomm-init` (it shows the current setup and asks what to change), or jump straight to a part
 with `oomm-init stages`, `oomm-init team`, `oomm-init commands`, `oomm-init tools` or `oomm-init docs`. Commit the result
 so the whole team gets the same process.
+
+### One file for the whole process
+
+`.oomm/config.json` holds the entire lifecycle, and `bash .oomm/oomm.sh process` prints it on one page:
+
+| Section | What it decides |
+|---------|-----------------|
+| `process` | The stages of each kind of work (`tiers`), which stages wait for approval (`gates`), which tiers may be expedited, whether approvals must come from pull request comments |
+| `team` | `roles`, the `members` (name, email, GitHub handle, and one **or several** roles each), who may approve each gate (`approvers`) and who usually does each stage (`phase_owners`) |
+| `knowledge` | The **document types** (`types`): for each, its folder under `docs/`, whether file names are dated, the columns of its index, and what it's for. Also when a page counts as stale |
+| `commands` | Build, test, lint, coverage and security-scan commands |
+| `source_control`, `release` | Branch names, commit rules, what the AI may commit or deploy, environments, the watch window |
+| `tracker`, `tools`, `models`, `observability`, `updates` | The ticket tracker, the AI tools, the model for each kind of work, dashboards, update checks |
+
+A person with several roles holds all of them. For example, a QA engineer who also writes code can have
+`"roles": ["qa", "developer"]`: they may approve whatever either role may approve, and the handoff
+doesn't stop them at a stage either role owns.
+
+To add a kind of document, such as RFCs, add a type and its template:
+
+```json
+"knowledge": {
+  "types": {
+    "rfc": { "folder": "rfc", "dated": true, "columns": ["status"], "about": "a proposal to discuss" }
+  }
+}
+```
+
+Then create `docs/rfc/_template.md`. `oomm.sh kb new rfc "Event bus"` creates
+`docs/rfc/YYYY-MM-DD-event-bus.md` and updates the index in `docs/rfc/README.md`. Moving a type's folder
+works the same way. The locations of the knowledge base (`docs/`) and of work items (`docs/work/<id>/`)
+are fixed, because the hooks, checks and skills all rely on them.
 
 ## Daily use
 
@@ -198,8 +230,8 @@ way of working changed.
 | Layer | Files | Role |
 |-------|-------|------|
 | Instructions | `AGENTS.md` | Read by every AI tool: reserved commands, how to work in any tool, quick start per role, process, team and knowledge-base rules. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it. |
-| Configuration | `.oomm/config.json`, `presets/` | Project, stages and gates per tier, team roster, approvers, phase owners, commands, release, integrations, AI tools. Written by `oomm-init`. |
-| Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due]`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`; for any tool `route`, `check`, `pack`; setup `setup`, `doctor`, `tools`. Deterministic, so the rules apply the same way every time. |
+| Configuration | `.oomm/config.json`, `presets/` | The whole process in one file: project, stages and gates per tier, team roster (several roles per person allowed), approvers, phase owners, document types and folders, commands, release, integrations, AI tools. Written by `oomm-init`; `oomm.sh process` prints it on one page. |
+| Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due]`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`, `process`; for any tool `route`, `check`, `pack`; setup `setup`, `doctor`, `tools`. Deterministic, so the rules apply the same way every time. |
 | Skills | `.agents/skills/oomm-*` (21) | `oomm-init`, `oomm-status`, `oomm-sync`, `oomm-knowledge`, `oomm-intake`, and one per stage. Agent Skills standard; copied to `.claude/skills/` for Claude Code. |
 | Subagents | `.oomm/agents/` | `reviewer`, `security-reviewer`, `qa`, run in fresh context for independent verification; `author` (drafts specs and plans), `investigator` (root causes) and `runner` (test and build runs). Generated into each tool's format. |
 | Models | `models` in `.oomm/config.json` | Deep work (specs, plans, hard debugging, reviews) on the strongest model, code on a standard one, mechanical runs on a light one, through subagents and skills in each tool's format. `oomm.sh models` shows it; `.oomm/TOOLS.md` lists what each tool supports. |

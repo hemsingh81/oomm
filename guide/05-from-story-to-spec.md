@@ -203,7 +203,7 @@ endpoint.'"
 ```
 Approved 'plan' for PG-101 (Vikram Malhotra <vikram@pg.example>).
 PG-101 moved to 'impl-plan'. Remaining: impl-plan⛔ → implement → review → security → qa → release⛔ → deploy → monitor → retro. Next skill: oomm-impl-plan.
-STOP: 'impl-plan' is usually done by developer (Rohit Verma, Ananya Mishra, Siddharth Tiwari). Update the Handoff, tell the user who to notify, and continue only if the user says they will do it themselves.
+STOP: 'impl-plan' is usually done by developer (Rohit Verma, Ananya Mishra, Pooja Saxena, Siddharth Tiwari). Update the Handoff, tell the user who to notify, and continue only if the user says they will do it themselves.
 ```
 
 ---
@@ -269,7 +269,7 @@ record to the branch, and replies:
 > **github-actions** commented:
 > Oomm ✅ Approved 'impl-plan' for PG-101 (Vikram Malhotra <vikram@pg.example>).
 > PG-101 moved to 'implement'. Remaining: implement → review → security → qa → release⛔ → deploy → monitor → retro. Next skill: oomm-implement.
-> STOP: 'implement' is usually done by developer (Rohit Verma, Ananya Mishra, Siddharth Tiwari). Update the Handoff, tell the user who to notify, and continue only if the user says they will do it themselves.
+> STOP: 'implement' is usually done by developer (Rohit Verma, Ananya Mishra, Pooja Saxena, Siddharth Tiwari). Update the Handoff, tell the user who to notify, and continue only if the user says they will do it themselves.
 
 The phase `implement` is mapped to *In Progress* in the tracker settings, so the Jira ticket moves to **In
 Progress** by itself.

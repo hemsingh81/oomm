@@ -69,6 +69,10 @@ release, and anything you need to do: [CHANGELOG.md](CHANGELOG.md).
 | `oomm-status` | The team board: every work item on every branch, what needs you, what's overdue |
 | `oomm-sync` | Bring the docs back in line with the code; `oomm-sync bootstrap` documents an existing system |
 
+The whole process (stages, approval gates, the team and their roles, where each kind of document goes,
+branches and environments) is one file, `.oomm/config.json`. `bash .oomm/oomm.sh process` prints it on one
+page.
+
 Everything else is plain language. [SETUP.md](SETUP.md) is the full guide: the kinds of work and their stages,
 how requests are routed, how the team stays in sync, the tracker integration, and the known limitations.
 [template/.oomm/TOOLS.md](template/.oomm/TOOLS.md) lists what works in each AI tool and the one-time step each

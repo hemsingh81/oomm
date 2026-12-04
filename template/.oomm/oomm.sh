@@ -640,21 +640,16 @@ cmd_detect() {
 }
 
 # ---------------------------------------------------------------- knowledge base
-kb_dirs() {
-  cat <<'EOF'
-adr|status date|yes
-known-issues|severity status work_item|yes
-improvements|type priority status work_item|yes
-architecture/flows|owner last_reviewed|no
-product/features|owner last_reviewed|no
-api|owner last_reviewed|no
-runbooks|owner last_reviewed|no
-EOF
+# kb_types -> one line per knowledge-base document type (knowledge.types in config.json):
+# "type|folder under docs/|index columns|dated (yes/no)"
+kb_types() {
+  cfg '(.knowledge.types // {}) | to_entries[] | "\(.key)|\(.value.folder // "")|\((.value.columns // ["owner", "last_reviewed"]) | join(" "))|\(if .value.dated then "yes" else "no" end)"'
 }
 
 cmd_index() {
-  local d cols rev dir readme table tmp f t c row hdr sep
-  while IFS='|' read -r d cols rev; do
+  local ty d cols rev dir readme table tmp f t c row hdr sep
+  while IFS='|' read -r ty d cols rev; do
+    [ -n "$d" ] || continue
     dir="$ROOT/docs/$d"; readme="$dir/README.md"
     [ -d "$dir" ] || continue
     table="$dir/.index.$$"
@@ -677,7 +672,7 @@ cmd_index() {
       !skip { print }' "$readme" >"$tmp" && mv "$tmp" "$readme"
     rm -f "$table"
     echo "indexed docs/$d"
-  done <<<"$(kb_dirs)"
+  done <<<"$(kb_types)"
 }
 
 kb_pages() { find "$ROOT/docs" -name '*.md' -not -path "$ROOT/docs/work/*" -not -name '_template.md' -not -name 'README.md' 2>/dev/null | sort; }
@@ -730,23 +725,17 @@ cmd_stale() {
 }
 
 cmd_kb() {
-  local sub=${1:-} type=${2:-} title=${3:-} dir dated name f
-  [ "$sub" = new ] && [ -n "$type" ] && [ -n "$title" ] || die "usage: kb new <adr|known-issue|improvement|flow|feature|api|runbook> \"<title>\""
-  case "$type" in
-    adr) dir=adr; dated=yes ;;
-    known-issue) dir=known-issues; dated=yes ;;
-    improvement) dir=improvements; dated=yes ;;
-    flow) dir=architecture/flows; dated=no ;;
-    feature) dir=product/features; dated=no ;;
-    api) dir=api; dated=no ;;
-    runbook) dir=runbooks; dated=no ;;
-    *) die "unknown type '$type'" ;;
-  esac
+  local sub=${1:-} type=${2:-} title=${3:-} types line dir dated name f
+  types=$(kb_types | cut -d'|' -f1 | paste -sd, - | sed 's/,/, /g')
+  [ "$sub" = new ] && [ -n "$type" ] && [ -n "$title" ] || die "usage: kb new <type> \"<title>\"   (types: $types)"
+  line=$(kb_types | awk -F'|' -v t="$type" '$1 == t' | head -1)
+  [ -n "$line" ] || die "unknown type '$type' (types: $types; add more in knowledge.types in .oomm/config.json)"
+  dir=$(printf '%s' "$line" | cut -d'|' -f2); dated=$(printf '%s' "$line" | cut -d'|' -f4)
   name=$(slugify "$title"); [ -n "$name" ] || die "title has no usable characters"
   [ "$dated" = yes ] && name="$(today)-$name"
   f="$ROOT/docs/$dir/$name.md"
   [ -e "$f" ] && die "docs/$dir/$name.md already exists"
-  [ -f "$ROOT/docs/$dir/_template.md" ] || die "docs/$dir/_template.md is missing"
+  [ -f "$ROOT/docs/$dir/_template.md" ] || die "docs/$dir/_template.md is missing: create the template for '$type' documents there first"
   cp "$ROOT/docs/$dir/_template.md" "$f"
   fm_set "$f" id "$name"
   fm_set "$f" title "$(clean "$title")"
@@ -827,6 +816,13 @@ cmd_validate() {
   while IFS= read -r m; do
     case "$m" in E:*) errs+="- ${m#E:}"$'\n' ;; W:*) warns+="- ${m#W:}"$'\n' ;; esac
   done <<<"$(tracker_validate)"
+  [ -n "$(kb_types)" ] || warns+="- knowledge.types is empty: 'kb new' has no document types"$'\n'
+  for t in $(cfg '(.knowledge.types // {}) | to_entries[] | select((.value | type) != "object" or ((.value.folder // "") | test("^[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*)*$") | not) or ((.value.columns // []) | type) != "array") | .key'); do
+    errs+="- knowledge.types.$t: needs a folder under docs/ (lower-case words separated by /) and columns as a list"$'\n'
+  done
+  while IFS='|' read -r t f _ _; do
+    [ -n "$f" ] && [ ! -f "$ROOT/docs/$f/_template.md" ] && warns+="- knowledge.types.$t: docs/$f/_template.md is missing, so 'kb new $t' can't create one"$'\n'
+  done <<<"$(kb_types)"
   for f in "$ROOT"/docs/work/[!_]*/work.md; do
     [ -f "$f" ] || continue
     tier=$(fm "$f" tier); phase=$(fm "$f" phase)
@@ -845,6 +841,58 @@ cmd_whoami() {
   who=$(me); roles=$(member_roles "$who")
   echo "$who"
   if [ "$(member_count)" -gt 0 ]; then echo "roles: ${roles:-not in the team roster}"; else echo "solo mode: no roster"; fi
+}
+
+# roles_people "ROLE ..." -> "role (Name, Name), role (nobody yet)"; just the roles in solo mode; "anyone" if none
+roles_people() {
+  local r n out=""
+  [ -n "$1" ] || { echo anyone; return; }
+  for r in $1; do
+    if [ "$(member_count)" -gt 0 ]; then n=$(members_with_roles "$r"); out="${out:+$out, }$r (${n:-nobody yet})"; else out="${out:+$out, }$r"; fi
+  done
+  echo "$out"
+}
+
+# process: the whole configured lifecycle on one page, generated from config.json
+cmd_process() {
+  local t p n f e used line
+  $CONFIG_OK || die ".oomm/config.json is missing or invalid"
+  n=$(cfg '.project.name // empty'); echo "Oomm process for ${n:-this project}"
+  echo "Preset: $(cfg '.process.preset // "custom"') · team mode: $(cfg '.team.mode // "solo"') · Oomm v$(oomm_version) · settings: .oomm/config.json (change them with oomm-init)"
+  echo
+  echo "Kinds of work and their stages (⛔ = waits for an approval)"
+  for t in $TIERS; do printf '  %-11s %s\n' "$t" "$(remaining "$t" "$(tier_phases "$t" | awk '{print $1}')")"; done
+  e=$(cfg '(.process.expedite_tiers // []) | join(", ")'); [ -n "$e" ] && echo "  Emergencies: $e may be expedited (approvals before implement deferred, confirmed afterwards)."
+  [ "$(cfg '.process.approvals_via_pr // false')" = true ] && echo "  Approvals are recorded only from /oomm approve comments on pull requests."
+  echo
+  echo "Stages: what each writes, who usually does it, and who approves (⛔)"
+  used=$(for t in $TIERS; do tier_phases "$t"; done | tr '\n' ' ')
+  for p in $ALL_PHASES; do
+    in_list "$p" "$used" || continue
+    case "$p" in implement) f="code, tests, docs" ;; delivery) f="breakdown.md" ;; *) f=$(output_of "$p") ;; esac
+    line=$(printf '  %-12s %-23s done by %s' "$p" "$f" "$(roles_people "$(phase_owner "$p")")")
+    in_list "$p" "$GATES" && line="$line · ⛔ approved by $(roles_people "$(cfg --arg p "$p" '(.team.approvers[$p] // []) | join(" ")')")"
+    echo "$line"
+  done
+  echo
+  echo "Team"
+  n=$(member_count)
+  if [ "$n" -eq 0 ]; then echo "  Solo mode: no roster, so anyone may do or approve anything (oomm-init team adds people)."
+  else cfg '.team.members[] | "  \(.name) <\(.email // "")>\(if .github then " @\(.github)" else "" end): \((.roles // []) | join(", "))"'; fi
+  echo
+  echo "Where things are written"
+  printf '  %-12s %-40s %s\n' "work item" "docs/work/<id>/" "work.md (state, approvals, handoff), log.md (history), a document per stage"
+  while IFS='|' read -r t f c d; do
+    [ -n "$t" ] || continue
+    printf '  %-12s %-40s %s\n' "$t" "docs/$f/$( [ "$d" = yes ] && echo "YYYY-MM-DD-<slug>.md" || echo "<slug>.md")" "$(cfg --arg t "$t" '.knowledge.types[$t].about // empty')"
+  done <<<"$(kb_types)"
+  echo "  Map of the knowledge base: docs/README.md · lessons: docs/work/LEARNINGS.md · process changes: docs/process-changes.md"
+  echo
+  echo "Branches and release"
+  cfg '.source_control.branch_names // {} | to_entries | map("\(.key): \(.value)") | "  Branches: " + join(" · ")'
+  echo "  Default branch: $(cfg '.source_control.default_branch // "main"') · AI may commit: $(cfg '.source_control.ai_may_commit // false') · AI may open PRs: $(cfg '.source_control.ai_may_open_pr // false')"
+  echo "  Environments: $(cfg '(.release.environments // []) | join(" → ")') · deployed by: $(cfg '.release.deployed_by // ""') · watch window: $(cfg '.release.watch_window // "24h"')"
+  echo "  Tracker: $(tracker_configured && tracker_name || echo none) · AI tools: $(tools_enabled | sed 's/ /, /g')"
 }
 
 # upgrade [<version>|--check]: download a release of Oomm and run its installer with --upgrade (it keeps the
@@ -893,7 +941,8 @@ Tracker (Jira, GitHub Issues, Azure Boards: tracker in config.json; tokens from 
   tracker sync <id>                            post the item's state to its ticket again (after a failure)
 
 Knowledge base
-  kb new <adr|known-issue|improvement|flow|feature|api|runbook> "<title>"
+  kb new <type> "<title>"                      a knowledge-base document from its template (types and folders:
+                                               knowledge.types in config.json)
   index | drift [<base>] [--strict] | stale
 
 For any AI tool (and people)
@@ -913,6 +962,8 @@ Setup
                                                which model each kind of work uses, per AI tool
   detect [--write]                             find build/test/lint/security commands; --write saves them
   validate                                     check config.json and work items against it
+  process                                      the whole configured process on one page: stages, who does
+                                               and approves each, team, where documents go, release
 EOF
 }
 
@@ -944,6 +995,7 @@ case "$cmd" in
   setup) cmd_setup "$@" ;;
   doctor) cmd_doctor ;;
   version) echo "Oomm v$(oomm_version)" ;;
+  process) cmd_process ;;
   upgrade) cmd_upgrade "$@" ;;
   tools) cmd_tools "$@" ;;
   models) cmd_models "$@" ;;

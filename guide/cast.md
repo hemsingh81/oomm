@@ -24,7 +24,7 @@ and the tickets are in Jira, project **PG**.
 | **Rohit Verma** | `developer` | Senior Developer (backend) | Claude Code in VS Code | impl-plan | impl-plan, implement, spike, review, security |
 | **Ananya Mishra** | `developer` | Developer (web and mobile) | Claude Code in VS Code | impl-plan | implement |
 | **Siddharth Tiwari** | `developer` | Developer (joins in Chapter 5) | Claude Code in VS Code | impl-plan | implement |
-| **Pooja Saxena** | `qa` | QA Engineer | Claude Code in VS Code | (QA isn't a gate in the Standard preset) | qa |
+| **Pooja Saxena** | `qa`, `developer` | QA Engineer who also writes the automated tests | Claude Code in VS Code | impl-plan, as a developer (QA isn't a gate in the Standard preset) | qa; implement on `test` items |
 | **Arjun Chauhan** | `devops` | DevOps / Site Reliability | Claude Code in VS Code | none | deploy, monitor |
 
 What each person may approve comes from `team.approvers` in `.oomm/config.json`, and who usually does each

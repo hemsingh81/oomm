@@ -226,6 +226,9 @@ The intake skill doesn't treat this as a feature: it's a **`test`** item. Tests 
 Created docs/work/PG-118/work.md · tier: test · phases: requirement → implement → review → qa
 ```
 
+Implement is a developer's stage, but there's no handoff: Pooja has the `developer` role as well as `qa`
+(Chapter 2), so she writes the tests herself.
+
 Halfway through, her assistant wants to add a small helper to `src/team-orders/money.ts` to make the tests
 easier to write. The edit hook blocks it, because a `test` item may change only test files. The assistant
 puts the helper in `test/helpers/money.ts` instead. Pooja approves of a tool that tells off developers and

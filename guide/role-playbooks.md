@@ -5,7 +5,8 @@ looks like. Each section names the character who plays that role in the story an
 
 What you may approve comes from `team.approvers`, and the stages you usually own from `team.phase_owners`,
 both in `.oomm/config.json`. The tables below are the Standard defaults; your team may have changed them with
-`oomm-init team`.
+`oomm-init team`. A person can hold several roles. `bash .oomm/oomm.sh process` prints your team's actual
+setup, with names.
 
 ---
 
@@ -102,7 +103,7 @@ and postmortem), 12, 13 (`oomm-sync`), 14.
 
 ---
 
-## Developer · *Rohit Verma, Ananya Mishra, Siddharth Tiwari*
+## Developer · *Rohit Verma, Ananya Mishra, Siddharth Tiwari (and Pooja, as a second role)*
 
 | | |
 |---|---|
@@ -144,6 +145,7 @@ and postmortem), 12, 13 (`oomm-sync`), 14.
 |---|---|
 | **You own** | qa (with the `qa` subagent); `test` items (automated tests only) |
 | **You approve** | qa, **if** your team makes it a gate (PG did in Chapter 14) |
+| **A second role?** | If you write automated tests yourself, ask for the `developer` role too, as Pooja has: then a `test` item doesn't hand implement over to a developer |
 | **You can** | test anything at any time in **ad-hoc mode** (a report, no phase change, no product code) |
 
 **What you say**
