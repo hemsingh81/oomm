@@ -3,7 +3,7 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
-## Unreleased
+## v1.1.0 (2026-12-04)
 
 - **The whole process on one page:** `oomm.sh process` prints each kind of work's stages, who usually does
   and who approves each stage (by role and name), the team and their roles, where each kind of document

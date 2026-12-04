@@ -126,7 +126,7 @@ bash .oomm/oomm.sh process
 
 ```
 Oomm process for PG
-Preset: standard · team mode: team · Oomm v1.0.0 · settings: .oomm/config.json (change them with oomm-init)
+Preset: standard · team mode: team · Oomm v1.1.0 · settings: .oomm/config.json (change them with oomm-init)
 
 Kinds of work and their stages (⛔ = waits for an approval)
   feature     requirement → spec⛔ → plan⛔ → impl-plan⛔ → implement → review → security → qa → release⛔ → deploy → monitor → retro
