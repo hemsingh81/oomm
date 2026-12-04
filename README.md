@@ -44,7 +44,7 @@ curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | b
 curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . --tools claude         # only Claude Code
 ```
 
-Or, with Node.js: `npx oomm` (add `--tools claude` to pick tools; `npx oomm@<version>` pins one).
+Or, with Node.js: `npx oomm-ai-kit` (add `--tools claude` to pick tools; `npx oomm-ai-kit@<version>` pins one).
 
 This downloads the latest [release](https://github.com/hemsingh81/oomm/releases) and installs it. To pin a
 release, put `OOMM_VERSION=v1.0.0` before `bash`. If you'd rather read the script before running it, clone

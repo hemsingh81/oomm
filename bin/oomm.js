@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npx oomm [<path-to-repo>] [--tools <list>|all] [--upgrade]
+// npx oomm-ai-kit [<path-to-repo>] [--tools <list>|all] [--upgrade]
 // Runs the installer shipped in this package with bash. Without a path, installs into the current folder.
 "use strict";
 const { spawnSync } = require("node:child_process");

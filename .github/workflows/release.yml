@@ -1,4 +1,4 @@
-# Publishes a GitHub release and the npm package (npx oomm) when a version tag (vX.Y.Z) is pushed. Projects
+# Publishes a GitHub release and the npm package (npx oomm-ai-kit) when a version tag (vX.Y.Z) is pushed. Projects
 # upgrade to the latest release with `bash .oomm/oomm.sh upgrade`. See CONTRIBUTING.md, "Making a release".
 name: release
 
@@ -38,10 +38,10 @@ jobs:
         run: |
           # The first version is published by hand (npm publish), then the package is linked to this
           # workflow on npmjs.com (Settings, Trusted publisher). Until then, this step does nothing.
-          if ! npm view oomm version >/dev/null 2>&1; then
+          if ! npm view oomm-ai-kit version >/dev/null 2>&1; then
             echo "::notice::oomm isn't on npm yet: publish the first version by hand (see CONTRIBUTING.md)"; exit 0
           fi
-          if npm view "oomm@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
+          if npm view "oomm-ai-kit@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
             echo "oomm ${GITHUB_REF_NAME#v} is already on npm"; exit 0
           fi
           npm publish --access public

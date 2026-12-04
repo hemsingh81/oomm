@@ -1,5 +1,5 @@
 {
-  "name": "oomm",
+  "name": "oomm-ai-kit",
   "version": "1.1.1",
   "description": "One engineering process for every AI coding assistant: stages, approvals in people's own words, enforcement in hooks, git and CI, and a shared knowledge base, all in your git repository.",
   "license": "MIT",

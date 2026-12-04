@@ -50,7 +50,7 @@ is what users get; `main` between releases isn't.
    ```
    The `release` workflow checks that the tag matches `VERSION` and `package.json` and has a changelog
    section, runs every suite, publishes the GitHub release with that section as its notes, and publishes
-   the npm package (`npx oomm`).
+   the npm package (`npx oomm-ai-kit`).
 
 **npm, once:** the first version is published by hand (`npm login`, then `npm publish --access public`
 from a clean checkout of the release tag). Then, on npmjs.com, open the package's *Settings*, add a

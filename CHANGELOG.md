@@ -5,8 +5,8 @@ review the diff and commit it. A release that needs you to do something says so 
 
 ## v1.1.1 (2026-12-04)
 
-- **`npx oomm`:** Oomm is an npm package too. `npx oomm` installs into the current folder, `npx oomm
-  --tools claude` picks tools, `npx oomm@<version>` pins one. The curl command and `oomm.sh upgrade` work
+- **`npx oomm-ai-kit`:** Oomm is an npm package too. `npx oomm-ai-kit` installs into the current folder, `npx oomm-ai-kit
+  --tools claude` picks tools, `npx oomm-ai-kit@<version>` pins one. The curl command and `oomm.sh upgrade` work
   as before.
 - Fixes found by running real Claude Code sessions against a sandbox repository on GitHub:
   - The shell guard no longer blocks a write into `docs/` when the path is a variable set earlier in the
