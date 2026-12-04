@@ -14,6 +14,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1   # the tester's own gi
 W=$(mktemp -d "${TMPDIR:-/tmp}/oomm-test.XXXXXX")
 W=$(cd "$W" && pwd -P)
 trap 'cd /; rm -rf "$W"' EXIT
+export OOMM_REPO="file://$W/no-releases"   # update checks find nothing, without the network
 
 pass=0; fail=0
 t() { if [ "$2" = "$3" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL: $1 (want '$2' got '$3')"; fi; }

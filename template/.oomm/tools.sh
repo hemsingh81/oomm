@@ -519,7 +519,7 @@ cmd_setup() {
 }
 
 cmd_doctor() {
-  local ok=true v t
+  local ok=true v t n
   echo "Oomm doctor"
   v=${BASH_VERSION%%(*}; echo "  ✔ bash $v"
   if command -v git >/dev/null; then echo "  ✔ $(git --version)"; else echo "  ✘ git is missing"; ok=false; fi
@@ -538,6 +538,7 @@ cmd_doctor() {
     elif tracker_has_credentials; then echo "  ✔ tracker: $(tracker_name), credentials found ('oomm.sh tracker check' tests the connection)"
     else tr_auth >/dev/null 2>&1; echo "  ⚠ tracker: $(tracker_name), but no credentials here: $TR_ERR. Tickets won't be updated from this machine."; fi
   fi
+  n=$(update_notice); if [ -n "$n" ]; then echo "  ⚠ $n"; else echo "  ✔ Oomm v$(oomm_version)"; fi
   echo "  Enabled tools: $(tools_enabled | sed 's/ /, /g')"
   echo
   echo "One-time steps per tool (each person, in their own tool):"

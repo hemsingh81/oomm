@@ -1,0 +1,30 @@
+# Publishes a GitHub release when a version tag (vX.Y.Z) is pushed. Projects upgrade to the latest release
+# with `bash .oomm/oomm.sh upgrade`. See CONTRIBUTING.md, "Making a release".
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the version and the changelog
+        run: |
+          v=$(tr -d ' \n' < template/.oomm/VERSION)
+          [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "::error::tag $GITHUB_REF_NAME doesn't match template/.oomm/VERSION (v$v)"; exit 1; }
+          awk -v h="## $GITHUB_REF_NAME " 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q . "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has no '## $GITHUB_REF_NAME (date)' section"; exit 1; }
+      - name: Run every suite
+        env:
+          OOMM_REQUIRE_SHELLCHECK: "1"
+        run: bash tests/run-all.sh
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Oomm $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

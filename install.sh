@@ -4,6 +4,10 @@
 #   ./install.sh <path-to-repo> [--tools claude,copilot,cursor,codex,gemini,antigravity,devin,kiro|all]
 #   ./install.sh <path-to-repo> --upgrade        # newer engine, skills and templates; keeps your config and docs
 #
+# Without cloning, from inside your repository (OOMM_VERSION=v1.2.3 pins a release; default: the latest):
+#   curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . [--tools …]
+# Once installed, upgrade with:  bash .oomm/oomm.sh upgrade
+#
 # Never overwrites your files: an existing AGENTS.md, CLAUDE.md, .gitattributes or tool settings file is merged
 # (Oomm's part is added between markers), and everything else that already exists is left alone.
 # Needs bash 3.2+, git and jq (on Windows: Git Bash or WSL).
@@ -12,13 +16,32 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SRC="$HERE/template"
 
 die() { echo "install: $*" >&2; exit 1; }
+
+# No template next to this script (run from a pipe, or as a project's .oomm/install.sh by `oomm.sh upgrade`):
+# download a release and run its installer. One compound command, so a piped bash has read all of it first.
+if [ ! -f "$SRC/.oomm/oomm.sh" ]; then
+  repo=${OOMM_REPO:-https://github.com/hemsingh81/oomm} v=${OOMM_VERSION:-latest}
+  command -v curl >/dev/null || die "curl is required to download Oomm"
+  [ "$v" != latest ] || { v=$(curl -fsSIL --max-time 30 -o /dev/null -w '%{url_effective}' "$repo/releases/latest"); v=${v##*/}; }
+  v=v${v#v}
+  printf '%s\n' "$v" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || die "couldn't find Oomm release '${OOMM_VERSION:-latest}' at $repo"
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/oomm.XXXXXX")
+  echo "Downloading Oomm $v from $repo"
+  if curl -fsSL --max-time 300 "$repo/archive/refs/tags/$v.tar.gz" | tar -xzf - -C "$tmp" 2>/dev/null &&
+     inst=$(ls "$tmp"/*/install.sh 2>/dev/null) && [ -f "$inst" ]; then
+    bash "$inst" "$@" </dev/null; rc=$?
+  else
+    echo "install: couldn't download Oomm $v from $repo" >&2; rc=1
+  fi
+  rm -rf "$tmp"; exit $rc
+fi
 target="" tools="" upgrade=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --tools) tools=${2:-}; shift 2 ;;
     --tools=*) tools=${1#--tools=}; shift ;;
     --upgrade) upgrade=true; shift ;;
-    -h | --help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) die "unknown option $1" ;;
     *) target=$1; shift ;;
   esac
@@ -33,6 +56,15 @@ git -C "$T" rev-parse --git-dir >/dev/null 2>&1 || die "$T is not a git reposito
 if $upgrade && [ ! -f "$T/.oomm/oomm.sh" ]; then die "no Oomm install found in $T (drop --upgrade to install)"; fi
 
 added=0 kept=0 updated=0
+if $upgrade; then   # what changed between the installed version and this one
+  old=$(tr -d ' \n' <"$T/.oomm/VERSION" 2>/dev/null) new=$(tr -d ' \n' <"$SRC/.oomm/VERSION")
+  if [ "$old" = "$new" ]; then echo "Oomm v$new is already installed; checking its files."
+  else
+    echo "Upgrading Oomm ${old:+from v$old }to v$new. What changed:"
+    awk -v o="## v$old " '/^## / { on = 1 } o != "## v " && index($0, o) == 1 { exit } on { print "  " $0 }' "$HERE/CHANGELOG.md" 2>/dev/null
+  fi
+  echo
+fi
 copy_new() {   # REL: copy if missing; on upgrade, also replace files Oomm owns
   local rel=$1 owned=${2:-false}
   if [ ! -e "$T/$rel" ]; then
@@ -65,6 +97,12 @@ while IFS= read -r rel; do
   if owned "$rel"; then copy_new "$rel" true; else copy_new "$rel" false; fi
 done < <(find . -type f | sort)
 cd "$T" || exit 1
+
+# This installer, so that `oomm.sh upgrade` can fetch and run the next one.
+if ! cmp -s "$HERE/install.sh" .oomm/install.sh; then
+  if [ -e .oomm/install.sh ]; then updated=$((updated + 1)); else added=$((added + 1)); fi
+  cp "$HERE/install.sh" .oomm/install.sh
+fi
 
 # AGENTS.md: the shared instructions. Merge into an existing one; on upgrade replace only Oomm's section.
 START='<!-- oomm:process:start'; END='<!-- oomm:process:end -->'
@@ -120,6 +158,11 @@ unset OOMM_CONFIG
 if [ -n "$tools" ]; then bash .oomm/oomm.sh setup --tools "$tools"; else bash .oomm/oomm.sh setup; fi
 status=$?
 
+if $upgrade; then
+  printf '\nNext: review the changes (git diff), then commit them together:  git add -A && git commit -m "Upgrade Oomm to v%s"\n' "$(cat .oomm/VERSION)"
+  printf 'Each teammate gets them with their next pull.\n'
+  exit $status
+fi
 cat <<EOF
 
 Next steps

@@ -845,6 +845,21 @@ cmd_whoami() {
   if [ "$(member_count)" -gt 0 ]; then echo "roles: ${roles:-not in the team roster}"; else echo "solo mode: no roster"; fi
 }
 
+# upgrade [<version>|--check]: download a release of Oomm and run its installer with --upgrade (it keeps the
+# project's config, docs and instructions). exec, because the upgrade replaces this very file.
+cmd_upgrade() {
+  local v=latest
+  case "${1:-}" in
+    --check) update_notice; return 0 ;;
+    -*) die "usage: upgrade [<version>|--check]" ;;
+    ?*) v=$1 ;;
+  esac
+  [ -f "$OOMM_DIR/install.sh" ] || die "this project's Oomm predates 'upgrade': run install.sh --upgrade from a clone of Oomm once"
+  command -v curl >/dev/null || die "curl is required to download Oomm"
+  OOMM_REPO=$(oomm_source); export OOMM_VERSION=$v OOMM_REPO
+  exec bash "$OOMM_DIR/install.sh" "$ROOT" --upgrade
+}
+
 usage() {
   cat <<'EOF'
 oomm.sh <command>
@@ -888,6 +903,9 @@ For any AI tool (and people)
 Setup
   setup [--tools <list>|all]                   per clone: git hooks, AI tool files, then doctor
   doctor                                       check prerequisites, git hooks and tool files
+  version                                      the installed version of Oomm
+  upgrade [<version>|--check]                  download a newer Oomm and install it (review, then commit);
+                                               --check only says whether a newer one exists
   tools [list|enable <t>…|disable <t>…|sync|check]   which AI tools get their files; regenerate; verify
   models [routing auto|advise|off | set <tool> <class> <model> | class [phase:|skill:|agent:]<name> <class>]
                                                which model each kind of work uses, per AI tool
@@ -923,6 +941,8 @@ case "$cmd" in
   pack) cmd_pack "$@" ;;
   setup) cmd_setup "$@" ;;
   doctor) cmd_doctor ;;
+  version) echo "Oomm v$(oomm_version)" ;;
+  upgrade) cmd_upgrade "$@" ;;
   tools) cmd_tools "$@" ;;
   models) cmd_models "$@" ;;
   help | -h | --help) usage ;;

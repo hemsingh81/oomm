@@ -147,6 +147,36 @@ class_of_agent() { local c; c=$(mcfg --arg a "$1" '.models.agents[$a] // "standa
 model_for() { [ "$(model_routing)" = off ] || mcfg --arg t "$1" --arg c "$2" '.models.tools[$t][$c] // empty'; }   # TOOL CLASS
 effort_for() { [ "$(model_routing)" = off ] || mcfg --arg c "$1" '.models.effort[$c] // empty'; }
 
+# ---------- Oomm's own version and updates ----------
+oomm_version() { tr -d ' \n' <"$OOMM_DIR/VERSION" 2>/dev/null; }
+oomm_source() { local s; s=${OOMM_REPO:-$(cfg '.updates.source // empty')}; echo "${s:-https://github.com/hemsingh81/oomm}"; }
+# ver_newer A B: is version A newer than B? (X.Y.Z, with or without a leading v)
+ver_newer() {
+  local IFS=. a b i
+  read -r -a a <<<"${1#v}"; read -r -a b <<<"${2#v}"
+  for i in 0 1 2; do
+    [ "${a[i]:-0}" -gt "${b[i]:-0}" ] 2>/dev/null && return 0
+    [ "${a[i]:-0}" -lt "${b[i]:-0}" ] 2>/dev/null && return 1
+  done
+  return 1
+}
+# latest_release -> the newest release's tag (vX.Y.Z), from where releases/latest redirects; empty offline
+latest_release() {
+  local u
+  command -v curl >/dev/null || return 0
+  u=$(curl -fsSIL --max-time 5 -o /dev/null -w '%{url_effective}' "$(oomm_source)/releases/latest" 2>/dev/null)
+  printf '%s\n' "${u##*/}" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true
+}
+# update_notice: one line when a newer release exists (updates.check false turns it off)
+update_notice() {
+  local cur new
+  [ "$(cfg '.updates.check')" = false ] && return 0
+  cur=$(oomm_version); new=$(latest_release)
+  [ -n "$cur" ] && [ -n "$new" ] && ver_newer "$new" "$cur" &&
+    echo "Oomm $new is available (you have v$cur): run 'bash .oomm/oomm.sh upgrade', review the changes and commit them."
+  return 0
+}
+
 # ---------- team ----------
 member_count() { local n; n=$(cfg '(.team.members // []) | length'); echo "${n:-0}"; }
 # gh_approver LOGIN -> who an /oomm comment by this GitHub login is recorded as: the roster member with that

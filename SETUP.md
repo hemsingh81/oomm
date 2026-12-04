@@ -23,10 +23,15 @@ Devin/Windsurf, Kiro, JetBrains Junie, Zed and more):
 
 ## Install (2 minutes)
 
+From the top-level folder of your repository:
+
 ```bash
-./install.sh /path/to/your-repo                       # every supported AI tool
-./install.sh /path/to/your-repo --tools copilot,cursor  # only the tools your team uses
+curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- .                        # every supported AI tool
+curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . --tools copilot,cursor # only the tools your team uses
 ```
+
+That downloads the latest release (`OOMM_VERSION=v1.0.0` before `bash` pins one). From a clone of Oomm
+instead: `./install.sh /path/to/your-repo [--tools …]`.
 
 The installer copies Oomm in without overwriting anything: an existing `AGENTS.md`, `CLAUDE.md`,
 `.gitattributes` or tool settings file is merged (Oomm's part goes between markers), and anything else
@@ -42,8 +47,13 @@ files of their own: they read `AGENTS.md` and `.agents/skills/`. Change the list
 each tool needs (trusting the folder, for example): `template/.oomm/TOOLS.md`.**
 
 Without the installer, copy `template/` into the repository root and run `bash .oomm/oomm.sh setup`.
-Newer version of Oomm later: `./install.sh /path/to/your-repo --upgrade` replaces the engine, skills and
-templates, and keeps your configuration, docs and instructions.
+**Upgrading.** `oomm.sh doctor` and the daily *work needing attention* issue mention a newer release when
+there is one (`"updates": {"check": false}` in `.oomm/config.json` turns that off; `updates.source` points
+at a fork). `bash .oomm/oomm.sh upgrade [<version>]` downloads it, shows the changelog since your version,
+replaces the engine, skills and templates (anything under `.oomm/` except `config.json`, the `oomm-*`
+skills, `docs/work/_templates/` and `.github/workflows/oomm.yml`), and keeps your configuration, docs and
+instructions. New settings are added with their defaults. Review the diff, commit it, and teammates get it
+with their next pull. From a clone of Oomm, `./install.sh /path/to/your-repo --upgrade` does the same.
 
 Then open the repository in your AI tool and either type **`oomm-init`**, or just start working.
 
