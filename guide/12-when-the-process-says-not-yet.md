@@ -1,7 +1,7 @@
 # Chapter 12 · When the Process Says "Not Yet"
 
 *Flow: **process exceptions**, the moments when a rule stops someone, and what to do instead · Roles: everyone ·
-Work items: DD-103 (admin dashboard), DD-107 (recurring orders), and a deliberately forged approval*
+Work items: PG-103 (admin dashboard), PG-107 (recurring orders), and a deliberately forged approval*
 
 Every scene in this chapter happens in March 2027. Each one ends with **what the process did** and **what
 to do instead**. Together they cover the questions every team asks in its first month with Oomm.
@@ -12,26 +12,26 @@ to do instead**. Together they cover the questions every team asks in its first 
 
 ### Monday 8 March 2027, 10:10 am
 
-DD-103, the admin dashboard, is at **plan**: Vikram is still writing the technical design. Its milestone,
+PG-103, the admin dashboard, is at **plan**: Vikram is still writing the technical design. Its milestone,
 M2 (everyone gets Team Lunch), has slipped from 1 March to **5 April**. The hotfix week and the top-up slice,
-DD-105, came first. Kavita approved the slip as a scope change on DD-100's breakdown, just as she said in
+PG-105, came first. Kavita approved the slip as a scope change on PG-100's breakdown, just as she said in
 January: "If we slip, we slip the dashboard, not the invoice". Siddharth has a
 clear idea of the dashboard's chart and wants to get started.
 
 His assistant in Copilot won't edit `app/screens/AdminDashboard.tsx`:
 
 ```
-Blocked: app/screens/AdminDashboard.tsx can't be changed yet on branch 'feature/DD-103'.
-- docs/work/DD-103 (tier feature, phase plan) still needs approval for: plan_approved impl_plan_approved. Finish that document, present it, and record the approval with oomm.sh approve (or oomm.sh expedite for an emergency hotfix).
+Blocked: app/screens/AdminDashboard.tsx can't be changed yet on branch 'feature/PG-103'.
+- docs/work/PG-103 (tier feature, phase plan) still needs approval for: plan_approved impl_plan_approved. Finish that document, present it, and record the approval with oomm.sh approve (or oomm.sh expedite for an emergency hotfix).
 ```
 
 So Siddharth writes the file himself in the editor and commits from the terminal. The git pre-commit hook
 checks every commit, whichever tool or person made it:
 
 ```
-oomm: commit blocked by the development process (branch 'feature/DD-103').
+oomm: commit blocked by the development process (branch 'feature/PG-103').
 Code changed without the approvals it needs (1 file(s)):
-  - app/screens/AdminDashboard.tsx: - docs/work/DD-103 (tier feature, phase plan) still needs approval for: plan_approved impl_plan_approved. Finish that document, present it, and record the approval with oomm.sh approve (or oomm.sh expedite for an emergency hotfix).
+  - app/screens/AdminDashboard.tsx: - docs/work/PG-103 (tier feature, phase plan) still needs approval for: plan_approved impl_plan_approved. Finish that document, present it, and record the approval with oomm.sh approve (or oomm.sh expedite for an emergency hotfix).
 Ask your AI assistant to continue the work item (it knows the next step), or run: bash .oomm/oomm.sh status
 Emergency? 'git commit --no-verify' skips this check, but the pull request check will still flag it.
 ```
@@ -40,7 +40,7 @@ He reads the last line, types `git commit --no-verify`, and pushes. Within a min
 check on the draft pull request turns red:
 
 > #### ❌ Code changed without the approvals the process needs (1 file(s))
-> - `app/screens/AdminDashboard.tsx`: docs/work/DD-103 (tier feature, phase plan) still needs approval for:
+> - `app/screens/AdminDashboard.tsx`: docs/work/PG-103 (tier feature, phase plan) still needs approval for:
 >   plan_approved impl_plan_approved. …
 
 Vikram comes over with two cups of chai, which is how everyone knows it's a talk and not a telling-off.
@@ -69,22 +69,22 @@ check caught the commit that skipped the git hook. Three layers, so one bypass i
 In Chapter 2, Kavita asked what would happen if someone typed her name on an approval she never gave. Arjun
 asks Vikram if he can try it for real on a throwaway branch, and Vikram agrees. They call it a **drill**.
 
-**Attempt 1:** Arjun asks his assistant to set `plan_approved: true` in DD-103's `work.md`. The edit hook
+**Attempt 1:** Arjun asks his assistant to set `plan_approved: true` in PG-103's `work.md`. The edit hook
 refuses:
 
 ```
-Blocked: docs/work/DD-103/work.md would change a phase, approval or expedite record by hand:
+Blocked: docs/work/PG-103/work.md would change a phase, approval or expedite record by hand:
 …
 These change only through .oomm/oomm.sh (advance, approve --quote, reset, expedite, confirm-expedite),
 which check the order of phases and the approver's role. Edit the other parts of work.md freely.
 ```
 
 **Attempt 2:** he opens `work.md` in a plain text editor, writes `plan_approved: true` and
-`plan_approved_by: Arjun Chauhan <arjun@dabbadost.example>`, commits and pushes. The pull request check
+`plan_approved_by: Arjun Chauhan <arjun@pg.example>`, commits and pushes. The pull request check
 compares the new approval with the roster **on `main`**:
 
 > #### ❌ Approvals that can't be accepted
-> - DD-103, plan: Arjun Chauhan <arjun@dabbadost.example> (roles: devops) can't approve 'plan'. Allowed
+> - PG-103, plan: Arjun Chauhan <arjun@pg.example> (roles: devops) can't approve 'plan'. Allowed
 >   roles: tech-lead. People who can: Vikram Malhotra.
 
 **Attempt 3:** he changes the name to **Vikram's**, someone who *is* allowed to approve plans.
@@ -107,7 +107,7 @@ showed a hand-written approval naming a real approver passes the roster check."*
 **Attempt 4**, the same forged line naming Vikram, re-run after the change:
 
 > #### ❌ Approvals that can't be accepted
-> - DD-103, plan: 'Vikram Malhotra <vikram@dabbadost.example>' hasn't commented `/oomm approve plan` on
+> - PG-103, plan: 'Vikram Malhotra <vikram@pg.example>' hasn't commented `/oomm approve plan` on
 >   this pull request (this project requires that).
 
 Even setting the commit's author to `oomm[bot]` doesn't help. The check no longer looks at who made the
@@ -135,10 +135,10 @@ approvals have to be provable, switch on `approvals_via_pr` and CODEOWNERS.
 ### Wednesday 10 March 2027
 
 Kavita is in Varanasi for her cousin's wedding from Wednesday to Friday, with no laptop and a strict
-instruction from her mother about phones at the mandap. DD-103's spec is waiting for her.
+instruction from her mother about phones at the mandap. PG-103's spec is waiting for her.
 
 On Thursday morning, the daily GitHub issue *Oomm: work needing attention* lists it, from
-`oomm.sh status --due`: DD-103 has been waiting on *product-owner: approve spec* for two days.
+`oomm.sh status --due`: PG-103 has been waiting on *product-owner: approve spec* for two days.
 
 **Neha:** "What happens if the approver is on leave?"
 
@@ -147,13 +147,13 @@ She puts a coin in the jar before anyone else can.
 The roster has the answer. A spec may be approved by a **product owner or a business analyst**. The team's
 convention is that Kavita approves specs, so Neha messages her, and Kavita replies between ceremonies:
 
-> **Kavita (WhatsApp, 11:12 am):** Neha, approve the DD-103 spec for me this week, you know it better than me
+> **Kavita (WhatsApp, 11:12 am):** Neha, approve the PG-103 spec for me this week, you know it better than me
 > anyway. Back Monday.
 
-Neha records the delegation in DD-103's *Context and decisions* with the date, Kavita's words and the
+Neha records the delegation in PG-103's *Context and decisions* with the date, Kavita's words and the
 source, then approves with her **own** words on the pull request, since approvals now come only from comments:
 
-> **neha-dd** commented:
+> **neha-pg** commented:
 > ```
 > /oomm approve spec
 > Approving for Kavita (on leave, delegated by WhatsApp 11:12 am). Dashboard shows today's and this week's orders, spend against budget, and who hasn't chosen yet.
@@ -169,7 +169,7 @@ delegation in *Context and decisions*, and approve in your own name.
 
 ### Wednesday 10 March 2027, 2:00 pm
 
-Jira is unreachable for an hour (planned maintenance that nobody read the email about). Rohit advances DD-103
+Jira is unreachable for an hour (planned maintenance that nobody read the email about). Rohit advances PG-103
 to implement, and the engine prints a one-line `tracker:` warning that the ticket couldn't be updated,
 **and moves the item anyway**.
 
@@ -181,7 +181,7 @@ back, sync it."
 At 3:10 pm:
 
 ```bash
-bash .oomm/oomm.sh tracker sync DD-103
+bash .oomm/oomm.sh tracker sync PG-103
 ```
 
 The ticket gets the comment and the status it missed.
@@ -205,7 +205,7 @@ The stop hook won't let the session end:
 
 ```
 Oomm records are inconsistent:
-- docs/work/DD-103: its Handoff still says '<fill in before stopping>'. Rewrite State and Next step (and open questions, if any) so the next person or session can continue.
+- docs/work/PG-103: its Handoff still says '<fill in before stopping>'. Rewrite State and Next step (and open questions, if any) so the next person or session can continue.
 
 Write the missing documents, or move the item back with .oomm/oomm.sh reset, before finishing.
 ```
@@ -228,9 +228,9 @@ She leaves at 7:01, which counts.
 
 Ananya is off sick. Siddharth picks the item up:
 
-**Siddharth** (in Copilot): "Pick up DD-103."
+**Siddharth** (in Copilot): "Pick up PG-103."
 
-His assistant switches to the branch, runs `oomm.sh take DD-103`, and reads the Handoff before anything else.
+His assistant switches to the branch, runs `oomm.sh take PG-103`, and reads the Handoff before anything else.
 It starts at exactly the right place, including the ₹0 budget day. Siddharth hasn't spoken to Ananya at all.
 
 **What the process did:** the stop hook (and `oomm.sh check`, for tools without one) refuses to finish
@@ -255,10 +255,10 @@ The intake skill **searches first**:
 bash .oomm/oomm.sh find repeat team order weekly
 ```
 
-It finds **DD-107, "Recurring weekly team orders"**, a feature item that Ananya created last Tuesday on
-`feature/DD-107` and pushed, at *requirement*.
+It finds **PG-107, "Recurring weekly team orders"**, a feature item that Ananya created last Tuesday on
+`feature/PG-107` and pushed, at *requirement*.
 
-> **Assistant:** This looks like DD-107 (recurring weekly team orders, at requirement, owner Ananya). It's
+> **Assistant:** This looks like PG-107 (recurring weekly team orders, at requirement, owner Ananya). It's
 > on another branch. Shall I add "repeat last week with one tap" to that requirement rather than create
 > a new item?
 

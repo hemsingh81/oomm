@@ -2,13 +2,13 @@
 
 *Flow: **release ⛔ → deploy**, with the Definition of Done, docs promoted, approval by pull request comment,
 the code freeze, merge, and dev → staging → prod · Roles: tech lead, product owner, developer, DevOps ·
-Work item: DD-101 · Milestone M1: pilot with Parijat*
+Work item: PG-101 · Milestone M1: pilot with ASP*
 
 ---
 
 ### Thursday 4 February 2027, 10:00 am · "Is it ready to ship?"
 
-**Vikram** (in Claude Code): "Is DD-101 ready to ship?"
+**Vikram** (in Claude Code): "Is PG-101 ready to ship?"
 
 ```
 [oomm] Looks like a release request: oomm-release for the item (Definition of Done, PR, release notes, the release approval). If the item isn't at release yet, say what's left before it (out-of-phase rule).
@@ -36,15 +36,15 @@ The item is at `release`, so the release skill runs its checklist. Nothing is ta
 4. **CI.** The checks on pull request #57 are pasted: build ✅, tests ✅, Oomm process check ✅.
 5. **Rollout and rollback:**
    > - Deploy with the flag `team_lunch` **off** for everyone.
-   > - Turn it on for **Parijat only** at 9:00 am, before their ordering window opens at 9:30.
+   > - Turn it on for **ASP only** at 9:00 am, before their ordering window opens at 9:30.
    > - Watch until 2 pm (lunch delivered), then for the 24-hour watch window.
    > - **Rollback:** turn the flag off (seconds). The new tables stay; nothing reads them with the flag off.
    >   A code rollback is only needed if the deploy itself fails.
    > - **Post-release checks:** team orders created / confirmed / refused at the cut-off; p95 of
-   >   `PUT …/lines/me` under 1 s; error rate no higher than baseline; Parijat's order reaches the Noida
+   >   `PUT …/lines/me` under 1 s; error rate no higher than baseline; ASP's order reaches the Noida
    >   kitchen as one batch.
 
-Kavita writes the customer note herself, in her chat assistant, from an `oomm.sh pack DD-101 --phase
+Kavita writes the customer note herself, in her chat assistant, from an `oomm.sh pack PG-101 --phase
 release` brief. Two paragraphs for Rakesh, in English and Hindi. The pack gave her the spec in plain words,
 so she didn't have to ask anyone what the feature does.
 
@@ -54,20 +54,20 @@ Release is a gate ⛔. A tech lead or a product owner may approve it. Vikram is 
 but this release is a promise to a customer, so he wants Kavita's words on it:
 
 ```bash
-bash .oomm/oomm.sh wait DD-101 "product-owner: approve release"
+bash .oomm/oomm.sh wait PG-101 "product-owner: approve release"
 ```
 
 Kavita reads the release document on the pull request and comments:
 
-> **kavita-dd** commented:
+> **kavita-pg** commented:
 > ```
 > /oomm approve release
-> Ship it for Parijat tomorrow morning, flag on for them only. Everyone else waits for the dashboard.
+> Ship it for ASP tomorrow morning, flag on for them only. Everyone else waits for the dashboard.
 > ```
 
 > **github-actions** commented:
-> Oomm ✅ Approved 'release' for DD-101 (Kavita Sharma <kavita@dabbadost.example>).
-> DD-101 moved to 'deploy'. Remaining: deploy → monitor → retro. Next skill: oomm-deploy.
+> Oomm ✅ Approved 'release' for PG-101 (Kavita Sharma <kavita@pg.example>).
+> PG-101 moved to 'deploy'. Remaining: deploy → monitor → retro. Next skill: oomm-deploy.
 > STOP: 'deploy' is usually done by devops (Arjun Chauhan). Update the Handoff, tell the user who to notify, and continue only if the user says they will do it themselves.
 
 ### 4:30 pm · The code freeze
@@ -76,8 +76,8 @@ Ananya, testing the build on her own cracked phone, notices the **Confirm** butt
 the **Edit** button beside it at 320 px width. She asks Cursor to fix it.
 
 ```
-Blocked: app/screens/TeamOrderConfirm.tsx can't be changed yet on branch 'feature/DD-101'.
-- docs/work/DD-101: the release was approved, so the code is frozen. To change it: .oomm/oomm.sh reset DD-101 implement "<reason>", tell the user why, and go back through review.
+Blocked: app/screens/TeamOrderConfirm.tsx can't be changed yet on branch 'feature/PG-101'.
+- docs/work/PG-101: the release was approved, so the code is frozen. To change it: .oomm/oomm.sh reset PG-101 implement "<reason>", tell the user why, and go back through review.
 ```
 
 **Ananya:** "It's two pixels!"
@@ -89,7 +89,7 @@ means a reset to implement, review and QA again, and a new approval. So, is it w
 
 **Vikram:** "Then it's a follow-up, not a reason to reopen this." The assistant logs it in
 `docs/improvements/2027-02-04-confirm-button-alignment-320px.md`. Ananya fixes it two weeks later as a
-`trivial` item, and nobody at Parijat ever notices.
+`trivial` item, and nobody at ASP ever notices.
 
 **Vikram:** "The freeze isn't there to stop you fixing things. It makes sure the code we ship is the code
 we approved."
@@ -101,7 +101,7 @@ Every check on pull request #57 is green. The Oomm status comment now reads:
 > ### Oomm
 > | Item | Tier | Phase | Approvals | Waiting on |
 > |------|------|-------|-----------|------------|
-> | DD-101: Group order for a team | feature | deploy | spec ✅ plan ✅ impl-plan ✅ release ✅ | devops |
+> | PG-101: Group order for a team | feature | deploy | spec ✅ plan ✅ impl-plan ✅ release ✅ | devops |
 >
 > ✅ Process check passed.
 
@@ -124,18 +124,18 @@ person's yes at the time.
 no assistant may deploy anything itself. Arjun starts the pipeline. His assistant, Gemini CLI, records and
 checks each environment against the release plan.
 
-**Arjun:** "DD-101 is merged. Deploying 2.14.0 to dev and staging."
+**Arjun:** "PG-101 is merged. Deploying 2.14.0 to dev and staging."
 
 The deploy skill follows the item through each environment and records evidence, not impressions:
 
 | Environment | Version | Migrations | Smoke test | Health | Time |
 |-------------|---------|------------|------------|--------|------|
-| dev | 2.14.0 (`a41f9c2`) | ✅ `team_orders`, `team_order_lines` created | ✅ team order for *DabbaDost Test Co* | ✅ | 7:06 |
+| dev | 2.14.0 (`a41f9c2`) | ✅ `team_orders`, `team_order_lines` created | ✅ team order for *PG Test Co* | ✅ | 7:06 |
 | staging | 2.14.0 (`a41f9c2`) | ✅ | ✅ (Pooja's 5-case smoke set) | ✅ | 7:21 |
 | prod | 2.14.0 (`a41f9c2`) | ✅ (additive, 0.4 s, no locks) | ✅ internal test company only; flag off for customers | ✅ error rate 0.11% (baseline 0.12%) | 7:43 |
 
-DD-101's branch is merged, so the post-merge records go on a short branch from `main`, `oomm/DD-101-deploy`,
-with a small pull request containing only `docs/work/DD-101/`. That's how this team set it up in `oomm-init`:
+PG-101's branch is merged, so the post-merge records go on a short branch from `main`, `oomm/PG-101-deploy`,
+with a small pull request containing only `docs/work/PG-101/`. That's how this team set it up in `oomm-init`:
 `main` is protected, so records don't go there directly.
 
 ### 9:00 am · The flag
@@ -143,16 +143,16 @@ with a small pull request containing only `docs/work/DD-101/`. That's how this t
 Turning the flag on changes what real customers see, so the assistant asks for a yes at the time, even though
 the release plan already says 9:00 am.
 
-> **Assistant (Arjun's Gemini CLI):** The release plan says: flag `team_lunch` on for **Parijat only** at
+> **Assistant (Arjun's Gemini CLI):** The release plan says: flag `team_lunch` on for **ASP only** at
 > 9:00. Prod is healthy (error rate 0.11% against a baseline of 0.12%; p95 latency normal). Turn it on now?
 
 **Arjun** looks at Kavita. Kavita nods.
 
-**Arjun:** "Yes. Parijat only."
+**Arjun:** "Yes. ASP only."
 
-### 9:31 am · Parijat Technologies, Sector 62, Noida
+### 9:31 am · ASP Technologies, Noida, India
 
-Rakesh Srivastava opens DabbaDost, taps **Team order for today**, sets the budget to ₹28,000, and posts one
+Rakesh Srivastava opens PG, taps **Team order for today**, sets the budget to ₹28,000, and posts one
 link in the WhatsApp group:
 
 > *From today, choose your lunch here. Budget is for the whole team. No more messages to me please 🙏*
@@ -168,14 +168,14 @@ Kavita plays it on speaker. Neha puts a coin in the jar, for no reason at all.
 
 ### 2:10 pm · Lunch delivered
 
-**Arjun:** "Lunch delivered, no errors, Parijat's flag on. Moving DD-101 to monitor."
+**Arjun:** "Lunch delivered, no errors, ASP's flag on. Moving PG-101 to monitor."
 
 ```bash
-bash .oomm/oomm.sh advance DD-101 "2.14.0 on dev, staging, prod; flag on for Parijat 9:00; first team order of 109 confirmed 10:04; no errors"
+bash .oomm/oomm.sh advance PG-101 "2.14.0 on dev, staging, prod; flag on for ASP 9:00; first team order of 109 confirmed 10:04; no errors"
 ```
 
 ```
-DD-101 moved to 'monitor'. Remaining: monitor → retro. Next skill: oomm-monitor.
+PG-101 moved to 'monitor'. Remaining: monitor → retro. Next skill: oomm-monitor.
 ```
 
 ---
@@ -188,7 +188,7 @@ flowchart LR
   AP --> FR["code frozen<br/>(change = reset to implement)"]
   FR --> M["merge<br/>(a person, never the AI)"]
   M --> D1[dev] --> D2[staging] --> D3[prod]
-  D3 --> FL["flag on for Parijat<br/>(yes at the time)"]
+  D3 --> FL["flag on for ASP<br/>(yes at the time)"]
   FL --> MO[monitor]
 ```
 
@@ -198,7 +198,7 @@ flowchart LR
 | Kavita approves on GitHub | `/oomm approve release`; her words recorded; roster read from `main` |
 | Ananya's two pixels | After release approval code is frozen; changing it means `reset … implement` and going through review again |
 | Merge and deploy | Merge, deploy, migrations on shared environments and flag changes are irreversible steps that need a person's yes at the time, and only where `config.json` allows (`ai_may_deploy` is empty) |
-| Deploy records after merge | On `oomm/DD-101-deploy` with a docs-only pull request (`records_direct_to_default: false`) |
+| Deploy records after merge | On `oomm/PG-101-deploy` with a docs-only pull request (`records_direct_to_default: false`) |
 | Per-environment evidence | Version, migrations, smoke test, health: each one pasted, never assumed |
 
 **Lessons of the chapter**

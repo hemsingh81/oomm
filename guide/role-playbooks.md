@@ -19,9 +19,9 @@ both in `.oomm/config.json`. The tables below are the Standard defaults; your te
 
 **What you say** (to an assistant, or to a teammate who records it):
 - "We want office admins to order lunch for their whole team."
-- "Approve the spec for DD-101: …", always with your reasons. Your words are recorded exactly.
-- "What needs me?" · "Where is DD-103?" · "Did Team Lunch hit its goals?"
-- "Add the top-up slice; it goes after DD-101." (A scope change to an initiative.)
+- "Approve the spec for PG-101: …", always with your reasons. Your words are recorded exactly.
+- "What needs me?" · "Where is PG-103?" · "Did Team Lunch hit its goals?"
+- "Add the top-up slice; it goes after PG-101." (A scope change to an initiative.)
 
 **Your week**
 - Read the daily GitHub issue *Oomm: work needing attention*: anything waiting on you shows up there.
@@ -49,7 +49,7 @@ both in `.oomm/config.json`. The tables below are the Standard defaults; your te
 | **Your assistant does** | reads the ticket, the parent initiative and the knowledge base before it drafts; asks you what it can't know; records decisions in *Context and decisions* |
 
 **What you say**
-- "Write the requirement for DD-130." · "Write the PRD for DD-100." · "Reproduce the issue Sunita reported."
+- "Write the requirement for PG-130." · "Write the PRD for PG-100." · "Reproduce the issue Sunita reported."
 - "What does the refund flow do today?" (a question: no work item)
 - "Add 'co-admin' to the glossary." · "Log a known issue: …" (knowledge: no work item)
 
@@ -78,9 +78,9 @@ both in `.oomm/config.json`. The tables below are the Standard defaults; your te
 
 **What you say**
 - `oomm-init` (or `oomm-init team`, `oomm-init stages`, …) to set up or change the process.
-- "Pick up DD-101, the plan." · "Approve the plan for DD-101: …"
+- "Pick up PG-101, the plan." · "Approve the plan for PG-101: …"
 - "Review PR 42." (an ad-hoc review if it's not at review)
-- "Is DD-101 ready to ship?" · "Run the retro for DD-101."
+- "Is PG-101 ready to ship?" · "Run the retro for PG-101."
 - `oomm-sync` once a month.
 
 **Your week**
@@ -111,10 +111,10 @@ and postmortem), 12, 13 (`oomm-sync`), 14.
 | **You can't** | change code before the approvals before implement are recorded (except in a spike); change code after the release is approved (without `reset`); edit approval lines by hand |
 
 **What you say**
-- "Let's implement the payment reminders." · "Continue DD-101." · "Pick up DD-103."
+- "Let's implement the payment reminders." · "Continue PG-101." · "Pick up PG-103."
 - "Fix the login timeout." (intake picks bug or hotfix)
 - "Can we pay with a company wallet?" (intake picks spike)
-- "Review DD-101." · "Run the security review for DD-101."
+- "Review PG-101." · "Run the security review for PG-101."
 - "We decided to use a ledger table; record it." (an ADR)
 
 **Your day**
@@ -143,7 +143,7 @@ and postmortem), 12, 13 (`oomm-sync`), 14.
 | | |
 |---|---|
 | **You own** | qa (with the `qa` subagent); `test` items (automated tests only) |
-| **You approve** | qa, **if** your team makes it a gate (DabbaDost did in Chapter 14) |
+| **You approve** | qa, **if** your team makes it a gate (PG did in Chapter 14) |
 | **You can** | test anything at any time in **ad-hoc mode** (a report, no phase change, no product code) |
 
 **What you say**
@@ -176,7 +176,7 @@ pressure), 14 (QA gate).
 | **You decide, with the product owner** | keep, ramp, flag off or roll back |
 
 **What you say**
-- "DD-101 is merged; deploying to staging." · "DD-101 is live in prod."
+- "PG-101 is merged; deploying to staging." · "PG-101 is live in prod."
 - "How is the team order doing in production?" · "Can we ramp the flag?"
 - "Prod is down: checkout hangs since 12:38." (intake → hotfix)
 - "Write a runbook for the gateway-latency alert."

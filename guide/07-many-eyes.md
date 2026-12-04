@@ -2,20 +2,20 @@
 
 *Flow: **review → security → qa**, with a security finding sent back through review, a QA defect sent back
 to implement, an ad-hoc test of unfinished work, and a `test` item · Roles: developer, tech lead, QA · Work
-items: DD-101, DD-102, DD-118*
+items: PG-101, PG-102, PG-118*
 
 ---
 
 ### Friday 29 January 2027, 10:00 am · The review nobody can bias
 
-**Rohit:** "Review DD-101."
+**Rohit:** "Review PG-101."
 
 The review skill runs the `reviewer` subagent in a fresh context, on the strongest model. It gives the
 subagent exactly two things: the work item's folder and the base branch, `main`. It doesn't pass on a summary,
 or Rohit's opinion, or "it's mostly fine, just check the tests". The reviewer reads the spec, the plan, the
 implementation plan and the diff, and judges the work only from those.
 
-> **review.md (DD-101), round 1**
+> **review.md (PG-101), round 1**
 > - **Verdict:** changes requested.
 > - **Blocking:** none.
 > - **Should fix:**
@@ -35,14 +35,14 @@ check in the service and again in the handler?"* Rohit replies with the plan's l
 depth. Siddharth reacts with 🙏.
 
 ```
-DD-101 moved to 'security'. Remaining: security → qa → release⛔ → deploy → monitor → retro. Next skill: oomm-security.
+PG-101 moved to 'security'. Remaining: security → qa → release⛔ → deploy → monitor → retro. Next skill: oomm-security.
 ```
 
 ---
 
 ### Monday 1 February 2027, 10:00 am · The finding nobody wanted
 
-**Rohit:** "Run the security review for DD-101."
+**Rohit:** "Run the security review for PG-101."
 
 The `security-reviewer` subagent works the same way: a fresh context, only the folder and the base branch. It
 runs the scans configured in `config.json`:
@@ -54,7 +54,7 @@ Then it checks the plan's **threat model** against the code, point by point.
 
 At 10:40 it reports:
 
-> **security.md (DD-101)**
+> **security.md (PG-101)**
 > - **HIGH: Information disclosure (I in the threat model).** `GET /team-orders/:id/lines` loads lines
 >   by team order id **without** the session's company. An admin of any company can list another company's
 >   employees and their choices by guessing ids. The endpoint isn't in the plan's API list. It was added on
@@ -91,11 +91,11 @@ It fails for exactly one route. Ananya adds the company filter, and it passes. B
 review, the item goes back:
 
 ```bash
-bash .oomm/oomm.sh reset DD-101 review "Security fix: company scoping on GET /team-orders/:id/lines"
+bash .oomm/oomm.sh reset PG-101 review "Security fix: company scoping on GET /team-orders/:id/lines"
 ```
 
 ```
-DD-101 reopened at 'review'. Approvals from 'review' onward were cleared. Remaining: review → security → qa → release⛔ → deploy → monitor → retro.
+PG-101 reopened at 'review'. Approvals from 'review' onward were cleared. Remaining: review → security → qa → release⛔ → deploy → monitor → retro.
 ```
 
 The reviewer reviews the fix and approves it, and the security reviewer re-checks it under *Re-check*: no
@@ -112,7 +112,7 @@ The assistant records exactly that in `security.md`:
 It also creates `docs/improvements/2027-02-01-rate-limit-team-order-choices.md` and links it to milestone M2.
 
 ```
-DD-101 moved to 'qa'. Remaining: qa → release⛔ → deploy → monitor → retro. Next skill: oomm-qa.
+PG-101 moved to 'qa'. Remaining: qa → release⛔ → deploy → monitor → retro. Next skill: oomm-qa.
 STOP: 'qa' is usually done by qa (Pooja Saxena). Update the Handoff, tell the user who to notify, and continue only if the user says they will do it themselves.
 ```
 
@@ -123,8 +123,8 @@ STOP: 'qa' is usually done by qa (Pooja Saxena). Update the Handoff, tell the us
 **Pooja** (in Codex CLI): "Let's test the group order."
 
 ```
-[oomm] At the keyboard: Pooja Saxena <pooja@dabbadost.example>; roles: qa.
-[oomm] The prompt may be about work item DD-101 "Group order for a team": feature, phase qa, owner Rohit Verma, waiting on qa, on branch 'feature/DD-101' (git switch feature/DD-101 before changing its records). Confirm with the user if unsure; details: .oomm/oomm.sh status DD-101
+[oomm] At the keyboard: Pooja Saxena <pooja@pg.example>; roles: qa.
+[oomm] The prompt may be about work item PG-101 "Group order for a team": feature, phase qa, owner Rohit Verma, waiting on qa, on branch 'feature/PG-101' (git switch feature/PG-101 before changing its records). Confirm with the user if unsure; details: .oomm/oomm.sh status PG-101
 [oomm] Looks like a request to test. If the item is in qa: run oomm-qa. …
 ```
 
@@ -133,7 +133,7 @@ The item is in `qa`, so this is **phase mode**. The `qa` subagent:
 - runs the whole suite, including the end-to-end tests;
 - probes nearby features (normal individual orders, the existing receipts) for regressions.
 
-Pooja adds her own cases on the staging environment, with Parijat's real menu and odd amounts: ₹119.50,
+Pooja adds her own cases on the staging environment, with ASP's real menu and odd amounts: ₹119.50,
 ₹0.01 left in the budget, a co-admin confirming while the admin is also editing.
 
 `test-cases.md` ends up with 34 rows. Every acceptance criterion is covered at least once, each row records
@@ -154,11 +154,11 @@ The QA skill is clear about what happens next: log the defect, send the item bac
 first, and go through review again.
 
 ```bash
-bash .oomm/oomm.sh reset DD-101 implement "QA: AC-5 fails on staging; cut-off compares server UTC time with IST cut-off"
+bash .oomm/oomm.sh reset PG-101 implement "QA: AC-5 fails on staging; cut-off compares server UTC time with IST cut-off"
 ```
 
 ```
-DD-101 reopened at 'implement'. Approvals from 'implement' onward were cleared. Remaining: implement → review → security → qa → release⛔ → deploy → monitor → retro.
+PG-101 reopened at 'implement'. Approvals from 'implement' onward were cleared. Remaining: implement → review → security → qa → release⛔ → deploy → monitor → retro.
 ```
 
 Rohit writes the failing test first: run the cut-off tests with `TZ=UTC` as well as `TZ=Asia/Kolkata`, and
@@ -175,26 +175,26 @@ He writes it in `docs/engineering/standards.md` instead, which is where it'll ac
 
 ### 4:00 pm · "Let's test the invoice" · Testing unfinished work
 
-DD-102, the monthly GST invoice, was started last week and is at **plan**. Pooja wants a head start.
+PG-102, the monthly GST invoice, was started last week and is at **plan**. Pooja wants a head start.
 
 **Pooja:** "Let's test the invoice."
 
-The prompt hook matches DD-102 and sees it's nowhere near QA. The **out-of-phase rule** again: no refusing, no
+The prompt hook matches PG-102 and sees it's nowhere near QA. The **out-of-phase rule** again: no refusing, no
 skipping.
 
-> **Assistant:** DD-102 is at **plan**, waiting on Vikram. There's no invoice code to test yet. I can:
+> **Assistant:** PG-102 is at **plan**, waiting on Vikram. There's no invoice code to test yet. I can:
 > 1. Run an **ad-hoc test** of what exists now: today's per-order receipts and their GST maths, which the
 >    monthly invoice will build on. I'll write a report and change no product code. (Recommended)
 > 2. Start a **`test` work item** to add automated tests for the existing receipts.
 
-Pooja picks option 1. The report goes into `docs/work/DD-102/test-report-2027-02-02.md`. It finds no
+Pooja picks option 1. The report goes into `docs/work/PG-102/test-report-2027-02-02.md`. It finds no
 defect, but it has one observation:
 
 > *Receipts compute 5% GST on each line and round each line to the paisa. A monthly invoice that sums 2,000
-> lines will differ by up to ₹1 or so from 5% of the total. DD-102 should decide which one is the legal
+> lines will differ by up to ₹1 or so from 5% of the total. PG-102 should decide which one is the legal
 > figure before building.*
 
-The assistant adds a row to DD-102's *Context and decisions* and a note in its Handoff for Vikram. *(Nobody
+The assistant adds a row to PG-102's *Context and decisions* and a note in its Handoff for Vikram. *(Nobody
 thinks about this row again for two weeks. Keep it in mind.)*
 
 ---
@@ -205,15 +205,15 @@ The qa subagent re-runs the full suite and Pooja's 34 cases on the fixed build: 
 the Standard preset, so `advance` moves the item straight on:
 
 ```bash
-bash .oomm/oomm.sh advance DD-101 "34/34 cases pass on staging, including AC-5 in UTC and IST; no open defects"
+bash .oomm/oomm.sh advance PG-101 "34/34 cases pass on staging, including AC-5 in UTC and IST; no open defects"
 ```
 
 ```
-DD-101 moved to 'release'. Remaining: release⛔ → deploy → monitor → retro. Next skill: oomm-release.
+PG-101 moved to 'release'. Remaining: release⛔ → deploy → monitor → retro. Next skill: oomm-release.
 STOP: 'release' is usually done by tech-lead (Vikram Malhotra). Update the Handoff, tell the user who to notify, and continue only if the user says they will do it themselves.
 ```
 
-The phase `qa` is mapped to *In QA* in the tracker, so the Jira ticket moved there when DD-101 entered QA.
+The phase `qa` is mapped to *In QA* in the tracker, so the Jira ticket moved there when PG-101 entered QA.
 It will move to *Done* only when the item is finished.
 
 Pooja wants the budget maths protected for good, beyond this feature:
@@ -223,7 +223,7 @@ Pooja wants the budget maths protected for good, beyond this feature:
 The intake skill doesn't treat this as a feature: it's a **`test`** item. Tests only, **test files only**.
 
 ```
-Created docs/work/DD-118/work.md · tier: test · phases: requirement → implement → review → qa
+Created docs/work/PG-118/work.md · tier: test · phases: requirement → implement → review → qa
 ```
 
 Halfway through, her assistant wants to add a small helper to `src/team-orders/money.ts` to make the tests

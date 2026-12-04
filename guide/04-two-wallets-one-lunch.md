@@ -1,7 +1,7 @@
 # Chapter 4 · Two Wallets, One Lunch
 
 *Flow: a **spike**, requirement → spike · Roles: developer (owner), tech lead, product owner · Work item:
-DD-104 · Time box: two days*
+PG-104 · Time box: two days*
 
 ---
 
@@ -9,15 +9,15 @@ DD-104 · Time box: two days*
 
 A spike answers a question **before** anyone commits to building something. Its first document is the
 question itself, and how long they're allowed to spend on it. Rohit writes it with his assistant.
-Requirement is a stage the business analyst usually owns, but Neha is busy with DD-101 and a spike's
+Requirement is a stage the business analyst usually owns, but Neha is busy with PG-101 and a spike's
 question is technical.
 
 **Rohit:** "Write the requirement for the wallet spike. Two days max."
 
-> **requirement.md (DD-104)**
+> **requirement.md (PG-104)**
 > - **Question:** Can a company hold a prepaid balance with us, topped up by UPI, and can team orders be
 >   paid from it automatically?
-> - **Why it matters:** the Team Lunch plan (DD-100) left the wallet design open until this is answered.
+> - **Why it matters:** the Team Lunch plan (PG-100) left the wallet design open until this is answered.
 > - **Time box:** Wed 13 Jan 9:30 am – Thu 14 Jan 5:00 pm.
 > - **Exit criteria:**
 >   1. A UPI top-up arrives in a sandbox and is matched to the right company.
@@ -26,17 +26,17 @@ question is technical.
 > - **Out of scope:** refunds, statements, the admin screens.
 
 ```bash
-bash .oomm/oomm.sh advance DD-104 "Question, time box and exit criteria agreed"
+bash .oomm/oomm.sh advance PG-104 "Question, time box and exit criteria agreed"
 ```
 
 ```
-DD-104 moved to 'spike'. Remaining: spike. Next skill: oomm-spike.
+PG-104 moved to 'spike'. Remaining: spike. Next skill: oomm-spike.
 ```
 
 ### 10:15 am · Code that's allowed to be ugly
 
 In most items, the hooks block code changes until the approvals are recorded. A spike is the exception:
-**it may change code, because the code is thrown away**. The prototype stays on `spike/DD-104` and is never
+**it may change code, because the code is thrown away**. The prototype stays on `spike/PG-104` and is never
 merged.
 
 Rohit builds the smallest thing that answers the question:
@@ -63,7 +63,7 @@ Exit criteria 1 and 2 are met by lunchtime. Rohit is pleased with himself and or
 ### 3:00 pm · The phone call that changes the design
 
 The third exit criterion asks whether any rule stops them holding a company's money. Rohit checks it with
-DabbaDost's finance adviser, then pulls Vikram and Kavita into a meeting room.
+PG's finance adviser, then pulls Vikram and Kavita into a meeting room.
 
 **Rohit:** "Good news and bad news. Technically it works. But our adviser says that if we call it a *wallet*
 and let companies keep money with us to spend, it can start to look like a prepaid payment instrument, and that's
@@ -103,7 +103,7 @@ from the evidence in the folder, checks it against the spike skill, and shows it
 >   - (C) pay per order by UPI: rejected, because admins approve every payment, which is the problem we're
 >     solving.
 > - **Recommendation:**
->   - DD-101 uses prepaid credit (stub it until the ledger is built).
+>   - PG-101 uses prepaid credit (stub it until the ledger is built).
 >   - A new slice for top-ups and credit statements joins the breakdown.
 >   - Finance confirms the wording before launch.
 > - **Not known yet:** how refunds of unused credit work; whether to send low-balance reminders.
@@ -120,34 +120,34 @@ credit**. *Refunds of unused credit* goes into `docs/improvements/` as a questio
 into `docs/work/LEARNINGS.md`, the team's running list of lessons.
 
 ```bash
-bash .oomm/oomm.sh advance DD-104 "Yes: prepaid credit (advance against invoices), not a wallet; see ADR"
+bash .oomm/oomm.sh advance PG-104 "Yes: prepaid credit (advance against invoices), not a wallet; see ADR"
 ```
 
 ```
-DD-104 is done.
+PG-104 is done.
 ```
 
 > **Assistant:** The spike is done. Two next steps:
-> - The breakdown for DD-100 needs a new slice, *top-ups and credit statements*. Adding scope needs
+> - The breakdown for PG-100 needs a new slice, *top-ups and credit statements*. Adding scope needs
 >   approval from a breakdown approver (Kavita or Vikram). Shall I draft the change?
-> - Open a small pull request with only `docs/work/DD-104/`, the ADR, the glossary and the improvement. The
->   prototype code stays on `spike/DD-104`, and you can delete that branch once the findings are merged.
+> - Open a small pull request with only `docs/work/PG-104/`, the ADR, the glossary and the improvement. The
+>   prototype code stays on `spike/PG-104`, and you can delete that branch once the findings are merged.
 
 ### 4:10 pm · Scope change on the initiative
 
 Kavita approves the extra slice in the team chat:
 
-> **Kavita:** Add the top-up slice. It goes after DD-101 and before the invoice. Approved.
+> **Kavita:** Add the top-up slice. It goes after PG-101 and before the invoice. Approved.
 
-Vikram's assistant updates the *Scope changes* section of DD-100's `breakdown.md` on a short branch,
-`oomm/DD-100-delivery`. It records Kavita's words and the link to her message, and adds a row to the
+Vikram's assistant updates the *Scope changes* section of PG-100's `breakdown.md` on a short branch,
+`oomm/PG-100-delivery`. It records Kavita's words and the link to her message, and adds a row to the
 initiative's *Context and decisions*:
 
 | Date | Decision or context | Who | Source |
 |------|---------------------|-----|--------|
-| 2027-01-14 | Wallet becomes **prepaid credit** (advance against invoices); new slice DD-105 *Top-ups and credit statements* added after DD-101 | Kavita Sharma (scope), Vikram Malhotra (design, ADR) | team chat 4:02 pm; spike DD-104 |
+| 2027-01-14 | Wallet becomes **prepaid credit** (advance against invoices); new slice PG-105 *Top-ups and credit statements* added after PG-101 | Kavita Sharma (scope), Vikram Malhotra (design, ADR) | team chat 4:02 pm; spike PG-104 |
 
-**Vikram:** "Do we need to reopen the plan for DD-100?"
+**Vikram:** "Do we need to reopen the plan for PG-100?"
 
 He reads his own approval quote in `log.md`: *"Approved. The wallet design waits for the spike;
 everything else is go."*
@@ -164,17 +164,17 @@ and nobody misses it.
 
 ```mermaid
 flowchart LR
-  Q["requirement<br/>question · time box · exit criteria"] --> S["spike<br/>prototype on spike/DD-104 (never merged)"]
+  Q["requirement<br/>question · time box · exit criteria"] --> S["spike<br/>prototype on spike/PG-104 (never merged)"]
   S --> A["spike.md<br/>answer · evidence · options · recommendation"]
   A --> K["knowledge kept<br/>ADR · glossary · improvement · LEARNINGS"]
-  A --> N["next work<br/>new slice DD-105 · DD-101 uses prepaid credit"]
+  A --> N["next work<br/>new slice PG-105 · PG-101 uses prepaid credit"]
 ```
 
 | Moment | What Oomm did |
 |--------|---------------|
 | Writing code on the spike branch | Allowed: spikes are the only items whose code may change without approvals, because the code is thrown away |
 | Pasting real output | The spike skill (and every skill) requires evidence, never "it worked" |
-| The design changed | An ADR via `kb new adr`; glossary updated; the scope change approved by a breakdown approver and logged in DD-100's *Scope changes* |
+| The design changed | An ADR via `kb new adr`; glossary updated; the scope change approved by a breakdown approver and logged in PG-100's *Scope changes* |
 | Deciding whether to reopen the plan | `reset` is for when something **approved** has to change. Here the approved plan had explicitly deferred the decision, so the decision table was enough |
 | After the spike | Findings merged in a docs-only pull request; the prototype branch deleted |
 
@@ -183,7 +183,7 @@ flowchart LR
   known and what isn't.
 - **A spike's value is what you learn, not the code.** If the answer only exists in Rohit's head, the
   spike failed, however good the prototype was.
-- **Spikes are cheap; finding out late is expensive.** Two days here saved DD-101 from being built around
+- **Spikes are cheap; finding out late is expensive.** Two days here saved PG-101 from being built around
   the wrong design.
 
 Next: [Chapter 5 · From Story to Spec](05-from-story-to-spec.md)

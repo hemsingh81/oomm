@@ -1,8 +1,8 @@
-# The DabbaDost Story: a team, its AI assistants and one shared process
+# The PG Story: a team, its AI assistants and one shared process
 
 A guide to working with Oomm as a team, told as a story.
 
-DabbaDost is a small lunch-delivery company in Lucknow. Its people get a business problem and build a
+PG is a small lunch-delivery company, based in Bangalore, with kitchens in Lucknow and Noida. Its people get a business problem and build a
 solution, from the first conversation to the results 90 days later. Along the way they meet every kind of
 work Oomm handles:
 
@@ -23,7 +23,7 @@ process stays the same for all of them.
 
 ## The problem the story starts with
 
-> *Office admins at DabbaDost's corporate customers spend 45 minutes every morning collecting lunch orders on
+> *Office admins at PG's corporate customers spend 45 minutes every morning collecting lunch orders on
 > WhatsApp, typing them into a spreadsheet and chasing people for money. Orders go wrong, budgets overrun,
 > and finance gets 300 small bills a month instead of one invoice. Two large customers have said they will
 > leave unless ordering for a team gets easier.*
@@ -81,7 +81,7 @@ The story uses Oomm's **Standard** preset, unchanged:
 
 ## A note on what's real
 
-DabbaDost, its people and its customers are invented. Any resemblance to a real company is a coincidence.
+PG, its people and its customers are invented. Any resemblance to a real company is a coincidence.
 
 Oomm is real, and so is what it does in the story:
 

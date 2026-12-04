@@ -4,15 +4,15 @@ One name, one role, in every chapter. If you forget who someone is, come back he
 
 ## The company
 
-**DabbaDost** ("lunch-box friend") delivers home-style vegetarian lunches in steel tiffins to offices in
+**PG** delivers home-style vegetarian lunches in steel tiffins to offices in
 Lucknow and Noida.
-- **Headquarters:** a converted bungalow in Gomti Nagar, Lucknow. The team argues there daily over whether the kitchen's rajma
+- **Headquarters:** a converted bungalow in Bangalore. The team argues there daily over whether the kitchen's rajma
 beats the one at the corner dhaba.
 - **Kitchens:** one in Lucknow, one in Noida Sector 63.
 - **Customers:** about 2,000 orders a weekday, roughly 60% from people at corporate offices.
 
-The product is a web app and a mobile app on one backend. The code is in one GitHub repository, `dabbadost`,
-and the tickets are in Jira, project **DD**.
+The product is a web app and a mobile app on one backend. The code is in one GitHub repository, `pg`,
+and the tickets are in Jira, project **PG**.
 
 ## The team (in Oomm's roster)
 
@@ -41,7 +41,7 @@ but the team doesn't use it.
 - **Neha Agarwal (Business Analyst).** From Allahabad. She writes acceptance criteria the way other people
   write shopping lists, and keeps a printed glossary pinned above her desk. Her catchphrase is "What happens if
   the admin is on leave?" She asks it so often that the team has a jar for it.
-- **Vikram Malhotra (Tech Lead).** A Delhi boy who moved to Lucknow "for the kebabs, stayed for the
+- **Vikram Malhotra (Tech Lead).** A Delhi boy who moved to Bangalore "for the weather, stayed for the
   people". He draws architecture on the glass wall with a dry-erase marker. He is calm in incidents and
   impatient with undocumented decisions, and has said "Write it down or it didn't happen" so often that it's
   the team's unofficial motto.
@@ -67,10 +67,10 @@ reach the work through the team.
 
 | Character | Who | Appears in |
 |-----------|-----|------------|
-| **Suresh Bansal** | Founder and CEO of DabbaDost. Started with four tiffins on a scooter in 2019. Business sponsor of Team Lunch | 1, 3, 14 |
+| **Suresh Bansal** | Founder and CEO of PG. Started with four tiffins on a scooter in 2019. Business sponsor of Team Lunch | 1, 3, 14 |
 | **Shalini Gupta** | Customer Support Lead. Hears every complaint first | 10, 11, 13, 14 |
-| **Rakesh Srivastava** | Office admin at Parijat Technologies, a 300-person IT services firm in Noida, DabbaDost's biggest customer | 1, 6, 8, 12, 14 |
-| **Mrs. Sunita Rastogi** | Finance manager at Parijat Technologies. Wants one invoice, not three hundred | 1, 10 |
+| **Rakesh Srivastava** | Office admin at ASP Technologies, a 300-person IT services firm in Noida, PG's biggest customer | 1, 6, 8, 12, 14 |
+| **Mrs. Sunita Rastogi** | Finance manager at ASP Technologies. Wants one invoice, not three hundred | 1, 10 |
 
 ## Who uses which AI tool, and why it doesn't matter
 
@@ -95,17 +95,17 @@ Whatever tool someone uses, two checks still apply: the git pre-commit hook, whi
 
 | Id | Tier | Title | Chapters |
 |----|------|-------|----------|
-| DD-100 | initiative | Team Lunch: group ordering for offices | 3, 14 |
-| DD-101 | feature | Group order for a team | 5 – 9 |
-| DD-102 | feature | One monthly GST invoice per company | 3, 7, 10, 14 |
-| DD-103 | feature | Admin dashboard for team orders | 3, 12, 13, 14 |
-| DD-104 | spike | Can a company wallet be topped up by UPI? | 4 |
-| DD-105 | feature | Top-ups and credit statements (added by the spike) | 4, 14 |
-| DD-107 | feature | Recurring weekly team orders | 12, 14 |
-| DD-118 | test | Regression tests for budget maths | 7 |
-| DD-130 | bug | Team order summary total off by ₹1 | 10 |
-| DD-131 | hotfix | Checkout hangs: payments timing out at lunch peak | 11 |
-| DD-132 | bug | Idempotency keys on refunds and prepaid top-ups (postmortem action) | 11 |
-| DD-133 | tech | Circuit breaker around the payment gateway client (postmortem action) | 11 |
-| DD-140 | tech | Upgrade the backend runtime to the current LTS | 13 |
-| DD-141 | trivial | Typo on the delivery button: "Recieve" | 13 |
+| PG-100 | initiative | Team Lunch: group ordering for offices | 3, 14 |
+| PG-101 | feature | Group order for a team | 5 – 9 |
+| PG-102 | feature | One monthly GST invoice per company | 3, 7, 10, 14 |
+| PG-103 | feature | Admin dashboard for team orders | 3, 12, 13, 14 |
+| PG-104 | spike | Can a company wallet be topped up by UPI? | 4 |
+| PG-105 | feature | Top-ups and credit statements (added by the spike) | 4, 14 |
+| PG-107 | feature | Recurring weekly team orders | 12, 14 |
+| PG-118 | test | Regression tests for budget maths | 7 |
+| PG-130 | bug | Team order summary total off by ₹1 | 10 |
+| PG-131 | hotfix | Checkout hangs: payments timing out at lunch peak | 11 |
+| PG-132 | bug | Idempotency keys on refunds and prepaid top-ups (postmortem action) | 11 |
+| PG-133 | tech | Circuit breaker around the payment gateway client (postmortem action) | 11 |
+| PG-140 | tech | Upgrade the backend runtime to the current LTS | 13 |
+| PG-141 | trivial | Typo on the delivery button: "Recieve" | 13 |

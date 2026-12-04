@@ -10,11 +10,11 @@ setup) · Reserved command: `oomm-init`*
 Vikram clones Oomm next to the company repository and runs one command.
 
 ```bash
-./install.sh ~/code/dabbadost --tools claude,cursor,copilot,codex,gemini,kiro
+./install.sh ~/code/pg --tools claude,cursor,copilot,codex,gemini,kiro
 ```
 
 The installer copies in the engine (`.oomm/`), the skills (`.agents/skills/`), the knowledge-base skeleton
-(`docs/`) and one file per AI tool. DabbaDost already has an `AGENTS.md` with build notes and a
+(`docs/`) and one file per AI tool. PG already has an `AGENTS.md` with build notes and a
 `CLAUDE.md`. Oomm merges its section into both, between markers, and leaves the team's own text where it
 was. Nothing is overwritten.
 
@@ -43,13 +43,13 @@ pull requests. Vikram reads it out from the HR sheet.
   "mode": "team",
   "roles": ["product-owner", "business-analyst", "tech-lead", "developer", "qa", "devops"],
   "members": [
-    { "name": "Kavita Sharma",   "email": "kavita@dabbadost.example",  "github": "kavita-dd",  "roles": ["product-owner"] },
-    { "name": "Neha Agarwal",    "email": "neha@dabbadost.example",    "github": "neha-dd",    "roles": ["business-analyst"] },
-    { "name": "Vikram Malhotra", "email": "vikram@dabbadost.example",  "github": "vikram-dd",  "roles": ["tech-lead"] },
-    { "name": "Rohit Verma",     "email": "rohit@dabbadost.example",   "github": "rohit-dd",   "roles": ["developer"] },
-    { "name": "Ananya Mishra",   "email": "ananya@dabbadost.example",  "github": "ananya-dd",  "roles": ["developer"] },
-    { "name": "Pooja Saxena",    "email": "pooja@dabbadost.example",   "github": "pooja-dd",   "roles": ["qa"] },
-    { "name": "Arjun Chauhan",   "email": "arjun@dabbadost.example",   "github": "arjun-dd",   "roles": ["devops"] }
+    { "name": "Kavita Sharma",   "email": "kavita@pg.example",  "github": "kavita-pg",  "roles": ["product-owner"] },
+    { "name": "Neha Agarwal",    "email": "neha@pg.example",    "github": "neha-pg",    "roles": ["business-analyst"] },
+    { "name": "Vikram Malhotra", "email": "vikram@pg.example",  "github": "vikram-pg",  "roles": ["tech-lead"] },
+    { "name": "Rohit Verma",     "email": "rohit@pg.example",   "github": "rohit-pg",   "roles": ["developer"] },
+    { "name": "Ananya Mishra",   "email": "ananya@pg.example",  "github": "ananya-pg",  "roles": ["developer"] },
+    { "name": "Pooja Saxena",    "email": "pooja@pg.example",   "github": "pooja-pg",   "roles": ["qa"] },
+    { "name": "Arjun Chauhan",   "email": "arjun@pg.example",   "github": "arjun-pg",   "roles": ["devops"] }
   ]
 }
 ```
@@ -82,14 +82,14 @@ agreement, not a setting, and the agreement goes into `docs/process-changes.md` 
 
 The assistant asks about integrations.
 
-**Vikram:** "Jira, project DD. Move the ticket to *In Progress* when coding starts, *In QA* at QA, *Done*
+**Vikram:** "Jira, project PG. Move the ticket to *In Progress* when coding starts, *In QA* at QA, *Done*
 when it's finished."
 
 ```json
 "tracker": {
   "type": "jira",
   "url": "https://<our Jira site>",
-  "project_key": "DD",
+  "project_key": "PG",
   "comments": true,
   "statuses": { "implement": "In Progress", "qa": "In QA", "done": "Done" },
   "types": {}
@@ -127,7 +127,7 @@ Here is what happens on each machine:
 - **Rohit** (Claude Code) runs it, then types "how does checkout work?" to test it. A line appears in his
   assistant's context before it answers:
   ```
-  [oomm] At the keyboard: Rohit Verma <rohit@dabbadost.example>; roles: developer.
+  [oomm] At the keyboard: Rohit Verma <rohit@pg.example>; roles: developer.
   ```
   **Rohit:** "It knows who I am."
   **Vikram:** "It knows what git says you are. Fine for routing and roles inside a team. The real checks
@@ -171,7 +171,7 @@ invoice', 'approve the spec', 'prod is down'. The assistant works out the rest."
 
 ### 2:00 pm · Documenting what already exists
 
-Neha's map is mostly empty, but DabbaDost's code isn't. Vikram types the third reserved word with an
+Neha's map is mostly empty, but PG's code isn't. Vikram types the third reserved word with an
 argument:
 
 **Vikram:** `oomm-sync bootstrap`

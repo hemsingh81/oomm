@@ -1,22 +1,22 @@
 # Chapter 3 · Is It Worth Cooking?
 
 *Flow: an **initiative**, discovery ⛔ → requirement (PRD) → plan ⛔ → breakdown ⛔ → delivery · Roles:
-product owner, business analyst, tech lead, developer, CEO · Work item: DD-100*
+product owner, business analyst, tech lead, developer, CEO · Work item: PG-100*
 
 ---
 
 ### Wednesday 6 January 2027, 10:00 am · Neha's desk
 
-Kavita has already created an epic in Jira, **DD-100 "Team Lunch"**, with Monday's problem statement pasted
+Kavita has already created an epic in Jira, **PG-100 "Team Lunch"**, with Monday's problem statement pasted
 into it. She pulls a chair up to Neha's desk, because Neha has an AI assistant open and Kavita doesn't.
 
 **Neha** (typing in Kiro): "We want office admins to be able to order lunch for their whole team. It's
-the Team Lunch epic, DD-100."
+the Team Lunch epic, PG-100."
 
 The prompt hook adds what it knows before the assistant reads her message:
 
 ```
-[oomm] At the keyboard: Neha Agarwal <neha@dabbadost.example>; roles: business-analyst.
+[oomm] At the keyboard: Neha Agarwal <neha@pg.example>; roles: business-analyst.
 [oomm] Looks like a work request: continue the matched item, or start one with oomm-intake (it searches for existing items first).
 ```
 
@@ -28,18 +28,18 @@ bash .oomm/oomm.sh find team lunch
 
 It finds nothing on any branch. The ticket exists, so it imports it instead of starting from scratch.
 
-> **Assistant:** DD-100 is a Jira **Epic**, so I'll make it an **initiative**: it's a business goal that
+> **Assistant:** PG-100 is a Jira **Epic**, so I'll make it an **initiative**: it's a business goal that
 > will need several features. Its stages are discovery ⛔ → requirement → plan ⛔ → breakdown ⛔ → delivery →
 > outcome → retro. You can change the tier if you disagree.
 
 ```
-Created docs/work/DD-100/work.md · tier: initiative · phases: discovery⛔ → requirement → plan⛔ → breakdown⛔ → delivery → outcome → retro
+Created docs/work/PG-100/work.md · tier: initiative · phases: discovery⛔ → requirement → plan⛔ → breakdown⛔ → delivery → outcome → retro
 Next: discovery (skill oomm-discovery). Fill in the Handoff section before you stop.
 ```
 
 Several things happened at once:
-- A branch, `initiative/DD-100`.
-- A folder, `docs/work/DD-100/`, containing `work.md` (the item's state) and `log.md` (its history).
+- A branch, `initiative/PG-100`.
+- A folder, `docs/work/PG-100/`, containing `work.md` (the item's state) and `log.md` (its history).
 - `ticket.md`, a copy of the Jira epic, so the next stages can read it without Jira.
 - A comment on the Jira ticket, saying that work has started.
 
@@ -51,7 +51,7 @@ Discovery belongs to the product owner, and Kavita prefers her own chat assistan
 keyboard. Neha asks her assistant for a brief Kavita can paste into it:
 
 ```bash
-bash .oomm/oomm.sh pack DD-100 --phase discovery
+bash .oomm/oomm.sh pack PG-100 --phase discovery
 ```
 
 The brief contains the ticket, the problem statement, what a discovery document must contain, and the
@@ -67,36 +67,36 @@ Her answers become the discovery document:
 > - **Problem:** admins spend about 45 min a day collecting orders; budgets are enforced by hand; 2,240
 >   receipts a month for one customer; late orders overload kitchens.
 > - **Users:** office admin (orders), employee (chooses), finance manager (pays, needs one invoice).
-> - **Value:** keeps 15% of revenue (Parijat plus one other account) that is at risk; estimated +20% corporate
+> - **Value:** keeps 15% of revenue (ASP plus one other account) that is at risk; estimated +20% corporate
 >   orders.
 > - **Options:**
 >   - A, a WhatsApp ordering bot: quick, but doesn't fix invoicing and is hard to control.
 >   - B, Team Lunch in our app: group order, team budget, company wallet, monthly invoice.
 >   - C, partner with an expense-management tool: slow, and we'd depend on them.
-> - **Recommendation:** **B, go.** Start with one pilot customer (Parijat).
+> - **Recommendation:** **B, go.** Start with one pilot customer (ASP).
 > - **Success metrics:** 40 accounts, 25% of weekday orders, ≤ 5 min of admin time a day, zero orders after the
 >   cut-off, all within 90 days of launch. Baselines: 0 accounts, 0%, 45 min, 31 late orders last month.
 > - **Risks:** payments (we've never held money for a company), GST invoicing rules.
 
-Kavita sends the text to Neha. Neha saves it as `docs/work/DD-100/discovery.md` and asks Kavita, across the
+Kavita sends the text to Neha. Neha saves it as `docs/work/PG-100/discovery.md` and asks Kavita, across the
 desk, the only question the gate needs:
 
 **Neha:** "Do you approve the discovery?"
 
-**Kavita:** "Haan. Go with option B, pilot with Parijat. Approved."
+**Kavita:** "Haan. Go with option B, pilot with ASP. Approved."
 
 Discovery is a gate ⛔, and only a product owner may approve it. Kavita has no tool open, so Neha records it
 with Kavita's exact words, and with who said it and where:
 
 ```bash
-bash .oomm/oomm.sh approve DD-100 discovery \
-  --by "Kavita Sharma <kavita@dabbadost.example>" --via "discovery review at Neha's desk" \
-  --quote "Haan. Go with option B, pilot with Parijat. Approved."
+bash .oomm/oomm.sh approve PG-100 discovery \
+  --by "Kavita Sharma <kavita@pg.example>" --via "discovery review at Neha's desk" \
+  --quote "Haan. Go with option B, pilot with ASP. Approved."
 ```
 
 ```
-Approved 'discovery' for DD-100 (Kavita Sharma <kavita@dabbadost.example>).
-DD-100 moved to 'requirement'. Remaining: requirement → plan⛔ → breakdown⛔ → delivery → outcome → retro. Next skill: oomm-requirement.
+Approved 'discovery' for PG-100 (Kavita Sharma <kavita@pg.example>).
+PG-100 moved to 'requirement'. Remaining: requirement → plan⛔ → breakdown⛔ → delivery → outcome → retro. Next skill: oomm-requirement.
 ```
 
 The engine checked Kavita's role against the roster (product owner, allowed). It recorded who approved,
@@ -109,7 +109,7 @@ the Jira epic.
 
 For an initiative, the requirement stage produces a **product requirements document** (PRD). Neha owns it.
 
-**Neha** (in Kiro): "Write the PRD for DD-100."
+**Neha** (in Kiro): "Write the PRD for PG-100."
 
 Before writing anything, the assistant reads `discovery.md`, `ticket.md` and the knowledge base: the
 existing pages on checkout and payments, and the glossary. Then it asks her about the things it can't
@@ -130,7 +130,7 @@ The PRD covers:
 - **Non-functional requirements:** 2,000 orders in the 9:30–10:30 rush, choices saved in under 1 s, invoices
   correct to the paisa.
 - **Constraints:** GST, a company's data visible only to that company.
-- **Release plan:** a pilot with Parijat, then everyone.
+- **Release plan:** a pilot with ASP, then everyone.
 
 Each decision Neha made in the conversation goes into the *Context and decisions* table in `work.md`, with
 the date, who and the source.
@@ -143,7 +143,7 @@ the date, who and the source.
 **Neha:** "The PRD's ready. Move it on."
 
 ```
-DD-100 moved to 'plan'. Remaining: plan⛔ → breakdown⛔ → delivery → outcome → retro. Next skill: oomm-plan.
+PG-100 moved to 'plan'. Remaining: plan⛔ → breakdown⛔ → delivery → outcome → retro. Next skill: oomm-plan.
 STOP: 'plan' is usually done by tech-lead (Vikram Malhotra). Update the Handoff, tell the user who to notify, and continue only if the user says they will do it themselves.
 ```
 
@@ -166,7 +166,7 @@ The assistant sets *waiting on*, tells Neha to message Vikram, and stops.
 
 Vikram reads the Handoff over his first chai and starts in Claude Code.
 
-**Vikram:** "Pick up DD-100, the plan."
+**Vikram:** "Pick up PG-100, the plan."
 
 Plans are **deep** work. Vikram does the conversation himself: the trade-offs, the decisions, what the team
 already has. Then the assistant hands the drafting to the `author` subagent, which runs on the strongest
@@ -198,7 +198,7 @@ to approve. Rohit is my second pair of eyes. If he isn't happy, I don't approve.
 
 **Rohit:** "I'm happy. Ledger tables make me happy."
 
-**Vikram:** "Approve the plan for DD-100. 'Approved. The wallet design waits for the spike; everything
+**Vikram:** "Approve the plan for PG-100. 'Approved. The wallet design waits for the spike; everything
 else is go.'"
 
 The assistant records it. Vikram is at the keyboard and holds the tech-lead role, so no `--by` is needed.
@@ -213,10 +213,10 @@ drafted it from a pack brief; the team edits it on the screen.
 
 | Child | Tier | Title | Depends on | Milestone |
 |-------|------|-------|------------|-----------|
-| DD-104 | spike | Can a company wallet be topped up by UPI? | none | Week 1 |
-| DD-101 | feature | Group order for a team | none (wallet stubbed until DD-104 answers) | **M1 pilot with Parijat, Fri 5 Feb** |
-| DD-102 | feature | One monthly GST invoice per company | DD-101 | M1 (invoice for the pilot's first month) |
-| DD-103 | feature | Admin dashboard for team orders | DD-101 | **M2 everyone, Mon 1 Mar** |
+| PG-104 | spike | Can a company wallet be topped up by UPI? | none | Week 1 |
+| PG-101 | feature | Group order for a team | none (wallet stubbed until PG-104 answers) | **M1 pilot with ASP, Fri 5 Feb** |
+| PG-102 | feature | One monthly GST invoice per company | PG-101 | M1 (invoice for the pilot's first month) |
+| PG-103 | feature | Admin dashboard for team orders | PG-101 | **M2 everyone, Mon 1 Mar** |
 
 **Neha:** "What happens if the admin is on leave during the pilot?"
 
@@ -231,22 +231,22 @@ Sunita ji has been waiting three months."
 
 Neha records it with `--by`, `--via "sprint planning"` and `--quote`. The initiative moves on to
 **delivery**. From here it doesn't produce code (initiatives never change code). It tracks its children until
-they've all shipped. Its records go to `main` in a small pull request that contains only `docs/work/DD-100/`,
+they've all shipped. Its records go to `main` in a small pull request that contains only `docs/work/PG-100/`,
 so that every child branch can read the PRD and the plan.
 
 The children aren't created all at once. **Each one is created when someone starts it**, on its own branch,
 pointing to its parent. The riskiest assumption goes first, which is why the spike is at the top of the
 table. Rohit starts it straight after the meeting:
 
-**Rohit** (in Claude Code): "Start the wallet spike, DD-104. It's part of Team Lunch."
+**Rohit** (in Claude Code): "Start the wallet spike, PG-104. It's part of Team Lunch."
 
 ```bash
-bash .oomm/oomm.sh import DD-104 --parent DD-100
+bash .oomm/oomm.sh import PG-104 --parent PG-100
 ```
 
-Neha starts the first feature a few minutes later in Kiro, the same way (`import DD-101 --parent DD-100`).
+Neha starts the first feature a few minutes later in Kiro, the same way (`import PG-101 --parent PG-100`).
 A Jira **Spike** becomes a **spike** item, and a **Story** becomes a **feature**. Each assistant says which
-tier it chose and why. DD-102 and DD-103 stay as rows in `breakdown.md` until someone picks them up. Anyone can pick the next slice
+tier it chose and why. PG-102 and PG-103 stay as rows in `breakdown.md` until someone picks them up. Anyone can pick the next slice
 from that table through `oomm-status`.
 
 ### 11:30 am · The board
@@ -260,9 +260,9 @@ Neha types the reserved word: `oomm-status`.
 
 | ID     | Tier       | Phase       | Waiting on        | Owner           | Branch              | Updated    | Title                                     |
 |--------|------------|-------------|-------------------|-----------------|---------------------|------------|-------------------------------------------|
-| DD-100 | initiative | delivery    |                   | Neha Agarwal    | main                | 2027-01-12 | Team Lunch: group ordering for offices    |
-| DD-101 | feature    | requirement | business-analyst  | Neha Agarwal    | feature/DD-101      | 2027-01-12 | Group order for a team                    |
-| DD-104 | spike      | requirement | business-analyst  | Rohit Verma     | spike/DD-104        | 2027-01-12 | Can a company wallet be topped up by UPI? |
+| PG-100 | initiative | delivery    |                   | Neha Agarwal    | main                | 2027-01-12 | Team Lunch: group ordering for offices    |
+| PG-101 | feature    | requirement | business-analyst  | Neha Agarwal    | feature/PG-101      | 2027-01-12 | Group order for a team                    |
+| PG-104 | spike      | requirement | business-analyst  | Rohit Verma     | spike/PG-104        | 2027-01-12 | Can a company wallet be topped up by UPI? |
 ```
 
 **Kavita:** "And if I don't want to ask Neha every time?"
@@ -288,19 +288,19 @@ flowchart LR
   D --> E[delivery<br/>track children]
   E --> F[outcome<br/>Chapter 14]
   F --> G[retro]
-  D -.creates.-> K1[DD-101 feature]
-  D -.creates.-> K2[DD-102 feature]
-  D -.creates.-> K3[DD-103 feature]
-  D -.creates.-> K4[DD-104 spike]
+  D -.creates.-> K1[PG-101 feature]
+  D -.creates.-> K2[PG-102 feature]
+  D -.creates.-> K3[PG-103 feature]
+  D -.creates.-> K4[PG-104 spike]
 ```
 
 | Stage | Owner | Approver | Output | Command behind it |
 |-------|-------|----------|--------|-------------------|
-| intake | Neha | none | `work.md`, `log.md`, `ticket.md`, branch | `find`, `import DD-100` |
-| discovery ⛔ | Kavita (via a chat assistant) | Kavita | `discovery.md` | `pack DD-100 --phase discovery`, `approve … --by --via --quote` |
-| requirement | Neha | none | `requirement.md` (PRD) | `advance DD-100 "<note>"` |
-| plan ⛔ | Vikram (+ `author` subagent) | Vikram | `plan.md`, ADRs | `approve DD-100 plan --quote` |
-| breakdown ⛔ | Kavita | Kavita or Vikram | `breakdown.md` (slices, order, milestones) | `approve`; each child later with `import <key> --parent DD-100` |
+| intake | Neha | none | `work.md`, `log.md`, `ticket.md`, branch | `find`, `import PG-100` |
+| discovery ⛔ | Kavita (via a chat assistant) | Kavita | `discovery.md` | `pack PG-100 --phase discovery`, `approve … --by --via --quote` |
+| requirement | Neha | none | `requirement.md` (PRD) | `advance PG-100 "<note>"` |
+| plan ⛔ | Vikram (+ `author` subagent) | Vikram | `plan.md`, ADRs | `approve PG-100 plan --quote` |
+| breakdown ⛔ | Kavita | Kavita or Vikram | `breakdown.md` (slices, order, milestones) | `approve`; each child later with `import <key> --parent PG-100` |
 | delivery | Kavita | none | progress of the children | records on `main` through small docs-only pull requests |
 
 **Things worth knowing**

@@ -17,4 +17,4 @@ The first release.
 - `oomm-status`, a daily *work needing attention* issue, the knowledge base with drift and staleness checks,
   and Jira, GitHub Issues and Azure Boards integration. The tracker warns when its URL isn't https.
 - Install with one command, check for updates with `oomm.sh doctor`, and upgrade with `oomm.sh upgrade`.
-- *The DabbaDost Story* in `guide/`: how a team works with Oomm, in 14 chapters.
+- *The PG Story* in `guide/`: how a team works with Oomm, in 14 chapters.

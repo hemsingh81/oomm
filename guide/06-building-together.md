@@ -1,13 +1,13 @@
 # Chapter 6 · Building Together
 
 *Flow: **feature, part 2**: implement, with a change of mind (`reset` back to spec) · Roles: three developers in
-three different AI tools, product owner, business analyst, tech lead · Work item: DD-101*
+three different AI tools, product owner, business analyst, tech lead · Work item: PG-101*
 
 ---
 
 ### Wednesday 20 January 2027, 9:30 am · Test first
 
-**Rohit** (in Claude Code): "Implement DD-101, starting with T1 to T3."
+**Rohit** (in Claude Code): "Implement PG-101, starting with T1 to T3."
 
 The assistant reads the implementation plan and starts where the plan says: **with the test**.
 
@@ -40,7 +40,7 @@ Tests: 3 passed, 3 total
 **Evidence, not claims.** The assistant pastes the real output into the conversation. It never says
 "tests pass" for a run nobody saw.
 
-DabbaDost's config says `ai_may_commit: false`, so the assistant tells Rohit what to commit together and he
+PG's config says `ai_may_commit: false`, so the assistant tells Rohit what to commit together and he
 commits it himself. The git pre-commit hook checks that this branch's work item has every approval needed
 before implement. It does, so the commit goes through.
 
@@ -57,7 +57,7 @@ He points at the plan on the second monitor:
 
 **Siddharth:** "Oh. So anyone could send another company's id."
 
-**Rohit:** "And see Parijat's lunch orders. Some people at Parijat are very private about their paneer."
+**Rohit:** "And see ASP's lunch orders. Some people at ASP are very private about their paneer."
 
 They write the test first, the one Vikram asked for in his approval:
 
@@ -76,7 +76,7 @@ in the code as a one-line comment and in his notebook.
 
 ### Thursday 21 January 2027 · Three people, one branch, no merge fights
 
-Ananya builds the screens (T6) in Cursor on the same branch. Three people now commit to `feature/DD-101`,
+Ananya builds the screens (T6) in Cursor on the same branch. Three people now commit to `feature/PG-101`,
 from three AI tools: Claude Code, Copilot and Cursor. Every tool:
 - reads the same `AGENTS.md` and the same skills;
 - runs every state change through the same `.oomm/oomm.sh`;
@@ -110,7 +110,7 @@ pages. By 5:30, after Rohit updates the data-model page and the API page, it rep
 
 ### Friday 22 January 2027, 12:30 pm · Kavita's phone call
 
-Rakesh from Parijat calls Kavita to ask how it's going. She shows him Ananya's screens over a video call.
+Rakesh from ASP calls Kavita to ask how it's going. She shows him Ananya's screens over a video call.
 
 **Rakesh:** "Very nice. One problem. A per-person limit of ₹250 doesn't work for us. Half my team eats a
 ₹120 salad, and the other half wants the ₹320 special thali on Fridays. Finance doesn't care who eats
@@ -133,14 +133,14 @@ change it until the new spec, plan and tasks are approved."
 **Vikram:** "For a few hours. Building the wrong thing quickly is slower than waiting a few hours."
 
 **Rohit** (in Claude Code): "Kavita wants a per-team daily budget instead of a per-person cap, with an
-optional per-person maximum. Reset DD-101 to spec."
+optional per-person maximum. Reset PG-101 to spec."
 
 ```bash
-bash .oomm/oomm.sh reset DD-101 spec "Customer feedback: per-team daily budget with optional per-person maximum, instead of per-person cap"
+bash .oomm/oomm.sh reset PG-101 spec "Customer feedback: per-team daily budget with optional per-person maximum, instead of per-person cap"
 ```
 
 ```
-DD-101 reopened at 'spec'. Approvals from 'spec' onward were cleared. Remaining: spec⛔ → plan⛔ → impl-plan⛔ → implement → review → security → qa → release⛔ → deploy → monitor → retro.
+PG-101 reopened at 'spec'. Approvals from 'spec' onward were cleared. Remaining: spec⛔ → plan⛔ → impl-plan⛔ → implement → review → security → qa → release⛔ → deploy → monitor → retro.
 ```
 
 Two things change at once:
@@ -149,13 +149,13 @@ Two things change at once:
   longer has its approvals.
 
 She saves her notes to the work item's folder instead, which is always allowed, and goes for lunch. It is a
-₹120 salad, out of solidarity with Parijat.
+₹120 salad, out of solidarity with ASP.
 
 Kavita's call goes into *Context and decisions* so that nobody has to remember it:
 
 | Date | Decision or context | Who | Source |
 |------|---------------------|-----|--------|
-| 2027-01-22 | Budget becomes **per team per day**, with an optional per-person maximum. Reason: employees' choices vary from ₹120 to ₹320; finance cares about the total | Kavita Sharma, after a call with Rakesh Srivastava (Parijat) | phone call 12:30 pm |
+| 2027-01-22 | Budget becomes **per team per day**, with an optional per-person maximum. Reason: employees' choices vary from ₹120 to ₹320; finance cares about the total | Kavita Sharma, after a call with Rakesh Srivastava (ASP) | phone call 12:30 pm |
 
 ### 3:00 pm · Changing three documents
 
@@ -189,15 +189,15 @@ At 6:50 pm Rohit stops for the week. The stop hook won't let his session end whi
 
 Kavita opens pull request #57 on her phone and comments:
 
-> **kavita-dd** commented:
+> **kavita-pg** commented:
 > ```
 > /oomm approve spec
 > Team budget per day, per-person maximum off by default. This is what Rakesh asked for.
 > ```
 
 > **github-actions** commented:
-> Oomm ✅ Approved 'spec' for DD-101 (Kavita Sharma <kavita@dabbadost.example>).
-> DD-101 moved to 'plan'. Remaining: plan⛔ → impl-plan⛔ → implement → review → security → qa → release⛔ → deploy → monitor → retro. Next skill: oomm-plan.
+> Oomm ✅ Approved 'spec' for PG-101 (Kavita Sharma <kavita@pg.example>).
+> PG-101 moved to 'plan'. Remaining: plan⛔ → impl-plan⛔ → implement → review → security → qa → release⛔ → deploy → monitor → retro. Next skill: oomm-plan.
 > STOP: 'plan' is usually done by tech-lead (Vikram Malhotra). Update the Handoff, tell the user who to notify, and continue only if the user says they will do it themselves.
 
 Vikram follows at 9:40 with `/oomm approve plan` ("Atomic budget check is the whole point; T2b must fail
@@ -258,11 +258,11 @@ Every acceptance criterion maps to a passing test. The five pages in *Knowledge 
 The Handoff is written.
 
 ```bash
-bash .oomm/oomm.sh advance DD-101 "All tasks done; 212 tests pass; coverage 91.4%; docs updated"
+bash .oomm/oomm.sh advance PG-101 "All tasks done; 212 tests pass; coverage 91.4%; docs updated"
 ```
 
 ```
-DD-101 moved to 'review'. Remaining: review → security → qa → release⛔ → deploy → monitor → retro. Next skill: oomm-review.
+PG-101 moved to 'review'. Remaining: review → security → qa → release⛔ → deploy → monitor → retro. Next skill: oomm-review.
 ```
 
 **Siddharth:** "Can I review it? I know the code now."
@@ -280,7 +280,7 @@ didn't."
 | `ai_may_commit: false` | The assistant proposes the commit; the person makes it. The pre-commit hook checks approvals for every commit, from any tool |
 | Three tools, one branch | Same `AGENTS.md`, same engine, same hooks. `log.md` merges without conflicts (union driver) |
 | Docs in the same change | The plan named the pages; `oomm.sh drift` checked them; the reviewer checks again |
-| Customer changes their mind | `reset DD-101 spec "<reason>"` clears the approvals from spec on and blocks code edits until they're approved again |
+| Customer changes their mind | `reset PG-101 spec "<reason>"` clears the approvals from spec on and blocks code edits until they're approved again |
 | Decision from a phone call | A row in *Context and decisions*: what, who, when, source |
 | Friday evening | The stop hook refused to end the session until the Handoff was rewritten |
 | Re-approval on a phone | `/oomm approve` comments on the pull request. The bot re-runs the check after each one |

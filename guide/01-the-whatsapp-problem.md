@@ -5,9 +5,9 @@ business analyst · No code, no work item yet*
 
 ---
 
-### Monday 4 January 2027, 9:40 am · Parijat Technologies, Sector 62, Noida
+### Monday 4 January 2027, 9:40 am · ASP Technologies, Noida, India
 
-Rakesh Srivastava, office admin at Parijat Technologies, has 47 unread messages in a WhatsApp group called
+Rakesh Srivastava, office admin at ASP Technologies, has 47 unread messages in a WhatsApp group called
 **"LUNCH ORDERS 🍱 (only orders pls)"**.
 
 > *Rajma chawal for me + 1 extra roti*
@@ -19,22 +19,22 @@ Rakesh Srivastava, office admin at Parijat Technologies, has 47 unread messages 
 > *Sorry late — dal makhani*
 
 He copies each message into a spreadsheet, counts 112 lunches, works out who went over the company's
-₹250 limit, and places the order on DabbaDost's website at 10:31. That is one minute after the 10:30
+₹250 limit, and places the order on PG's website at 10:31. That is one minute after the 10:30
 cut-off. The website accepts it anyway, because nobody ever built the cut-off for bulk orders. The Noida
 kitchen makes 112 extra lunches in a panic.
 
 At the end of the month, Mrs. Sunita Rastogi in finance receives 2,240 individual payment receipts and asks
 Rakesh, for the third month running, why lunch can't come on one invoice like everything else.
 
-At 9:52 Rakesh sends DabbaDost an email with the subject line *"We need to talk."*
+At 9:52 Rakesh sends PG an email with the subject line *"We need to talk."*
 
 ---
 
-### Monday 4 January 2027, 10:30 am · DabbaDost HQ, Gomti Nagar, Lucknow · The founder's cabin
+### Monday 4 January 2027, 10:30 am · PG HQ, Bangalore · The founder's cabin
 
 Suresh Bansal reads the email aloud to three people and a plate of samosas.
 
-**Suresh:** "Parijat is 9% of our revenue. Their admin spends forty-five minutes every morning on WhatsApp
+**Suresh:** "ASP is 9% of our revenue. Their admin spends forty-five minutes every morning on WhatsApp
 collecting orders. Their finance team wants one invoice. And Rakesh says, very politely, that a competitor
 in Sector 18 already does 'team ordering'. Kavita, I want this fixed. Not a patch, a product."
 
@@ -70,13 +70,13 @@ of everything that follows.
 > their employees, who choose what they eat; and their finance teams, who pay.
 >
 > **The problem today.**
-> 1. Admins collect orders by hand (WhatsApp, spreadsheets): about **45 minutes a day** at Parijat.
+> 1. Admins collect orders by hand (WhatsApp, spreadsheets): about **45 minutes a day** at ASP.
 > 2. Company lunch budgets are enforced by the admin's arithmetic, so they're overrun or argued over.
 > 3. Each employee's lunch is a separate payment: about **2,240 receipts a month** for one customer, and no
 >    single GST invoice.
 > 4. Late bulk orders slip past the 10:30 am cut-off and overload the kitchen.
 >
-> **Why it matters to DabbaDost.** Corporate customers are 60% of orders. Our two largest (9% and 6% of
+> **Why it matters to PG.** Corporate customers are 60% of orders. Our two largest (9% and 6% of
 > revenue) have said they'll move to a competitor that offers team ordering.
 >
 > **What success looks like (90 days after launch).**
@@ -102,7 +102,7 @@ worth doing at all compared with what else we could build."
 ### 4:30 pm · Vikram's desk
 
 Vikram stays late. He has been reading about Oomm, a set of files you add to a repository so that every AI
-coding assistant on a team follows the same process. That matters at DabbaDost: there are seven people,
+coding assistant on a team follows the same process. That matters at PG: there are seven people,
 five different assistants, and decisions scattered across three chat apps and one whiteboard.
 
 He writes on a sticky note and puts it on his monitor:

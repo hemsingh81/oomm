@@ -2,7 +2,7 @@
 
 *Flow: a **trivial** change, a **tech** item (runtime upgrade), **questions answered from the knowledge
 base**, knowledge-base updates without a work item, and **`oomm-sync`** · Roles: developer, DevOps,
-support, product owner, tech lead · Work items: DD-141 (trivial), DD-140 (tech)*
+support, product owner, tech lead · Work items: PG-141 (trivial), PG-140 (tech)*
 
 ---
 
@@ -17,10 +17,10 @@ Copilot runs the route command first, as `AGENTS.md` asks. The intake skill sear
 (none), then picks the tier:
 
 > **Assistant:** No behaviour changes, only copy, so this is **trivial**: implement → review → release ⛔.
-> Shalini has already filed it in Jira as DD-141, so I'll import that.
+> Shalini has already filed it in Jira as PG-141, so I'll import that.
 
 ```
-Created docs/work/DD-141/work.md · tier: trivial · phases: implement → review → release⛔
+Created docs/work/PG-141/work.md · tier: trivial · phases: implement → review → release⛔
 Next: implement (skill oomm-implement). Fill in the Handoff section before you stop.
 ```
 
@@ -32,15 +32,15 @@ should say "प्राप्त करें".
 Review still happens, because even trivial code gets a second pair of eyes. The `reviewer` subagent checks
 that nothing else changed and that the snapshot tests were updated. Release is still a gate:
 
-> **vikram-dd** commented on pull request #91:
+> **vikram-pg** commented on pull request #91:
 > ```
 > /oomm approve release
 > Approved. Spelling is a feature.
 > ```
 
 > **github-actions** commented:
-> Oomm ✅ Approved 'release' for DD-141 (Vikram Malhotra <vikram@dabbadost.example>).
-> DD-141 is done.
+> Oomm ✅ Approved 'release' for PG-141 (Vikram Malhotra <vikram@pg.example>).
+> PG-141 is done.
 
 Total time: 35 minutes, of which 20 were spent arguing about whether "dabba" should be capitalised. The
 glossary settles it: lower case.
@@ -93,12 +93,12 @@ How does that work?"
 The assistant answers from the knowledge base, and **checks the code** before trusting the page:
 
 > **Assistant:**
-> - **There's no automated refund of unused prepaid credit yet.** The spike DD-104 left it open
->   (`docs/improvements/2027-01-14-refunds-of-unused-prepaid-credit.md`), and DD-105 (top-ups and
+> - **There's no automated refund of unused prepaid credit yet.** The spike PG-104 left it open
+>   (`docs/improvements/2027-01-14-refunds-of-unused-prepaid-credit.md`), and PG-105 (top-ups and
 >   statements) didn't build it. I checked `src/credit/`: there is no refund path.
 > - **Today:** finance refunds by bank transfer and records a manual debit in the ledger. The steps are
 >   in `docs/runbooks/manual-credit-refund.md`, written by Arjun on 2 March.
-> - **Who to ask:** finance (Sunita at Parijat would get her statement from Shalini's team).
+> - **Who to ask:** finance (Sunita at ASP would get her statement from Shalini's team).
 
 **Shalini:** "Perfect. That's what I needed."
 
@@ -133,14 +133,14 @@ $ bash .oomm/oomm.sh stale
 - docs/runbooks/team-order-confirm-failures.md: its code changed on 2027-03-12, after the last review (2027-02-08). Owner: devops.
 ```
 
-The first one is the hotfix. DD-131 changed how checkout handles a slow gateway (timeouts, pending state,
+The first one is the hotfix. PG-131 changed how checkout handles a slow gateway (timeouts, pending state,
 reconciliation), but the hotfix's plan was deliberately minimal and didn't list the flow page. The
 assistant reads the code, then updates the page:
 - the Mermaid sequence diagram gets the `PAYMENT_PENDING` branch;
 - a new section says what happens on a timeout, on a 5xx and on a 4xx (the table from Chapter 11);
 - the page links to the runbook and the ADR on money.
 
-`last_reviewed` is set to today. The second page needs one line: the error message changed in DD-101's
+`last_reviewed` is set to today. The second page needs one line: the error message changed in PG-101's
 security fix.
 
 Then the housekeeping that keeps the registers tidy:
@@ -153,7 +153,7 @@ Each register entry is its own file, named `YYYY-MM-DD-slug.md`. That's why seve
 three months without a single merge conflict. The index tables are generated, never edited by hand.
 
 The sync also suggests one cleanup. The known issue *"choosing a dish is slow before the cut-off"*
-(Chapter 9) was fixed by the index Rohit added in DD-103. Vikram confirms, and the page is marked
+(Chapter 9) was fixed by the index Rohit added in PG-103. Vikram confirms, and the page is marked
 **resolved**, with the date and the item that fixed it, instead of being deleted. Its history stays.
 
 **Vikram:** "The docs are only useful if they're true. This takes half an hour once a month."

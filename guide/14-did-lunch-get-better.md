@@ -1,34 +1,34 @@
 # Chapter 14 · Did Lunch Get Better?
 
 *Flow: the **initiative's end**: delivery done → outcome (metrics against targets) → retro, with a process
-change · Roles: product owner, CEO, everyone · Work item: DD-100*
+change · Roles: product owner, CEO, everyone · Work item: PG-100*
 
 ---
 
 ### Monday 26 April 2027 · The last slice
 
-DD-100's `breakdown.md` has been the initiative's to-do list since January. Every time someone mentioned the
+PG-100's `breakdown.md` has been the initiative's to-do list since January. Every time someone mentioned the
 initiative, the delivery skill ran `oomm.sh status --fetch` and updated the *Status* column from each
 child's phase. On 26 April, the last row turns green:
 
 | Child | Tier | Shipped | Notes |
 |-------|------|---------|-------|
-| DD-104 | spike | 14 Jan | Prepaid credit, not a wallet (ADR) |
-| DD-101 | feature | 5 Feb | Pilot with Parijat (Chapters 5–9) |
-| DD-105 | feature | 24 Feb | Top-ups and credit statements (added by the spike) |
-| DD-102 | feature | 25 Feb | First monthly GST invoice sent 1 March, with one rounding function (Chapter 10) |
-| DD-103 | feature | 5 Apr | Admin dashboard; flag on for everyone (**M2**, moved from 1 Mar with Kavita's approval) |
-| DD-107 | feature | 26 Apr | Recurring weekly team orders (added 16 Mar; approved by Kavita as a scope change) |
+| PG-104 | spike | 14 Jan | Prepaid credit, not a wallet (ADR) |
+| PG-101 | feature | 5 Feb | Pilot with ASP (Chapters 5–9) |
+| PG-105 | feature | 24 Feb | Top-ups and credit statements (added by the spike) |
+| PG-102 | feature | 25 Feb | First monthly GST invoice sent 1 March, with one rounding function (Chapter 10) |
+| PG-103 | feature | 5 Apr | Admin dashboard; flag on for everyone (**M2**, moved from 1 Mar with Kavita's approval) |
+| PG-107 | feature | 26 Apr | Recurring weekly team orders (added 16 Mar; approved by Kavita as a scope change) |
 
 *Scope changes* in the same file records two additions and one slipped milestone. Each has who approved it
 and their words.
 
 ```bash
-bash .oomm/oomm.sh advance DD-100 "All slices shipped; M2 on 5 Apr"
+bash .oomm/oomm.sh advance PG-100 "All slices shipped; M2 on 5 Apr"
 ```
 
 ```
-DD-100 moved to 'outcome'. Remaining: outcome → retro. Next skill: oomm-outcome.
+PG-100 moved to 'outcome'. Remaining: outcome → retro. Next skill: oomm-outcome.
 ```
 
 The outcome skill checks one thing before anything else: **can the success metrics be measured yet?**
@@ -54,7 +54,7 @@ from. **It never estimates a number and presents it as measured.** Each source i
 | Weekday orders placed as team orders | 0% | 25% | **22%** (31% in the last 2 weeks) | analytics dashboard, Arjun | ⚠️ |
 | Admin time a day on lunch | ~45 min | ≤ 5 min | **4 min median** (31 admins) | survey by Shalini's team + create-to-confirm times | ✅ |
 | Orders accepted after the cut-off | 31 in Dec | 0 | **0** since 5 Feb | production query | ✅ |
-| Revenue at risk (2 accounts) | 15% | kept | **both kept**; Parijat's spend +18% | finance, Kavita | ✅ |
+| Revenue at risk (2 accounts) | 15% | kept | **both kept**; ASP's spend +18% | finance, Kavita | ✅ |
 
 The skill also asks for **other explanations**, so that the team doesn't take credit for luck:
 
@@ -91,7 +91,7 @@ agreed by Suresh Bansal (CEO), 10 May, outcome review."* The product overview in
 The three follow-ups become Jira tickets. Each will start as its own work item when someone picks it up.
 
 ```
-DD-100 moved to 'retro'. Remaining: retro. Next skill: oomm-retro.
+PG-100 moved to 'retro'. Remaining: retro. Next skill: oomm-retro.
 STOP: 'retro' is usually done by tech-lead (Vikram Malhotra). Update the Handoff, tell the user who to notify, and continue only if the user says they will do it themselves.
 ```
 
@@ -100,7 +100,7 @@ STOP: 'retro' is usually done by tech-lead (Vikram Malhotra). Update the Handoff
 ### Monday 10 May 2027, 3:00 pm · The last retro
 
 Vikram runs the retro for the whole initiative. The retro skill reads **everything**: `log.md` (412 rows),
-the decision tables of all six children, the retros of DD-101 and DD-130 and the DD-131 postmortem, and
+the decision tables of all six children, the retros of PG-101 and PG-130 and the PG-131 postmortem, and
 `docs/process-changes.md`.
 Then it asks the team.
 
@@ -141,21 +141,21 @@ Neha takes the jar back out of retirement. She wants one last coin.
 The retro skill makes sure that what the team learned outlives the work item:
 - the lessons go into `docs/work/LEARNINGS.md`;
 - the outcome numbers are linked from the product overview;
-- the retro is recorded on a short post-merge branch, `oomm/DD-100-retro`.
+- the retro is recorded on a short post-merge branch, `oomm/PG-100-retro`.
 
 ```bash
-bash .oomm/oomm.sh advance DD-100 "Retro written: QA gate, estimate buffer, findings → known issues"
+bash .oomm/oomm.sh advance PG-100 "Retro written: QA gate, estimate buffer, findings → known issues"
 ```
 
 ```
-DD-100 is done.
+PG-100 is done.
 ```
 
 The Jira epic moves to **Done**.
 
 ---
 
-### Tuesday 11 May 2027, 9:40 am · Parijat Technologies, Sector 62, Noida
+### Tuesday 11 May 2027, 9:40 am · ASP Technologies, Noida, India
 
 Rakesh Srivastava's WhatsApp group has a new name:
 
@@ -167,7 +167,7 @@ The last message in it is from a new employee:
 
 Before Rakesh can answer, four colleagues reply with the same link.
 
-In finance, Mrs. Sunita Rastogi opens April's invoice from DabbaDost: one PDF, one GST number, 2,412 lines,
+In finance, Mrs. Sunita Rastogi opens April's invoice from PG: one PDF, one GST number, 2,412 lines,
 and a total that equals the sum of the lines. She adds it up anyway, out of habit. It's right.
 
 She files it in under a minute, and moves on to the electricity bill, which is still on paper.
