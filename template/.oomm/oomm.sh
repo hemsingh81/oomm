@@ -546,7 +546,7 @@ show_item() {   # WORKFILE LOGFILE
 
 # ---------------------------------------------------------------- zero-config setup
 cmd_detect() {
-  local write=false found="" pm pyfiles k v s line
+  local write=false found="" pm pyfiles k v s
   [ "${1:-}" = "--write" ] && write=true
   $CONFIG_OK || die ".oomm/config.json is missing or invalid"
   cd "$ROOT" || die "can't enter $ROOT"
@@ -661,6 +661,7 @@ cmd_index() {
     hdr="| Title |"; sep="|-------|"
     for c in $cols; do hdr="$hdr $c |"; sep="$sep----|"; done
     { echo "$hdr"; echo "$sep"; } >"$table"
+    # shellcheck disable=SC2010  # register files are dated slugs (YYYY-MM-DD-slug.md), no spaces
     for f in $(ls "$dir" | grep -E '\.md$' | grep -vE '^(README|_template)\.md$' | { [ "$rev" = yes ] && sort -r || sort; }); do
       t=$(fm "$dir/$f" title); [ -n "$t" ] || t=$(grep -m1 '^# ' "$dir/$f" | sed 's/^# //'); [ -n "$t" ] || t=$f
       row="| [$(clean "$t")]($f) |"
@@ -714,6 +715,7 @@ cmd_stale() {
     [ -n "$rev" ] || continue
     case "$rev" in YYYY*) continue ;; esac
     if [ -n "$src" ]; then
+      # shellcheck disable=SC2046  # sources is a comma-separated list of paths without spaces
       last=$(cd "$ROOT" && git log -1 --format=%cs -- $(echo "$src" | tr ',' ' ') 2>/dev/null)
       if [ -n "$last" ] && [[ "$last" > "$rev" ]]; then
         found=1; echo "- $(relpath "$f"): its code changed on $last, after the last review ($rev). Owner: $(fm "$f" owner)."; continue
@@ -845,6 +847,21 @@ cmd_whoami() {
   if [ "$(member_count)" -gt 0 ]; then echo "roles: ${roles:-not in the team roster}"; else echo "solo mode: no roster"; fi
 }
 
+# upgrade [<version>|--check]: download a release of Oomm and run its installer with --upgrade (it keeps the
+# project's config, docs and instructions). exec, because the upgrade replaces this very file.
+cmd_upgrade() {
+  local v=latest
+  case "${1:-}" in
+    --check) update_notice; return 0 ;;
+    -*) die "usage: upgrade [<version>|--check]" ;;
+    ?*) v=$1 ;;
+  esac
+  [ -f "$OOMM_DIR/install.sh" ] || die "this project's Oomm predates 'upgrade': run install.sh --upgrade from a clone of Oomm once"
+  command -v curl >/dev/null || die "curl is required to download Oomm"
+  OOMM_REPO=$(oomm_source); export OOMM_VERSION=$v OOMM_REPO
+  exec bash "$OOMM_DIR/install.sh" "$ROOT" --upgrade
+}
+
 usage() {
   cat <<'EOF'
 oomm.sh <command>
@@ -888,6 +905,9 @@ For any AI tool (and people)
 Setup
   setup [--tools <list>|all]                   per clone: git hooks, AI tool files, then doctor
   doctor                                       check prerequisites, git hooks and tool files
+  version                                      the installed version of Oomm
+  upgrade [<version>|--check]                  download a newer Oomm and install it (review, then commit);
+                                               --check only says whether a newer one exists
   tools [list|enable <t>…|disable <t>…|sync|check]   which AI tools get their files; regenerate; verify
   models [routing auto|advise|off | set <tool> <class> <model> | class [phase:|skill:|agent:]<name> <class>]
                                                which model each kind of work uses, per AI tool
@@ -923,6 +943,8 @@ case "$cmd" in
   pack) cmd_pack "$@" ;;
   setup) cmd_setup "$@" ;;
   doctor) cmd_doctor ;;
+  version) echo "Oomm v$(oomm_version)" ;;
+  upgrade) cmd_upgrade "$@" ;;
   tools) cmd_tools "$@" ;;
   models) cmd_models "$@" ;;
   help | -h | --help) usage ;;

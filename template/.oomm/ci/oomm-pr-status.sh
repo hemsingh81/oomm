@@ -15,9 +15,10 @@ MARK='<!-- oomm:pr-status -->'
 fail=0
 body="$MARK"$'\n'"### Oomm"$'\n\n'
 
-case "${PR_AUTHOR:-}" in *"[bot]")
-  echo "Pull request by a bot ($PR_AUTHOR): process check skipped."; exit 0 ;;
-esac
+# Only named dependency bots are skipped: AI coding agents also open pull requests as bots, and they're checked.
+if in_list "${PR_AUTHOR:-}" "$(cfg '(.process.ci_skip_bots // ["dependabot[bot]", "renovate[bot]"]) | join(" ")')"; then
+  echo "Pull request by $PR_AUTHOR (process.ci_skip_bots): process check skipped."; exit 0
+fi
 
 if ! changed=$(git diff --name-only "origin/$BASE_REF"...HEAD); then
   echo "Can't compare with origin/$BASE_REF (check out with fetch-depth: 0)."; exit 1
@@ -54,8 +55,28 @@ fi
 
 # Approvals added by this pull request. work.md is a text file, so check each new approval against the
 # default branch's roster (the person named must hold a role that may approve that stage) and, when
-# process.approvals_via_pr is on, that the bot recorded it from an /oomm approve comment.
+# process.approvals_via_pr is on, that the person named commented "/oomm approve <phase>" on this pull
+# request. Git authorship isn't used for that: anyone can commit as "oomm[bot]".
 via_pr=$(cfg '.process.approvals_via_pr // false')
+pr_comments=""   # "login<TAB>first line" of each collaborator comment
+if [ "$via_pr" = true ] && [ -n "${GH_TOKEN:-}" ] && [ -n "${PR_NUMBER:-}" ]; then
+  pr_comments=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate --jq '.[]
+    | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
+    | [.user.login, (.body | split("\n")[0] | gsub("\r"; ""))] | @tsv' 2>/dev/null)
+fi
+# commented_approval WHO PHASE ID: did WHO comment "/oomm approve PHASE [ID]" on this pull request?
+commented_approval() {
+  local who=$1 phase=$2 id=$3 login line
+  while IFS=$'\t' read -r login line; do
+    [ -n "$login" ] || continue
+    # shellcheck disable=SC2086  # split into words on purpose
+    set -f; set -- $line; set +f
+    [ "${1:-}" = /oomm ] && [ "${2:-}" = approve ] && [ "${3:-}" = "$phase" ] || continue
+    [ -z "${4:-}" ] || [ "$4" = "$id" ] || continue
+    [ "$(gh_approver "$login")" = "$who" ] && return 0
+  done <<<"$pr_comments"
+  return 1
+}
 expedite_tiers=$(cfg '(.process.expedite_tiers // ["hotfix"]) | join(" ")')
 appr=""
 if [ -n "$items" ]; then
@@ -81,9 +102,8 @@ if [ -n "$items" ]; then
       else
         p=$(approver_problem "$who" "$ph"); [ -z "$p" ] || appr+="- $id, $ph: $p"$'\n'
       fi
-      if [ "$via_pr" = true ]; then
-        authors=$(git log --format='%an' -G"^${g}: true" "origin/$BASE_REF..HEAD" -- "$rel" 2>/dev/null | sort -u | grep -vxF 'oomm[bot]')
-        [ -z "$authors" ] || appr+="- $id, $ph: recorded in a commit by $(printf '%s' "$authors" | tr '\n' ',' | sed 's/,$//'), not from an \`/oomm approve\` comment (this project requires that)."$'\n'
+      if [ "$via_pr" = true ] && [ -n "$who" ] && ! commented_approval "$who" "$ph" "$id"; then
+        appr+="- $id, $ph: '$who' hasn't commented \`/oomm approve $ph\` on this pull request (this project requires that)."$'\n'
       fi
     done
     c=$(fm "$f" expedite_confirmed_by)
@@ -120,7 +140,7 @@ body+=$'\n'"<sub>Approve from here: comment \`/oomm approve <phase> [<item>]\` (
 printf '%s\n' "$body"
 if [ -n "${GH_TOKEN:-}" ] && [ -n "${PR_NUMBER:-}" ]; then
   existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
-    --jq "[.[] | select(.body | startswith(\"$MARK\"))][0].id // empty" 2>/dev/null | head -n 1)
+    --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$MARK\")))][0].id // empty" 2>/dev/null | head -n 1)
   if [ -n "$existing" ]; then
     gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -f body="$body" >/dev/null 2>&1 || echo "(couldn't update the comment)"
   else

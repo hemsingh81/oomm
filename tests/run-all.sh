@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every Oomm test suite. Usage: bash tests/run-all.sh   (OOMM_TEST_BASH=/bin/bash to test bash 3.2;
-# shellcheck runs first when installed, see tests/shellcheck.sh)
+# runs shellcheck first when it is installed: see tests/shellcheck.sh)
 cd "$(dirname "$0")" || exit 1
 rc=0
 # The template itself: valid config, and generated tool files matching their sources

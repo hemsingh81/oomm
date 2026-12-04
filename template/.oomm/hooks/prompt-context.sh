@@ -121,7 +121,7 @@ elif starts "$P_QSTART"; then
   else intent=question; fi
 elif has "$P_APPROVE"; then intent=approve
 elif has "$P_RELEASE"; then intent=release
-elif has "$P_TEST"; then intent=test
+elif has "$P_TEST"; then intent="test"
 elif has "$P_REVIEW"; then intent=review
 elif has "$P_INCIDENT"; then intent=incident
 elif has "$P_DEPLOY"; then intent=deploy

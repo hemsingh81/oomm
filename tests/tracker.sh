@@ -170,6 +170,8 @@ jq '.tracker.statuses = {"shipping": "Done"}' good.json >.oomm/config.json
 t "validate: unknown phase in statuses" 1 "$(O validate 2>&1 | grep -c "unknown phase 'shipping'")"
 jq '.tracker.url = ""' good.json >.oomm/config.json
 t "validate: jira needs a url" 1 "$(O validate >/dev/null 2>&1; echo $?)"
+jq '.tracker.url = "http://jira.example.com"' good.json >.oomm/config.json
+t "validate: warns about an http url" 1 "$(O validate 2>&1 | grep -c 'sent unencrypted')"
 jq '.tracker.types = {"Story": "epicness"}' good.json >.oomm/config.json
 t "validate: unknown tier in types" 1 "$(O validate 2>&1 | grep -c "unknown tier 'epicness'")"
 jq '.tracker.type = "trello"' good.json >.oomm/config.json

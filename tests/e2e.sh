@@ -3,7 +3,7 @@
 # knowledge base. Usage: bash tests/e2e.sh
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
-R=$W/repo; new_repo "$R"; cd "$R"
+R=$W/repo; new_repo "$R"; cd "$R" || exit 1
 mkdir -p src tests; echo x > src/a.js; echo t > tests/a.test.js; printf 'dist/\n' > .gitignore
 cat > package.json <<'EOF'
 { "name": "invoicer", "scripts": { "test": "jest", "lint": "eslint .", "build": "tsc -p ." } }
@@ -197,10 +197,10 @@ ho F-2; git add -A; git commit -qm f2
 
 # ---------- across branches
 git init -q --bare -b main "$R-remote"; git remote add origin "$R-remote"; git push -q --all origin 2>/dev/null
-git clone -q "$R-remote" "$R-mate" 2>/dev/null; cd "$R-mate"; git config user.name "Bea"; git config user.email ba@x.io; git switch -qc feature/ba1
+git clone -q "$R-remote" "$R-mate" 2>/dev/null; cd "$R-mate" || exit 1; git config user.name "Bea"; git config user.email ba@x.io; git switch -qc feature/ba1
 $B .oomm/oomm.sh new BA-1 feature "Overdue reminders by SMS" >/dev/null
 $B .oomm/oomm.sh wait BA-1 "product-owner: answer Q1" >/dev/null
-git add -A; git commit -qm ba; git push -q origin feature/ba1 2>/dev/null; cd "$R"
+git add -A; git commit -qm ba; git push -q origin feature/ba1 2>/dev/null; cd "$R" || exit 1
 # review finding 1: the engine works on its own clone even when the session's project is another one
 t "other clone's engine writes there" "1 0" "$( [ -f "$R-mate/docs/work/BA-1/work.md" ] && echo 1 || echo 0) $( [ -e "$R/docs/work/BA-1" ] && echo 1 || echo 0)"
 board=$(O status --fetch 2>&1)

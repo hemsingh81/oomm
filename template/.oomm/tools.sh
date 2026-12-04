@@ -510,6 +510,7 @@ cmd_setup() {
     $CONFIG_OK || die ".oomm/config.json is missing or invalid"
     jq --argjson l '[]' '.tools.enabled = $l' "$CONFIG" >"$CONFIG.tmp" && mv "$CONFIG.tmp" "$CONFIG"
     CONFIG_OK=true
+    # shellcheck disable=SC2046  # one argument per tool id
     cmd_tools enable $(printf '%s' "$tools" | tr ',' ' ')
   else
     cmd_tools sync
@@ -519,7 +520,7 @@ cmd_setup() {
 }
 
 cmd_doctor() {
-  local ok=true v t
+  local ok=true v t n
   echo "Oomm doctor"
   v=${BASH_VERSION%%(*}; echo "  ✔ bash $v"
   if command -v git >/dev/null; then echo "  ✔ $(git --version)"; else echo "  ✘ git is missing"; ok=false; fi
@@ -538,6 +539,7 @@ cmd_doctor() {
     elif tracker_has_credentials; then echo "  ✔ tracker: $(tracker_name), credentials found ('oomm.sh tracker check' tests the connection)"
     else tr_auth >/dev/null 2>&1; echo "  ⚠ tracker: $(tracker_name), but no credentials here: $TR_ERR. Tickets won't be updated from this machine."; fi
   fi
+  n=$(update_notice); if [ -n "$n" ]; then echo "  ⚠ $n"; else echo "  ✔ Oomm v$(oomm_version)"; fi
   echo "  Enabled tools: $(tools_enabled | sed 's/ /, /g')"
   echo
   echo "One-time steps per tool (each person, in their own tool):"

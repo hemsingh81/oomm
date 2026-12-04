@@ -4,7 +4,7 @@
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 N=$NEWSETUP; R=$W/repo
-mkdir -p "$R"; cd "$R"; git init -q -b main; git config user.name A; git config user.email a@x.io
+mkdir -p "$R"; cd "$R" || exit 1; git init -q -b main; git config user.name A; git config user.email a@x.io
 printf '# Our agent rules\nUse pnpm.\n' > AGENTS.md
 printf '# Claude notes\nBe brief.\n' > CLAUDE.md
 mkdir -p .claude; echo '{"permissions":{"allow":["Bash(pnpm test)"]}}' > .claude/settings.json
@@ -13,7 +13,7 @@ mkdir -p src; echo x > src/a.js; git add -A; git commit -qm init
 # review finding 1: run from an AI session whose project is another repository
 O2=$W/other; mkdir -p "$O2"; git -C "$O2" init -q
 out=$(CLAUDE_PROJECT_DIR="$O2" $B "$N/install.sh" "$R" --tools claude,copilot,codex 2>&1); rc=$?
-t "session's own project untouched" "|0" "$(git -C "$O2" config core.hooksPath)|$(ls -A "$O2" | grep -vc '^.git$')"
+t "session's own project untouched" "|0" "$(git -C "$O2" config core.hooksPath)|$(find "$O2" -mindepth 1 -maxdepth 1 ! -name .git | wc -l | tr -d ' ')"
 t "install exit 0" 0 "$rc"
 t "own AGENTS.md kept on top" "# Our agent rules" "$(head -1 AGENTS.md)"
 t "oomm added to AGENTS.md" 1 "$(grep -c '^# Oomm: how this team works' AGENTS.md)"
@@ -48,4 +48,36 @@ t "AGENTS.md own parts kept" "1 1" "$(grep -c 'Use pnpm.' AGENTS.md) $(grep -c '
 t "tool choice kept" "yes no" "$([ -f .codex/hooks.json ] && echo yes || echo no) $([ -d .gemini ] && echo yes || echo no)"
 t "upgrade without install refused" 1 "$(mkdir -p "$R-empty"; git -C "$R-empty" init -q; $B "$N/install.sh" "$R-empty" --upgrade >/dev/null 2>&1; echo $?)"
 t "not the top level refused" 1 "$($B "$N/install.sh" "$R/src" >/dev/null 2>&1; echo $?)"
+# ---------- versions, one-command install, upgrade and update notices (a fake GitHub over file://)
+V=$(tr -d ' \n' <"$TEMPLATE/.oomm/VERSION")
+t "VERSION installed" "$V" "$(cat .oomm/VERSION)"
+t "installer copied into the project" 0 "$(cmp -s "$N/install.sh" .oomm/install.sh; echo $?)"
+t "changelog has a section for VERSION" 1 "$(grep -c "^## v$V (" "$N/CHANGELOG.md")"
+t "version command" "Oomm v$V" "$($B .oomm/oomm.sh version)"
+t "offline: doctor shows the version" 1 "$($B .oomm/oomm.sh doctor 2>/dev/null | grep -c "✔ Oomm v$V")"
+GH=$W/gh; R9=$W/rel/oomm-9.9.9; mkdir -p "$GH/archive/refs/tags" "$R9"
+cp -R "$N/install.sh" "$N/template" "$R9/"; echo 9.9.9 >"$R9/template/.oomm/VERSION"
+{ printf '# Changelog\n\n## v9.9.9 (2030-01-01)\n\n- Something new.\n\n'; sed -n '/^## /,$p' "$N/CHANGELOG.md"; } >"$R9/CHANGELOG.md"
+(cd "$W/rel" && tar -czf "$GH/archive/refs/tags/v9.9.9.tar.gz" oomm-9.9.9)
+out=$(OOMM_REPO="file://$GH" $B .oomm/oomm.sh upgrade v9.9.9 2>&1); rc=$?
+t "upgrade command exit 0" 0 "$rc"
+t "upgrade: release installed" "9.9.9 0" "$(cat .oomm/VERSION) $(cmp -s "$R9/install.sh" .oomm/install.sh; echo $?)"
+t "upgrade: changelog since the installed version" "1 0" "$(echo "$out" | grep -c 'Something new') $(echo "$out" | grep -c 'The first release')"
+t "upgrade: says to review and commit" 1 "$(echo "$out" | grep -c 'Upgrade Oomm to v9.9.9')"
+t "upgrade keeps config again" kept "$(jq -r .project.name .oomm/config.json)"
+t "upgrade: missing release refused" 1 "$(OOMM_REPO="file://$GH" $B .oomm/oomm.sh upgrade v8.0.0 >/dev/null 2>&1; echo $?)"
+t "upgrade: malformed version refused" 1 "$(OOMM_REPO="file://$GH" $B .oomm/oomm.sh upgrade ../x >/dev/null 2>&1; echo $?)"
+P=$W/piped; mkdir -p "$P"; git -C "$P" init -q -b main
+out=$(cd "$P" && OOMM_REPO="file://$GH" OOMM_VERSION=9.9.9 $B -s -- . --tools claude <"$N/install.sh" 2>&1); rc=$?
+t "piped install exit 0" 0 "$rc"
+t "piped install: release installed" "9.9.9 yes" "$(cat "$P/.oomm/VERSION") $([ -f "$P/.oomm/install.sh" ] && echo yes)"
+t "piped install: missing release refused" 1 "$(cd "$P" && OOMM_REPO="file://$GH" OOMM_VERSION=v8.0.0 $B -s -- . <"$N/install.sh" >/dev/null 2>&1; echo $?)"
+mkdir -p "$W/fakebin"; printf '#!/bin/sh\nprintf "https://github.com/x/oomm/releases/tag/%%s" "$FAKE_LATEST"\n' >"$W/fakebin/curl"; chmod +x "$W/fakebin/curl"
+chk() { FAKE_LATEST=$1 PATH="$W/fakebin:$PATH" $B .oomm/oomm.sh upgrade --check; }
+t "notice: newer release" 1 "$(chk v9.10.0 | grep -c "Oomm v9.10.0 is available (you have v9.9.9)")"
+t "notice: same or older release" "" "$(chk v9.9.9)$(chk v9.8.20)"
+t "notice: not a version" "" "$(chk releases)"
+t "doctor shows the notice" 1 "$(FAKE_LATEST=v10.0.0 PATH="$W/fakebin:$PATH" $B .oomm/oomm.sh doctor 2>/dev/null | grep -c '⚠ Oomm v10.0.0 is available')"
+jq '.updates.check = false' .oomm/config.json >c && mv c .oomm/config.json
+t "updates.check false: no notice" "" "$(chk v10.0.0)"
 finish install

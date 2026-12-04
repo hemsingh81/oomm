@@ -209,7 +209,7 @@ tracker_tier() {
         epic | initiative | theme) t=initiative ;;
         incident | hotfix | outage) t=hotfix ;;
         spike | research | investigation) t=spike ;;
-        testcase | test | tests) t=test ;;
+        testcase | test | tests) t="test" ;;
         techdebt | technicaldebt | chore | refactor | refactoring | maintenance | dependencies) t=tech ;;
         story | userstory | feature | enhancement | task | productbacklogitem | requirement | improvement) t=feature ;;
         *) t="" ;;
@@ -432,6 +432,7 @@ tracker_validate() {
   t=$(tracker_type)
   [ "$t" = none ] && return 0
   in_list "$t" "$TRACKER_TYPES" || { echo "E:tracker.type '$(cfg '.tracker.type')' isn't supported (jira, github, azure or none)"; return 0; }
+  case "$(tr_url)" in http://*) echo "W:tracker.url starts with http://, so your token would be sent unencrypted: use https://" ;; esac
   case "$t" in
     jira)
       [ -n "$(tr_url)" ] || echo "E:tracker.url must be your Jira site, e.g. https://<you>.atlassian.net"

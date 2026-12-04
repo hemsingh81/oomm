@@ -37,10 +37,16 @@ Oomm moves that context into the repository:
 
 Requirements: `git`, `bash` 3.2 or later, and `jq`. On Windows, use Git Bash or WSL.
 
+From the top-level folder of your repository:
+
 ```bash
-./install.sh /path/to/your-repo                          # every supported AI tool
-./install.sh /path/to/your-repo --tools claude,copilot   # only the tools your team uses
+curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- .                        # every supported AI tool
+curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . --tools claude,copilot # only the tools your team uses
 ```
+
+This downloads the latest [release](https://github.com/hemsingh81/oomm/releases) and installs it. To pin a
+release, put `OOMM_VERSION=v1.0.0` before `bash`. If you'd rather read the script before running it, clone
+this repository and run `./install.sh /path/to/your-repo [--tools …]` instead.
 
 The installer never overwrites your files. An existing `AGENTS.md`, `CLAUDE.md` or tool settings file is
 merged, and anything else that already exists is left alone. Commit what it adds in one commit; each teammate
@@ -49,8 +55,11 @@ then runs `bash .oomm/oomm.sh setup` once in their own clone.
 Then open the repository in your AI tool. Either type **`oomm-init`** (a setup wizard with a one-question fast
 path) or just start asking for work: Oomm detects your build, test and lint commands on first use.
 
-To upgrade later: `./install.sh /path/to/your-repo --upgrade`. This replaces the engine, skills and templates
-and keeps your configuration, docs and instructions.
+**Updates.** `bash .oomm/oomm.sh doctor` and the daily *work needing attention* issue say when a newer
+release exists. To upgrade, run `bash .oomm/oomm.sh upgrade` (or `upgrade v1.2.0` for a given release). It
+shows what changed, replaces the engine, skills and templates, and keeps your configuration, docs and
+instructions. Review the diff and commit it; teammates get it with their next pull. What changed in each
+release, and anything you need to do: [CHANGELOG.md](CHANGELOG.md).
 
 ## Daily use
 
@@ -69,32 +78,17 @@ one needs.
 
 | Path | What it is |
 |------|------------|
-| [`install.sh`](install.sh) | Installs or upgrades Oomm in a repository |
+| [`install.sh`](install.sh) | Installs or upgrades Oomm in a repository (also copied into each project as `.oomm/install.sh`) |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release |
 | [`template/`](template/) | What gets installed: `AGENTS.md`, the engine in `.oomm/` (`oomm.sh`, hooks, CI scripts, presets), the skills in `.agents/skills/`, the subagents, and the `docs/` knowledge-base skeleton |
 | [`tests/`](tests/) | The test suites. They aren't installed into projects |
 | [`SETUP.md`](SETUP.md) | The user guide |
+| [`guide/`](guide/) | *The DabbaDost Story*: how a team works with Oomm, told as a story in 14 chapters, with one page per role and a flow cheat sheet |
 
 ## Contributing
 
-```bash
-bash tests/run-all.sh                            # every suite
-OOMM_TEST_BASH=/bin/bash bash tests/run-all.sh   # the same, on macOS's bash 3.2 (the oldest supported)
-```
-
-`run-all.sh` runs shellcheck over every script (when it's installed; set `OOMM_REQUIRE_SHELLCHECK=1` to make
-a missing shellcheck fail), then the end-to-end, tools, CI, install and tracker suites, and finally the
-routing evals.
-
-- **Edit only the sources:** `template/AGENTS.md`, `template/.agents/skills/` and `template/.oomm/agents/`.
-  Then run `bash .oomm/oomm.sh tools sync` from `template/` to regenerate each tool's copies.
-  `template/.oomm/generated.txt` lists the generated files, and the check fails if any is stale.
-- **Keep it portable:** bash 3.2 (no associative arrays, no `mapfile`, no `${var,,}`), and BSD and GNU
-  `sed`, `date` and `grep`.
-- **Routing:** when a phrasing is misrouted, add a row to
-  [`template/.oomm/evals/routing.tsv`](template/.oomm/evals/routing.tsv) before changing a pattern in
-  `hooks/prompt-context.sh`.
-- **Never needs network access:** the tests run against throwaway git repositories, and the tracker suite
-  uses a fake `curl`.
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the tests and
+how releases are made. To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
 ## Licence
 

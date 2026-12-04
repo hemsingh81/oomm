@@ -34,9 +34,9 @@ for w in "$verb" "$a1" "$a2"; do
 done
 
 # who: the roster member with this GitHub login; in solo mode any collaborator
-who=$(cfg --arg g "$(lower "${COMMENTER:-}")" '[.team.members[]? | select(((.github // "") | ascii_downcase | ltrimstr("@")) == $g)][0] | if . then "\(.name) <\(.email)>" else empty end')
+who=$(gh_approver "${COMMENTER:-unknown}")
 if [ -z "$who" ]; then
-  if [ "$(member_count)" -gt 0 ] && [ "$verb" != status ]; then
+  if [ "$verb" != status ]; then
     reply "Oomm: GitHub user \`${COMMENTER:-?}\` isn't in the team roster. Add their \`github\` handle with \`oomm-init team\` on the default branch."; exit 0
   fi
   who="${COMMENTER:-unknown} (GitHub)"

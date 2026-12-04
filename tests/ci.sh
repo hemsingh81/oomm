@@ -3,7 +3,7 @@
 # Usage: bash tests/ci.sh
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
-R=$W/repo; new_repo "$R"; cd "$R"
+R=$W/repo; new_repo "$R"; cd "$R" || exit 1
 mkdir -p src; echo x > src/a.js
 jq '.initialized=true | .team.mode="team" | .team.members=[{"name":"Dev One","email":"dev@x.io","github":"devone","roles":["developer"]},{"name":"Pat Owner","email":"po@x.io","github":"@PatO","roles":["product-owner"]},{"name":"Lee Lead","email":"lead@x.io","github":"lee","roles":["tech-lead"]}]' .oomm/config.json > c && mv c .oomm/config.json
 git add -A; git commit -qm init
@@ -19,8 +19,9 @@ st=$(PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh); rc=$?
 t "pr-status fails: code without approvals" 1 "$rc"
 t "pr-status explains" 1 "$(echo "$st" | grep -c 'without the approvals')"
 t "pr-status skips bots" 0 "$(PR_AUTHOR='dependabot[bot]' $B $R-base/.oomm/ci/oomm-pr-status.sh >/dev/null; echo $?)"
+t "pr-status checks other bots (AI agents open PRs as bots)" 1 "$(PR_AUTHOR='copilot-swe-agent[bot]' $B $R-base/.oomm/ci/oomm-pr-status.sh >/dev/null; echo $?)"
 # a stand-in gh records what the scripts ask GitHub to do
-mkdir -p "$W/bin"; printf '#!/bin/sh\necho "$*" >> "%s/gh.log"\n' "$W" > "$W/bin/gh"; chmod +x "$W/bin/gh"; export PATH="$W/bin:$PATH"
+mkdir -p "$W/bin"; printf '#!/bin/sh\necho "$*" >> "%s/gh.log"\ncase "$*" in *author_association*) cat "%s/comments.tsv" 2>/dev/null ;; esac\n' "$W" "$W" > "$W/bin/gh"; chmod +x "$W/bin/gh"; export PATH="$W/bin:$PATH"
 cmd() { COMMENT_BODY="$1" COMMENTER="$2" ASSOCIATION="${3:-MEMBER}" $B $R-base/.oomm/ci/oomm-pr-command.sh 2>&1; }
 t "outsider refused" 1 "$(cmd '/oomm approve spec' rando NONE | grep -c 'only collaborators')"
 t "dev can't approve spec" 1 "$(cmd '/oomm approve spec' devone | grep -c "can't approve")"
@@ -69,11 +70,20 @@ t "pr-status: approval by an allowed role accepted" 0 "$(echo "$st" | grep -c "A
 sedi 's/^plan_approved_by:.*/plan_approved_by: Someone Else on 2026-01-01/' $f; git commit -qam "stranger"
 t "pr-status: approver not in roster fails" 1 "$(PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c "F-1, plan: 'Someone Else' isn't in the team roster")"
 sedi 's/^plan_approved_by:.*/plan_approved_by: Lee Lead <lead@x.io> via standup on 2026-01-01/' $f; git commit -qam "named the lead"
-# strict mode: approvals only from /oomm approve comments
+# strict mode: an approval counts only if the person named commented "/oomm approve <phase>" on the PR
 cp "$R-base/.oomm/config.json" "$W/basecfg"; jq '.process.approvals_via_pr = true' "$W/basecfg" > "$R-base/.oomm/config.json"
-st=$(PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh)
-t "strict: hand-committed approval rejected" 1 "$(echo "$st" | grep -c 'F-1, plan: recorded in a commit by Dev One')"
-t "strict: bot-recorded approval accepted" 0 "$(echo "$st" | grep -c 'F-1, spec: recorded in a commit')"
-t "strict: local approve refused" 1 "$(CI= $B .oomm/oomm.sh approve F-1 impl-plan --quote ok 2>&1 | grep -c 'only from pull request comments')"
+strict() { GH_TOKEN=x PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh; }
+printf 'pato\t/oomm approve spec\n' > "$W/comments.tsv"
+st=$(strict)
+t "strict: approval without a comment rejected" 1 "$(echo "$st" | grep -c "F-1, plan: 'Lee Lead <lead@x.io>' hasn't commented")"
+t "strict: approval from a comment accepted" 0 "$(echo "$st" | grep -c 'F-1, spec:')"
+# the two bypasses of the old git-authorship check: an extra space, and committing as oomm[bot]
+sedi 's/^plan_approved:.*/plan_approved:  true/' $f; git -c user.name='oomm[bot]' commit -qam "spoofed bot"
+t "strict: spoofed bot commit + extra space rejected" 1 "$(strict | grep -c "F-1, plan: 'Lee Lead <lead@x.io>' hasn't commented")"
+printf 'devone\t/oomm approve plan\nlee\t/oomm approve plan F-2\n' >> "$W/comments.tsv"
+t "strict: someone else's comment, or another item's, doesn't count" 1 "$(strict | grep -c "F-1, plan: 'Lee Lead <lead@x.io>' hasn't commented")"
+printf 'lee\t/oomm approve plan F-1\n' >> "$W/comments.tsv"
+t "strict: the approver's own comment accepted" 0 "$(strict | grep -c "can't be accepted")"
+t "strict: local approve refused" 1 "$(CI='' $B .oomm/oomm.sh approve F-1 impl-plan --quote ok 2>&1 | grep -c 'only from pull request comments')"
 cp "$W/basecfg" "$R-base/.oomm/config.json"
 finish ci
