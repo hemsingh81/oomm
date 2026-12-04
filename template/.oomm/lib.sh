@@ -149,6 +149,14 @@ effort_for() { [ "$(model_routing)" = off ] || mcfg --arg c "$1" '.models.effort
 
 # ---------- team ----------
 member_count() { local n; n=$(cfg '(.team.members // []) | length'); echo "${n:-0}"; }
+# gh_approver LOGIN -> who an /oomm comment by this GitHub login is recorded as: the roster member with that
+# github handle ("Name <email>"), or "LOGIN (GitHub)" in solo mode; empty if a roster exists without them
+gh_approver() {
+  local w
+  w=$(cfg --arg g "$(lower "$1")" '[.team.members[]? | select(((.github // "") | ascii_downcase | ltrimstr("@")) == $g)][0] | if . then "\(.name) <\(.email)>" else empty end')
+  [ -n "$w" ] || [ "$(member_count)" -gt 0 ] || w="$1 (GitHub)"
+  echo "$w"
+}
 phase_owner() { cfg --arg p "$1" '.team.phase_owners[$p] // empty'; }
 
 # member_roles WHO -> roles of the roster member matching WHO ("Name <email>", an email, or a name)

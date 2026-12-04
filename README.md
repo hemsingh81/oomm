@@ -73,6 +73,7 @@ one needs.
 | [`template/`](template/) | What gets installed: `AGENTS.md`, the engine in `.oomm/` (`oomm.sh`, hooks, CI scripts, presets), the skills in `.agents/skills/`, the subagents, and the `docs/` knowledge-base skeleton |
 | [`tests/`](tests/) | The test suites. They aren't installed into projects |
 | [`SETUP.md`](SETUP.md) | The user guide |
+| [`guide/`](guide/) | *The DabbaDost Story*: how a team works with Oomm, told as a story in 14 chapters, with one page per role and a flow cheat sheet |
 
 ## Contributing
 

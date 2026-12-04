@@ -232,9 +232,12 @@ shellcheck a failure, for CI).
   to approval lines, and the pull request check accepts a new approval only if the person named may
   approve that stage according to the default branch's roster. It can't prove that person said it:
   someone could commit a record by hand naming a real approver. Where that matters, turn on
-  `process.approvals_via_pr` (`oomm-init`, GitHub only): approvals are then recorded only from the
-  approver's own `/oomm approve` comment, and the check rejects any other. CODEOWNERS on `docs/work/`
-  adds a reviewer either way.
+  `process.approvals_via_pr` (`oomm-init`, GitHub only): a new approval then passes the check only if
+  the person it names commented `/oomm approve <phase>` on that pull request, whoever committed it.
+  CODEOWNERS on `docs/work/` adds a reviewer either way.
+- **Pull requests from dependency bots skip the check.** Only the bots listed in `process.ci_skip_bots`
+  (default `dependabot[bot]` and `renovate[bot]`) are skipped; AI coding agents that open pull requests as
+  bots are checked like anyone else. Add a release bot there if it opens pull requests.
 - **The tracker link is one-way after import.** Oomm writes to the ticket; changes made in the tracker later (a
   new description, a status moved by hand) don't flow back, apart from `tracker link` re-reading the ticket.
   GitHub Projects (v2) board columns aren't moved: on GitHub a status is open, closed or a label.

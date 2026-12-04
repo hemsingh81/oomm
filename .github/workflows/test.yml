@@ -1,0 +1,29 @@
+# Oomm's own tests (the workflow Oomm installs into projects is template/.github/workflows/oomm.yml).
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest   # bash 5, GNU tools, shellcheck required
+            require_shellcheck: "1"
+          - os: macos-latest    # /bin/bash 3.2 (the oldest supported), BSD tools
+            test_bash: /bin/bash
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run every suite
+        env:
+          OOMM_REQUIRE_SHELLCHECK: ${{ matrix.require_shellcheck }}
+          OOMM_TEST_BASH: ${{ matrix.test_bash }}
+        run: bash tests/run-all.sh
