@@ -18,6 +18,11 @@ echo y > src/a.js; git add -A; git commit -qm wip; git push -q origin feature/f1
 st=$(PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh); rc=$?
 t "pr-status fails: code without approvals" 1 "$rc"
 t "pr-status explains" 1 "$(echo "$st" | grep -c 'without the approvals')"
+# the process comes from the default branch: a pull request can't switch off its own gates
+jq '.process.gates = [] | .process.tiers.feature = ["implement", "review"]' .oomm/config.json > c && mv c .oomm/config.json; git commit -qam "no gates"
+t "PR can't switch off its own gates" 1 "$(PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'without the approvals')"
+t "(control: with those rules the code would pass)" 0 "$(OOMM_CONFIG="$R/.oomm/config.json" PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'without the approvals')"
+git revert --no-edit HEAD >/dev/null
 t "pr-status skips bots" 0 "$(PR_AUTHOR='dependabot[bot]' $B $R-base/.oomm/ci/oomm-pr-status.sh >/dev/null; echo $?)"
 t "pr-status checks other bots (AI agents open PRs as bots)" 1 "$(PR_AUTHOR='copilot-swe-agent[bot]' $B $R-base/.oomm/ci/oomm-pr-status.sh >/dev/null; echo $?)"
 # a stand-in gh records what the scripts ask GitHub to do
@@ -70,6 +75,13 @@ t "pr-status: approval by an allowed role accepted" 0 "$(echo "$st" | grep -c "A
 sedi 's/^plan_approved_by:.*/plan_approved_by: Someone Else on 2026-01-01/' $f; git commit -qam "stranger"
 t "pr-status: approver not in roster fails" 1 "$(PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c "F-1, plan: 'Someone Else' isn't in the team roster")"
 sedi 's/^plan_approved_by:.*/plan_approved_by: Lee Lead <lead@x.io> via standup on 2026-01-01/' $f; git commit -qam "named the lead"
+# four eyes: with require_distinct_approver, nobody who changed a document may approve it
+cp "$R-base/.oomm/config.json" "$W/basecfg"; jq '.process.require_distinct_approver = true' "$W/basecfg" > "$R-base/.oomm/config.json"
+echo "# Plan" > docs/work/F-1/plan.md; git add docs/work/F-1/plan.md; git -c user.name='Lee Lead' -c user.email=lead@x.io commit -qm "plan by the lead"
+t "four eyes: the plan's author can't approve it" 1 "$(PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c "F-1, plan: Lee Lead <lead@x.io> changed plan.md, so someone else must approve")"
+git commit -q --amend --reset-author --no-edit
+t "four eyes: someone else's plan accepted" 0 "$(PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c "can't be accepted")"
+cp "$W/basecfg" "$R-base/.oomm/config.json"
 # strict mode: an approval counts only if the person named commented "/oomm approve <phase>" on the PR
 cp "$R-base/.oomm/config.json" "$W/basecfg"; jq '.process.approvals_via_pr = true' "$W/basecfg" > "$R-base/.oomm/config.json"
 strict() { GH_TOKEN=x PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh; }
@@ -86,4 +98,13 @@ printf 'lee\t/oomm approve plan F-1\n' >> "$W/comments.tsv"
 t "strict: the approver's own comment accepted" 0 "$(strict | grep -c "can't be accepted")"
 t "strict: local approve refused" 1 "$(CI='' $B .oomm/oomm.sh approve F-1 impl-plan --quote ok 2>&1 | grep -c 'only from pull request comments')"
 cp "$W/basecfg" "$R-base/.oomm/config.json"
+# a large trivial change is probably the wrong tier: a warning, not a failure
+git switch -q main; git switch -qc chore/t1
+$B .oomm/oomm.sh new T-1 trivial "Button copy" >/dev/null
+seq 1 60 > src/b.js; git add -A; git commit -qm big
+st=$(HEAD_REF=chore/t1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh)
+t "trivial: a large change is warned about" 1 "$(echo "$st" | grep -c 'A trivial item that changes 60 lines of code')"
+t "trivial: the warning doesn't fail the check" 0 "$(echo "$st" | grep -c '❌')"
+seq 1 5 > src/b.js; git commit -qam small
+t "trivial: a small change isn't" 0 "$(HEAD_REF=chore/t1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'A trivial item')"
 finish ci

@@ -21,6 +21,14 @@ Edit only the sources, then run `bash .oomm/oomm.sh tools sync`. Generated files
 hand or is out of date. `bash .oomm/oomm.sh tools list` shows which tools are on, and
 `tools enable` / `tools disable` change it (`oomm-init tools` asks).
 
+## What is tested
+
+CI tests what Oomm controls: the files generated for every tool, the hook scripts fed each tool's documented
+input format, the git hook and the pull request check. It can't run the AI tools themselves. Claude Code is
+the reference: Oomm is built and used with it day to day. The other tools' hook formats follow each vendor's
+documentation and can lag behind a vendor's change; `oomm.sh doctor` checks the files, and the git hook and
+pull request check apply whatever the tool does. Please report a tool that misbehaves as an issue.
+
 ## What each tool gets
 
 ✅ native · 🔁 through the fallback (`oomm.sh route` for each request, `oomm.sh check` before finishing,

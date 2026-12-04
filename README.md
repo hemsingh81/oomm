@@ -55,6 +55,24 @@ then runs `bash .oomm/oomm.sh setup` once in their own clone.
 Then open the repository in your AI tool. Either type **`oomm-init`** (a setup wizard with a one-question fast
 path) or just start asking for work: Oomm detects your build, test and lint commands on first use.
 
+### One feature, start to finish
+
+1. **Ask:** "Let's add CSV export to invoices." The assistant finds no existing work, creates work item
+   `ABC-12` (a feature) on branch `feature/ABC-12`, and writes `requirement.md`.
+2. **Spec ⛔:** it drafts `spec.md` with acceptance criteria. The product owner approves in their own words,
+   in the AI tool or by commenting `/oomm approve spec` on the pull request.
+3. **Plan ⛔ and implementation plan ⛔:** the design and the task list, each approved by someone allowed to.
+   Until then, the hooks block code changes.
+4. **Implement:** tests first, then code, with the docs the plan named updated in the same change.
+5. **Review, security, QA:** independent subagents that didn't write the code check it, then QA checks every
+   acceptance criterion with evidence.
+6. **Release ⛔:** the Definition of Done is checked; an approver approves the release, and the code is frozen.
+7. **Merge:** the pull request check confirms the approvals against the default branch's roster.
+8. **Deploy, monitor, retro:** recorded in the same work item, so the next person sees the whole story.
+
+At any point, someone else can say "pick up ABC-12" and carry on from the handoff note. The full story,
+with a team, is in [guide/](guide/).
+
 **Updates.** `bash .oomm/oomm.sh doctor` and the daily *work needing attention* issue say when a newer
 release exists. To upgrade, run `bash .oomm/oomm.sh upgrade` (or `upgrade v1.2.0` for a given release). It
 shows what changed, replaces the engine, skills and templates, and keeps your configuration, docs and

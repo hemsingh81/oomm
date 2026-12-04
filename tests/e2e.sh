@@ -183,6 +183,12 @@ t "PO can (reported)" 0 "$(O approve F-2 spec --by po@x.io --via 'standup' $Q 'y
 t "approved_by recorded" 1 "$(grep -c '^spec_approved_by: po@x.io via standup' docs/work/F-2/work.md)"
 t "waiting_on = tech-lead" tech-lead "$(awk '/^waiting_on:/{print $2}' docs/work/F-2/work.md)"
 t "hook shows roles" 1 "$(hook hi | grep -c 'roles: developer')"
+# the team's additions to skills (.oomm/custom/, kept by upgrades)
+t "no additions, no line" 0 "$(hook hi | grep -c 'Team additions')"
+echo "Also check that every new SQL query has an index." > .oomm/custom/oomm-review.md
+t "additions named on every prompt" 1 "$(hook hi | grep -c 'Team additions to skills in .oomm/custom/ (oomm-review)')"
+t "pack includes the additions" 1 "$(O pack F-2 --phase review | grep -c 'every new SQL query has an index')"
+rm .oomm/custom/oomm-review.md
 touch docs/work/F-2/plan.md docs/work/F-2/implementation-plan.md
 O approve F-2 plan --by lead@x.io $Q "plan ok" >/dev/null; O approve F-2 impl-plan $Q "tasks ok" >/dev/null
 for d in review security; do touch docs/work/F-2/$d.md; done
@@ -200,13 +206,21 @@ O advance F-4 >/dev/null; O advance F-4 >/dev/null
 t "several roles: no STOP at a stage they own" "0 qa" "$(O advance F-4 2>/dev/null | grep -c '^STOP') $(ph F-4)"
 t "process: a member's roles" 1 "$(O process | grep -c '^  Dev One <dev@x.io>: developer, qa$')"
 t "process: owners by name" 1 "$(O process | grep -c '^  qa  .*done by qa (Dev One, Quinn)$')"
+# four eyes: with require_distinct_approver, whoever changed a document can't approve it
+jq "$TEAM | .process.require_distinct_approver = true" $W/cfg > .oomm/config.json
+O new F-5 feature "Four eyes" >/dev/null; ho F-5; for d in requirement spec plan implementation-plan; do echo x > docs/work/F-5/$d.md; done; O advance F-5 >/dev/null
+O approve F-5 spec --by po@x.io $Q "spec ok" >/dev/null; O approve F-5 plan --by lead@x.io $Q "plan ok" >/dev/null
+t "four eyes: the author at the keyboard can't approve" 1 "$(O approve F-5 impl-plan $Q ok 2>&1 | grep -c 'changed implementation-plan.md, so someone else must approve')"
+t "four eyes: someone else can" impl-plan,implement "$(O approve F-5 impl-plan --by lead@x.io $Q "tasks ok" >/dev/null 2>&1; echo "impl-plan,$(ph F-5)")"
+t "four eyes: validate warns when one person is left" 1 "$(jq '.team.members = [.team.members[0]]' .oomm/config.json > c && mv c .oomm/config.json; O validate 2>&1 | grep -c 'fewer than two people')"
+jq "$TEAM | .team.members[0].roles = [\"developer\", \"qa\"] | .team.members[2].roles = [\"tech-lead\", \"product-owner\"]" $W/cfg > .oomm/config.json
 t "process: approvers by role and name" 1 "$(O process | grep -c 'spec .*⛔ approved by product-owner (Pat Owner, Lee Lead), business-analyst (nobody yet)$')"
 jq '.team.members=[{"name":"Dev One","email":"dev@x.io","roles":["developer"]}]' .oomm/config.json > c && mv c .oomm/config.json
 t "validate: gate without approver fails" 1 "$(O validate >/dev/null 2>&1; echo $?)"
 jq "$TEAM | .process.path_rules.test = \"([a-z\"" $W/cfg > .oomm/config.json
 t "validate: bad path rule fails" 1 "$(O validate >/dev/null 2>&1; echo $?)"
 jq "$TEAM" $W/cfg > .oomm/config.json; rm -f $W/cfg
-ho F-2; ho F-4; git add -A; git commit -qm f2
+ho F-2; ho F-4; ho F-5; git add -A; git commit -qm f2
 
 # ---------- across branches
 git init -q --bare -b main "$R-remote"; git remote add origin "$R-remote"; git push -q --all origin 2>/dev/null

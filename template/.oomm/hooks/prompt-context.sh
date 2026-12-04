@@ -190,4 +190,6 @@ if [ -n "$follow" ]; then
   while IFS= read -r f; do echo "[oomm] Follow-up waiting (other branch): $(describe "$f")"; done <<<"$follow"
 fi
 
+custom=$(custom_skills)
+[ -n "$custom" ] && echo "[oomm] Team additions to skills in .oomm/custom/ ($custom): read the one for each skill you run, after the skill; it wins where they differ."
 echo "[oomm] Work requests follow the Oomm process in AGENTS.md (routing table and out-of-phase rule). Questions: answer from docs/ and the code."

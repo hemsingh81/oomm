@@ -594,6 +594,9 @@ cmd_pack() {
     echo "Where the skill says to run a command or launch a subagent, tell the person what to run instead."
     echo
     awk 'NR == 1 && $0 == "---" { infm = 1; next } infm && $0 == "---" { infm = 0; next } !infm' "$ROOT/.agents/skills/$skill/SKILL.md"
+    if [ -f "$OOMM_DIR/custom/$skill.md" ]; then
+      echo; echo "## This team's additions to the skill (they win where they differ)"; echo; cat "$OOMM_DIR/custom/$skill.md"
+    fi
     tmpl="$ROOT/docs/work/_templates/$out"
     if [ -n "$out" ] && [ -f "$tmpl" ]; then
       echo; echo "## Template for $out"; echo; echo '```markdown'; cat "$tmpl"; echo '```'

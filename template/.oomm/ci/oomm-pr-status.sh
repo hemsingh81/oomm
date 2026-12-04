@@ -101,6 +101,7 @@ if [ -n "$items" ]; then
         appr+="- $id, $ph: approved, but nobody is named (${g}_by is empty)."$'\n'
       else
         p=$(approver_problem "$who" "$ph"); [ -z "$p" ] || appr+="- $id, $ph: $p"$'\n'
+        p=$(distinct_problem "$who" "$ph" "$f"); [ -z "$p" ] || appr+="- $id, $ph: $p"$'\n'
       fi
       if [ "$via_pr" = true ] && [ -n "$who" ] && ! commented_approval "$who" "$ph" "$id"; then
         appr+="- $id, $ph: '$who' hasn't commented \`/oomm approve $ph\` on this pull request (this project requires that)."$'\n'
@@ -117,6 +118,22 @@ if [ -n "$items" ]; then
 fi
 if [ -n "$appr" ]; then
   fail=1; body+=$'\n'"#### ❌ Approvals that can't be accepted"$'\n'"$appr"
+fi
+
+# A trivial item is for changes with no behaviour change; a large one is probably the wrong tier. A warning,
+# not a failure: the line count is a hint, and a long copy change is still trivial.
+max=$(cfg '.process.trivial_max_lines // 50')
+if [ -n "$items" ] && [ -n "$code" ] && [ "${max:-0}" -gt 0 ] 2>/dev/null &&
+   [ "$(while IFS= read -r f; do fm "$f" tier; done <<<"$items" | sort -u)" = trivial ]; then
+  lines=0
+  while IFS=$'\t' read -r a d p; do
+    [ "$a" = - ] && continue   # binary file
+    printf '%s\n' "$p" | grep -qE "$EXEMPT_REGEX" && continue
+    lines=$((lines + a + d))
+  done < <(git diff --numstat "origin/$BASE_REF"...HEAD)
+  if [ "$lines" -gt "$max" ]; then
+    body+=$'\n'"#### ⚠️ A trivial item that changes $lines lines of code"$'\n'"Trivial is for changes with no behaviour change (copy, formatting, a config value), and this project expects at most $max lines (\`process.trivial_max_lines\`). If behaviour changes, it needs a feature, bug or tech item, with their review and approvals."$'\n'
+  fi
 fi
 
 stop=$(echo '{"stop_hook_active":false}' | bash "$(dirname "$BIN")/hooks/check-on-stop.sh" 2>&1 >/dev/null) || {

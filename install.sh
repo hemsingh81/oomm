@@ -54,6 +54,12 @@ T=$(cd "$target" && pwd)
 git -C "$T" rev-parse --git-dir >/dev/null 2>&1 || die "$T is not a git repository (run 'git init' there first)"
 [ "$(git -C "$T" rev-parse --show-toplevel)" = "$T" ] || die "give the repository's top-level folder ($(git -C "$T" rev-parse --show-toplevel))"
 if $upgrade && [ ! -f "$T/.oomm/oomm.sh" ]; then die "no Oomm install found in $T (drop --upgrade to install)"; fi
+# oomm_version is the settings format. A project whose settings are newer than this release would be broken
+# by it; when a release changes the format, it migrates older settings here.
+have=$(jq -r '.oomm_version // 1' "$T/.oomm/config.json" 2>/dev/null) want=$(jq -r '.oomm_version // 1' "$SRC/.oomm/config.json")
+if $upgrade && [ "${have:-1}" -gt "$want" ] 2>/dev/null; then
+  die "this project's settings (format $have) are newer than this Oomm release (format $want): install a newer release"
+fi
 
 added=0 kept=0 updated=0
 if $upgrade; then   # what changed between the installed version and this one

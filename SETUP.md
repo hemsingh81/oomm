@@ -89,7 +89,7 @@ so the whole team gets the same process.
 
 | Section | What it decides |
 |---------|-----------------|
-| `process` | The stages of each kind of work (`tiers`), which stages wait for approval (`gates`), which tiers may be expedited, whether approvals must come from pull request comments |
+| `process` | The stages of each kind of work (`tiers`), which stages wait for approval (`gates`), which tiers may be expedited, whether approvals must come from pull request comments (`approvals_via_pr`) and from someone who didn't change the document (`require_distinct_approver`), and the size above which a trivial change gets a warning (`trivial_max_lines`) |
 | `team` | `roles`, the `members` (name, email, GitHub handle, and one **or several** roles each), who may approve each gate (`approvers`) and who usually does each stage (`phase_owners`) |
 | `knowledge` | The **document types** (`types`): for each, its folder under `docs/`, whether file names are dated, the columns of its index, and what it's for. Also when a page counts as stale |
 | `commands` | Build, test, lint, coverage and security-scan commands |
@@ -114,6 +114,29 @@ Then create `docs/rfc/_template.md`. `oomm.sh kb new rfc "Event bus"` creates
 `docs/rfc/YYYY-MM-DD-event-bus.md` and updates the index in `docs/rfc/README.md`. Moving a type's folder
 works the same way. The locations of the knowledge base (`docs/`) and of work items (`docs/work/<id>/`)
 are fixed, because the hooks, checks and skills all rely on them.
+
+### Approvals you can rely on
+
+- **The pull request check uses the default branch's rules.** It reads the whole configuration (gates,
+  stages, roster, approvers, the bots it skips) and its own scripts from the default branch, so a pull
+  request can't switch off a gate or add an approver to let itself through. A process change takes effect
+  once it's merged.
+- **Four eyes** (`process.require_distinct_approver`, on in the Strict preset): nobody who changed a stage's
+  document may approve it. "Changed" means they authored a commit to it, or have uncommitted changes to it
+  at their keyboard. Both `approve` and the pull request check apply it. It needs at least two people who
+  may approve each gate.
+- **Approvals only from pull request comments** (`process.approvals_via_pr`, on in the Strict preset, GitHub
+  only): see *Limitations*.
+- **A large trivial change** gets a warning on its pull request when it changes more than
+  `process.trivial_max_lines` lines of code (default 50; 0 turns it off). Trivial is for changes with no
+  behaviour change; a warning, not a failure, because a long copy change is still trivial.
+
+### Your own additions to the skills
+
+Put the team's own rules for a skill in `.oomm/custom/<skill>.md`, for example `oomm-review.md` with
+"also check that every new SQL query has an index". Assistants read it after the skill and follow it where
+the two differ; every prompt names the skills that have additions, and `oomm.sh pack` includes them.
+`oomm.sh upgrade` replaces Oomm's own skills but never your files there.
 
 ## Daily use
 

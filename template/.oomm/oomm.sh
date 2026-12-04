@@ -219,6 +219,8 @@ cmd_approve() {
   [ -f "$(dirname "$f")/$out" ] || die "$out doesn't exist yet: nothing to approve"
   problem=$(approver_problem "$by" "$phase")
   [ -z "$problem" ] || die "$problem"
+  problem=$(distinct_problem "$by" "$phase" "$f")
+  [ -z "$problem" ] || die "$problem"
   fm_set "$f" "$g" true
   fm_set "$f" "${g}_by" "$(clean "$by")${via:+ via $(clean "$via")} on $(today)"
   fm_set "$f" waiting_on ""
@@ -816,6 +818,9 @@ cmd_validate() {
   while IFS= read -r m; do
     case "$m" in E:*) errs+="- ${m#E:}"$'\n' ;; W:*) warns+="- ${m#W:}"$'\n' ;; esac
   done <<<"$(tracker_validate)"
+  if [ "$(cfg '.process.require_distinct_approver // false')" = true ] && [ "$(member_count)" -lt 2 ]; then
+    warns+="- process.require_distinct_approver is on, but the roster has fewer than two people: nobody else can approve"$'\n'
+  fi
   [ -n "$(kb_types)" ] || warns+="- knowledge.types is empty: 'kb new' has no document types"$'\n'
   for t in $(cfg '(.knowledge.types // {}) | to_entries[] | select((.value | type) != "object" or ((.value.folder // "") | test("^[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*)*$") | not) or ((.value.columns // []) | type) != "array") | .key'); do
     errs+="- knowledge.types.$t: needs a folder under docs/ (lower-case words separated by /) and columns as a list"$'\n'

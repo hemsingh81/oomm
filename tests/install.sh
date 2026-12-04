@@ -33,6 +33,7 @@ jq '.project.name = "kept" | del(.knowledge.types) | del(.models.tools.devin) | 
 echo "custom" > docs/product/overview.md
 printf '\n## After Oomm\nmore rules\n' >> AGENTS.md
 echo "# old engine" >> .oomm/lib.sh
+echo "Also check SQL indexes." > .oomm/custom/oomm-review.md
 sedi 's/^# Oomm: how this team works (mandatory)$/# Oomm: OLD HEADING/' AGENTS.md
 out=$($B "$N/install.sh" "$R" --upgrade 2>&1); rc=$?
 t "upgrade exit 0" 0 "$rc"
@@ -42,12 +43,16 @@ t "upgrade adds knowledge.types" adr "$(jq -r '.knowledge.types | keys[0]' .oomm
 t "upgrade keeps a removed tier removed" false "$(jq '.process.tiers | has("spike")' .oomm/config.json)"
 t "upgrade leaves no temp file" no "$([ -e .oomm/config.json.oomm ] && echo yes || echo no)"
 t "engine replaced" 0 "$(grep -c '# old engine' .oomm/lib.sh)"
+t "upgrade keeps the team's skill additions" "Also check SQL indexes." "$(cat .oomm/custom/oomm-review.md)"
 t "config kept" kept "$(jq -r .project.name .oomm/config.json)"
 t "docs kept" custom "$(cat docs/product/overview.md)"
 t "AGENTS.md process replaced" "0 1" "$(grep -c 'OLD HEADING' AGENTS.md) $(grep -c '^# Oomm: how this team works' AGENTS.md)"
 t "AGENTS.md own parts kept" "1 1" "$(grep -c 'Use pnpm.' AGENTS.md) $(grep -c 'more rules' AGENTS.md)"
 t "tool choice kept" "yes no" "$([ -f .codex/hooks.json ] && echo yes || echo no) $([ -d .gemini ] && echo yes || echo no)"
 t "upgrade without install refused" 1 "$(mkdir -p "$R-empty"; git -C "$R-empty" init -q; $B "$N/install.sh" "$R-empty" --upgrade >/dev/null 2>&1; echo $?)"
+jq '.oomm_version = 99' .oomm/config.json > c && mv c .oomm/config.json
+t "upgrade won't downgrade the settings format" 1 "$($B "$N/install.sh" "$R" --upgrade 2>&1 | grep -c 'newer than this Oomm release')"
+jq '.oomm_version = 1' .oomm/config.json > c && mv c .oomm/config.json
 t "not the top level refused" 1 "$($B "$N/install.sh" "$R/src" >/dev/null 2>&1; echo $?)"
 # ---------- versions, one-command install, upgrade and update notices (a fake GitHub over file://)
 V=$(tr -d ' \n' <"$TEMPLATE/.oomm/VERSION")

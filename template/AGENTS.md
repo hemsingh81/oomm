@@ -19,7 +19,9 @@ Codex, Gemini, Antigravity, Devin/Windsurf, Junie, Zed, Kiro and others) and for
   Gemini CLI, Antigravity, Devin and Kiro), use them. If it doesn't, run
   `bash .oomm/oomm.sh route "<the person's message>"` **before anything else** and use what it prints.
 - **Skills** are in `.agents/skills/<name>/SKILL.md` (Claude Code reads the copy in `.claude/skills/`).
-  "Run the skill X" means: use your tool's skill feature, or read that file and follow it exactly.
+  "Run the skill X" means: use your tool's skill feature, or read that file and follow it exactly. If
+  `.oomm/custom/<name>.md` exists, it holds this team's additions: read it too, and follow it where the two
+  differ.
 - **Subagents.** `reviewer`, `security-reviewer` and `qa` (defined in `.oomm/agents/`, like `author`,
   `investigator` and `runner` below) must judge work they didn't write. Run them as subagents where your tool has them (Claude Code, Copilot, Cursor, Codex,
   Gemini CLI, Antigravity, Devin), giving them only the work item path and the base branch, never your

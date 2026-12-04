@@ -11,11 +11,18 @@ review the diff and commit it. A release that needs you to do something says so 
 - **Your own document types:** the knowledge base's types and folders (ADR, known issue, improvement,
   flow, feature, API, runbook) are now `knowledge.types` in `.oomm/config.json`. Add a type (an RFC, a
   postmortem…) or move one to another folder; `kb new` and `index` follow it, and `validate` checks it.
+- **Four eyes:** with `process.require_distinct_approver`, nobody who changed a stage's document may approve
+  it, in `approve` and in the pull request check. On in the Strict preset, with `approvals_via_pr`.
+- **A warning for large trivial changes** on the pull request (`process.trivial_max_lines`, default 50).
+- **Your own additions to skills** in `.oomm/custom/<skill>.md`, which upgrades never touch.
+- **Upgrades refuse to downgrade** a project whose settings come from a newer Oomm.
+- A test proves a pull request can't switch off its own gates: the check uses the default branch's rules.
 - **Several roles per person** is now tested and documented: a member with `"roles": ["qa", "developer"]`
   may approve as either role, and isn't handed off at a stage either role owns.
 
 **Upgrade notes:** nothing to do. The upgrade adds `knowledge.types`, with the usual types, to your
-`config.json`.
+`config.json`. The new `process` settings default to off (`require_distinct_approver`) or 50
+(`trivial_max_lines`) when absent.
 
 ## v1.0.0 (2026-12-04)
 

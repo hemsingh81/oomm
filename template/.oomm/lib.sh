@@ -189,6 +189,38 @@ gh_approver() {
   [ -n "$w" ] || [ "$(member_count)" -gt 0 ] || w="$1 (GitHub)"
   echo "$w"
 }
+# custom_skills -> "oomm-review, oomm-security": skills with team additions in .oomm/custom/ (upgrades keep them)
+custom_skills() {
+  local f out=""
+  for f in "$OOMM_DIR"/custom/*.md; do
+    [ -f "$f" ] && [ "$(basename "$f")" != README.md ] || continue
+    out="${out:+$out, }$(basename "$f" .md)"
+  done
+  echo "$out"
+}
+# who_email WHO -> lower-case email of "Name <email>", an email, or a roster member's name (empty if unknown)
+who_email() {
+  case "$1" in
+    *"<"*">"*) lower "$(printf '%s' "$1" | sed -E 's/.*<([^>]*)>.*/\1/')" ;;
+    *@*) lower "$1" ;;
+    *) cfg --arg n "$(lower "$1")" '[.team.members[]? | select(((.name // "") | ascii_downcase) == $n) | .email][0] // empty' | tr '[:upper:]' '[:lower:]' ;;
+  esac
+}
+# distinct_problem WHO PHASE WORKFILE -> why WHO may not approve PHASE (empty if they may): with
+# process.require_distinct_approver, nobody who changed the stage's document may approve it. "Changed" =
+# authored a commit to it, or has uncommitted changes to it at this keyboard.
+distinct_problem() {
+  local out rel e
+  [ "$(cfg '.process.require_distinct_approver // false')" = true ] || return 0
+  out=$(output_of "$2"); [ -n "$out" ] || return 0
+  rel=$(relpath "$(dirname "$3")/$out"); e=$(who_email "$1"); [ -n "$e" ] || return 0
+  # (each part must succeed: callers may run under pipefail; hence the if, and grep without -q)
+  if { git -C "$ROOT" log --format=%ae -- "$rel" 2>/dev/null
+       if [ -n "$(git -C "$ROOT" status --porcelain -- "$rel" 2>/dev/null)" ]; then git -C "$ROOT" config user.email; fi
+     } | tr '[:upper:]' '[:lower:]' | grep -xF "$e" >/dev/null; then
+    echo "$1 changed $out, so someone else must approve '$2' (process.require_distinct_approver)."
+  fi
+}
 phase_owner() { cfg --arg p "$1" '.team.phase_owners[$p] // empty'; }
 
 # member_roles WHO -> roles of the roster member matching WHO ("Name <email>", an email, or a name)

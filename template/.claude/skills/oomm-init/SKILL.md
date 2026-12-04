@@ -110,6 +110,9 @@ Then ask for a one-sentence description in plain text, offering a draft based on
      were switched off (and the initiative's `discovery`, `breakdown`, `delivery`, `outcome` if
      initiatives are off).
    - Copy the preset's `expedite_tiers` into `process.expedite_tiers` unless the user chose otherwise.
+   - Copy the preset's `approvals_via_pr` and `require_distinct_approver` (Strict turns both on; the
+     others leave them off). `approvals_via_pr` needs GitHub: if the project isn't on GitHub, keep it off
+     and say that approvals will then be as trustworthy as git authorship.
    - Keep the canonical order: `discovery requirement spec plan breakdown impl-plan implement spike
      review security qa release delivery deploy monitor outcome retro`.
    - **Never remove** `implement` or `review` from a tier that changes code, or `requirement` from
@@ -197,10 +200,12 @@ Tell them each person can also pick the session model in their tool (for Claude 
   every pull request, approvals by `/oomm approve` comments, and a daily "work needing attention" issue
   (Recommended for teams) / No (delete `.github/workflows/oomm.yml`). If yes, remind them the check can
   be made required in branch protection, and ask: **Where may approvals be recorded?** In the AI tool or
-  by a pull request comment (Recommended: approvers needn't use GitHub) / Only by `/oomm approve`
-  comments on the pull request (the strictest: every approval comes from the approver's own GitHub
-  account, and the check rejects approvals committed by anyone else). Store
-  `process.approvals_via_pr` (false / true).
+  by a pull request comment (Recommended with Standard and Lightweight: approvers needn't use GitHub) /
+  Only by `/oomm approve` comments on the pull request (Recommended with Strict, and the strictest: every
+  approval comes from the approver's own GitHub account, and the check rejects approvals committed by
+  anyone else). Store `process.approvals_via_pr` (false / true). Then: **May the author of a document
+  approve it?** Yes (Recommended for small teams) / No, someone else must (Recommended with Strict; needs
+  at least two people who may approve each gate). Store `process.require_distinct_approver`.
 Also confirm the default branch, branch naming (`feature/<id>`, …) and environment names you detected.
 
 ## 6. Integrations (optional; one call)
