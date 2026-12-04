@@ -15,7 +15,7 @@ Created docs/work/PG-101/work.md · tier: feature · phases: requirement → spe
 Next: requirement (skill oomm-requirement). Fill in the Handoff section before you stop.
 ```
 
-**Neha** (in Kiro): "Write the requirement for PG-101."
+**Neha** (in Claude Code): "Write the requirement for PG-101."
 
 The assistant reads `ticket.md` and then PG-100, the parent: the PRD and the approved plan. It writes a short
 requirement that points to the PRD instead of copying it:
@@ -76,12 +76,11 @@ PG-101: waiting on product-owner: approve spec.
 ### 6:40 pm · Ananya is keen · The out-of-phase rule
 
 Ananya has read the spec on its branch, `feature/PG-101`, and has the screens in her head already. She opens
-Cursor:
+Claude Code in VS Code:
 
 **Ananya:** "Let's implement the group order screen."
 
-Cursor doesn't get per-prompt context from the hooks, so her assistant first runs the route command, as
-`AGENTS.md` tells it to:
+Before the assistant reads her message, Claude Code's prompt hook adds what Oomm knows about it:
 
 ```
 [oomm] At the keyboard: Ananya Mishra <ananya@pg.example>; roles: developer.
@@ -145,16 +144,16 @@ approved…"*. Neha rewrites the Handoff, sets *waiting on* to the tech lead, an
 Siddharth Tiwari arrives at 9:05 with a new laptop bag and an old-fashioned tiffin from his mother, which
 the whole office inspects professionally.
 
-His setup takes four minutes: clone, `bash .oomm/oomm.sh setup`, and open VS Code with GitHub Copilot.
+His setup takes four minutes: clone, `bash .oomm/oomm.sh setup`, and open VS Code with the Claude Code extension.
 Vikram adds him to the roster with `oomm-init team` (name, email, GitHub handle `siddharth-pg`, role
 `developer`) and merges that small change to `main`. Approvals are always checked against the roster on
 `main`.
 Vikram asks him to find his own way in.
 
-**Siddharth** (in Copilot chat): "I'm new. What is Team Lunch, and where are we?"
+**Siddharth** (in Claude Code): "I'm new. What is Team Lunch, and where are we?"
 
-His assistant runs `oomm.sh route`, which says the message looks like a question and a status request. So
-it answers from the knowledge base and the board, not from guesses:
+The prompt hook's `[oomm]` lines say the message looks like a question and a status request. So the
+assistant answers from the knowledge base and the board, not from guesses:
 - it reads the discovery summary of PG-100, the PRD, the ADR about prepaid credit, the glossary;
 - it reads `oomm-status`.
 

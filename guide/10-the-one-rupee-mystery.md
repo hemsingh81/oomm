@@ -22,7 +22,7 @@ Neha with a printout.
 
 ### 11:35 am · Is this new work, or old work?
 
-**Neha** (in Kiro): "ASP's daily team order summary shows a total ₹1 more than the sum of the lines.
+**Neha** (in Claude Code): "ASP's daily team order summary shows a total ₹1 more than the sum of the lines.
 Sunita from their finance team spotted it."
 
 ```

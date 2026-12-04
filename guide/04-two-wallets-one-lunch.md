@@ -48,12 +48,12 @@ His assistant records the evidence in the item folder as he goes, pasting the re
 summary.
 
 ```
-$ node spike/topup.js --company PARIJAT --amount 25000
+$ node spike/topup.js --company ASP --amount 25000
 collect request created: upi_req_8f2c… status=PENDING
-webhook received: status=SUCCESS amount=25000.00 ref=PARIJAT-TOPUP-0001
+webhook received: status=SUCCESS amount=25000.00 ref=ASP-TOPUP-0001
 ledger: credit 25000.00 → balance 25000.00
 
-$ node spike/pay-team-order.js --company PARIJAT --order T-0001 --amount 11780.50
+$ node spike/pay-team-order.js --company ASP --order T-0001 --amount 11780.50
 ledger: debit 11780.50 → balance 13219.50
 order T-0001: PAID (from company balance)
 ```

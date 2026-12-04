@@ -14,8 +14,8 @@ work Oomm handles:
 - the knowledge base, a retrospective
 - the awkward moments when the process says "not yet"
 
-Each person plays one role, the same one in every chapter, and each uses a different AI assistant. The
-process stays the same for all of them.
+Each person plays one role, the same one in every chapter. Everyone who codes, writes or tests works in
+VS Code with Claude Code; the product owner approves from GitHub and chat.
 
 > **New here?** Read [the cast](cast.md) first (two minutes), then start at Chapter 1. Each chapter ends
 > with a **Behind the scenes** section: the flow, who did what, the commands and the files. If you only want
@@ -36,11 +36,11 @@ from a company wallet, and one GST invoice a month.
 | # | Chapter | When (2027, IST) | Flows you'll see |
 |---|---------|------------------|------------------|
 | 1 | [The WhatsApp Problem](01-the-whatsapp-problem.md) | Mon 4 Jan | Business requirement, problem statement, success metrics |
-| 2 | [Setting the Table](02-setting-the-table.md) | Tue 5 Jan | Installing Oomm, `oomm-init`, roles and approvers, tracker, one process for eight AI tools |
+| 2 | [Setting the Table](02-setting-the-table.md) | Tue 5 Jan | Installing Oomm, `oomm-init`, roles and approvers, tracker, Claude Code in VS Code |
 | 3 | [Is It Worth Cooking?](03-is-it-worth-cooking.md) | Wed 6 – Tue 12 Jan | **Initiative:** discovery ⛔, PRD, target architecture ⛔, breakdown ⛔ into child items |
 | 4 | [Two Wallets, One Lunch](04-two-wallets-one-lunch.md) | Wed 13 – Thu 14 Jan | **Spike:** time box, throwaway prototype, ADR, recommendation |
 | 5 | [From Story to Spec](05-from-story-to-spec.md) | Wed 13 – Tue 19 Jan | **Feature, part 1:** ticket import, requirement, spec ⛔, plan ⛔, implementation plan ⛔, the out-of-phase rule, a new joiner |
-| 6 | [Building Together](06-building-together.md) | Wed 20 – Thu 28 Jan | **Feature, part 2:** test-first coding by several people in several tools, handoffs, docs updated with code, a change of mind (`reset`) |
+| 6 | [Building Together](06-building-together.md) | Wed 20 – Thu 28 Jan | **Feature, part 2:** test-first coding by several people on one branch, handoffs, docs updated with code, a change of mind (`reset`) |
 | 7 | [Many Eyes](07-many-eyes.md) | Fri 29 Jan – Wed 3 Feb | **Review, security, QA:** independent reviewers, a security finding, a QA defect sent back, a `test` item, ad-hoc QA |
 | 8 | [Ship Day](08-ship-day.md) | Thu 4 – Fri 5 Feb | **Release ⛔ and deploy:** Definition of Done, docs drift, approval by pull request comment, code freeze, dev → staging → prod |
 | 9 | [The Watch](09-the-watch.md) | Fri 5 – Mon 8 Feb | **Monitor:** watch window, feature-flag ramp, keep or roll back |
@@ -52,7 +52,7 @@ from a company wallet, and one GST invoice a month.
 
 Reference:
 
-- [The cast](cast.md): who's who, their role, their AI tool and what they may approve.
+- [The cast](cast.md): who's who, their role, how they work and what they may approve.
 - [Role playbooks](role-playbooks.md): one page per role: what you own, what you approve, what you say.
 - [Flow cheat sheet](flow-cheatsheet.md): every kind of work as a diagram, plus every exception and the
   command behind each scene.

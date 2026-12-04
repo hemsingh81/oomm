@@ -18,14 +18,14 @@ and the tickets are in Jira, project **PG**.
 
 | Character | Role in Oomm | Job title | AI assistant | Approves | Usually owns |
 |-----------|--------------|-----------|--------------|----------|--------------|
-| **Kavita Sharma** | `product-owner` | Head of Product | None in the repo. She approves in meetings, in chat and by commenting on pull requests, and drafts in a chat assistant from an `oomm.sh pack` brief | discovery, spec, breakdown, release | discovery, breakdown, delivery, outcome |
-| **Neha Agarwal** | `business-analyst` | Business Analyst | Kiro | spec | requirement, spec |
-| **Vikram Malhotra** | `tech-lead` | Tech Lead | Claude Code | plan, breakdown, impl-plan, release | plan, release, retro |
-| **Rohit Verma** | `developer` | Senior Developer (backend) | Claude Code | impl-plan | impl-plan, implement, spike, review, security |
-| **Ananya Mishra** | `developer` | Developer (web and mobile) | Cursor | impl-plan | implement |
-| **Siddharth Tiwari** | `developer` | Developer (joins in Chapter 5) | GitHub Copilot in VS Code | impl-plan | implement |
-| **Pooja Saxena** | `qa` | QA Engineer | OpenAI Codex CLI | (QA isn't a gate in the Standard preset) | qa |
-| **Arjun Chauhan** | `devops` | DevOps / Site Reliability | Gemini CLI | none | deploy, monitor |
+| **Kavita Sharma** | `product-owner` | Head of Product | None in the repo. She approves in meetings, in chat and by commenting on pull requests, and drafts in Claude on claude.ai from an `oomm.sh pack` brief | discovery, spec, breakdown, release | discovery, breakdown, delivery, outcome |
+| **Neha Agarwal** | `business-analyst` | Business Analyst | Claude Code in VS Code | spec | requirement, spec |
+| **Vikram Malhotra** | `tech-lead` | Tech Lead | Claude Code in VS Code | plan, breakdown, impl-plan, release | plan, release, retro |
+| **Rohit Verma** | `developer` | Senior Developer (backend) | Claude Code in VS Code | impl-plan | impl-plan, implement, spike, review, security |
+| **Ananya Mishra** | `developer` | Developer (web and mobile) | Claude Code in VS Code | impl-plan | implement |
+| **Siddharth Tiwari** | `developer` | Developer (joins in Chapter 5) | Claude Code in VS Code | impl-plan | implement |
+| **Pooja Saxena** | `qa` | QA Engineer | Claude Code in VS Code | (QA isn't a gate in the Standard preset) | qa |
+| **Arjun Chauhan** | `devops` | DevOps / Site Reliability | Claude Code in VS Code | none | deploy, monitor |
 
 What each person may approve comes from `team.approvers` in `.oomm/config.json`, and who usually does each
 stage from `team.phase_owners`. Both are set in Chapter 2. A developer may approve an implementation plan,
@@ -50,7 +50,7 @@ but the team doesn't use it.
   poetry.
 - **Ananya Mishra (Developer).** From Varanasi. She does the web and mobile screens and cares about pixel
   alignment, accessibility and whether the "Order" button looks good at 9:58 am on a cracked phone screen.
-  She works in Cursor and goes home at 7 pm sharp.
+  She goes home at 7 pm sharp.
 - **Siddharth Tiwari (Developer).** Joins in January, fresh from a college in Gorakhpur. He's eager and
   quick, and sometimes too quick: he finds out, cheerfully, what the hooks are for. By March he's the one
   explaining them to others.
@@ -72,24 +72,19 @@ reach the work through the team.
 | **Rakesh Srivastava** | Office admin at ASP Technologies, a 300-person IT services firm in Noida, PG's biggest customer | 1, 6, 8, 12, 14 |
 | **Mrs. Sunita Rastogi** | Finance manager at ASP Technologies. Wants one invoice, not three hundred | 1, 10 |
 
-## Who uses which AI tool, and why it doesn't matter
+## How they work: Claude Code in VS Code
 
-Every person's assistant reads the same `AGENTS.md`, the same skills in `.agents/skills/` and the same
-`.oomm/config.json`. The engine `.oomm/oomm.sh` makes every state change, so the rules are identical
-whichever tool asks. Here is the main difference between their tools:
+Everyone except Kavita works in VS Code with the Claude Code extension. Every session reads the same
+`AGENTS.md` (through `CLAUDE.md`), the same skills and the same `.oomm/config.json`, and the engine
+`.oomm/oomm.sh` makes every state change. So the rules are the same for everyone:
 
-| Tool | Who | How Oomm reaches it |
-|------|-----|---------------------|
-| Claude Code | Vikram, Rohit | Prompt hook adds `[oomm]` context to every message; edit, shell and stop hooks enforce the rules |
-| Cursor | Ananya | Hooks enforce edits and stops; `AGENTS.md` makes the assistant run `oomm.sh route` before each request |
-| GitHub Copilot | Siddharth | As Cursor; the cloud agent uses `.github/hooks/` |
-| OpenAI Codex CLI | Pooja | Prompt hook and enforcement through `.codex/hooks.json` |
-| Gemini CLI | Arjun | Prompt hook and enforcement through `.gemini/settings.json` |
-| Kiro | Neha | Prompt hook and enforcement through `.kiro/hooks/` |
-| No tool (chat and GitHub) | Kavita | `/oomm approve` comments on pull requests; approvals relayed with her words; `oomm.sh pack` briefs for her chat assistant |
+| Who | How Oomm reaches them |
+|-----|-----------------------|
+| Vikram, Rohit, Ananya, Siddharth, Pooja, Arjun, Neha | Claude Code in VS Code. The prompt hook adds `[oomm]` context to every message; the edit, shell and stop hooks enforce the rules; skills and subagents load from `.claude/` |
+| Kavita | No editor. `/oomm approve` comments on pull requests; approvals given in meetings or chat are recorded with her words; she drafts in Claude on claude.ai from `oomm.sh pack` briefs |
 
-Whatever tool someone uses, two checks still apply: the git pre-commit hook, which every clone gets from
-`oomm.sh setup`, and the pull request check on GitHub.
+Two more checks apply to every commit, however it was made: the git pre-commit hook, which every clone gets
+from `oomm.sh setup`, and the pull request check on GitHub.
 
 ## The work items you'll meet
 

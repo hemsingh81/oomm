@@ -133,7 +133,7 @@ flowchart LR
 | `find <words>` | Intake's search for existing work | 3, 11, 12 |
 | `import <ticket> [--parent <id>]` | Created items from Jira tickets | 3, 5, 10, 11, 13 |
 | `new <id> <tier> "<title>"` | Created an item without a ticket | 7 |
-| `pack <id> --phase <phase>` | A brief for Kavita's chat assistant | 3, 8 |
+| `pack <id> --phase <phase>` | A brief for Kavita's Claude chat on claude.ai | 3, 8 |
 | `advance <id> "<note>"` · `--to <phase>` | Finished a stage; caught up after an expedite | everywhere, 11 |
 | `approve <id> <phase> --quote "…" [--by … --via …]` | Recorded approvals given at a desk, standup or chat | 3, 5 |
 | `/oomm approve <phase>` (pull request comment) | Approvals from GitHub, phone and plane | 5, 6, 8, 11, 12, 13 |

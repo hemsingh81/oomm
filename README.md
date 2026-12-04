@@ -41,7 +41,7 @@ From the top-level folder of your repository:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- .                        # every supported AI tool
-curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . --tools claude,copilot # only the tools your team uses
+curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . --tools claude         # only Claude Code
 ```
 
 This downloads the latest [release](https://github.com/hemsingh81/oomm/releases) and installs it. To pin a

@@ -10,7 +10,7 @@ product owner, business analyst, tech lead, developer, CEO · Work item: PG-100*
 Kavita has already created an epic in Jira, **PG-100 "Team Lunch"**, with Monday's problem statement pasted
 into it. She pulls a chair up to Neha's desk, because Neha has an AI assistant open and Kavita doesn't.
 
-**Neha** (typing in Kiro): "We want office admins to be able to order lunch for their whole team. It's
+**Neha** (typing in Claude Code): "We want office admins to be able to order lunch for their whole team. It's
 the Team Lunch epic, PG-100."
 
 The prompt hook adds what it knows before the assistant reads her message:
@@ -47,15 +47,15 @@ Several things happened at once:
 
 ### 10:20 am · Discovery, in Kavita's own words
 
-Discovery belongs to the product owner, and Kavita prefers her own chat assistant to someone else's
-keyboard. Neha asks her assistant for a brief Kavita can paste into it:
+Discovery belongs to the product owner, and Kavita prefers talking to Claude herself, on claude.ai, to
+someone else's keyboard. Neha asks her assistant for a brief Kavita can paste into it:
 
 ```bash
 bash .oomm/oomm.sh pack PG-100 --phase discovery
 ```
 
 The brief contains the ticket, the problem statement, what a discovery document must contain, and the
-questions to answer. Kavita pastes it into her chat assistant on her laptop, and for forty minutes it
+questions to answer. Kavita pastes it into Claude on claude.ai on her laptop, and for forty minutes it
 interviews her:
 - "Who exactly loses time today?"
 - "What would you do if you didn't build this?"
@@ -109,7 +109,7 @@ the Jira epic.
 
 For an initiative, the requirement stage produces a **product requirements document** (PRD). Neha owns it.
 
-**Neha** (in Kiro): "Write the PRD for PG-100."
+**Neha** (in Claude Code): "Write the PRD for PG-100."
 
 Before writing anything, the assistant reads `discovery.md`, `ticket.md` and the knowledge base: the
 existing pages on checkout and payments, and the glossary. Then it asks her about the things it can't
@@ -244,7 +244,7 @@ table. Rohit starts it straight after the meeting:
 bash .oomm/oomm.sh import PG-104 --parent PG-100
 ```
 
-Neha starts the first feature a few minutes later in Kiro, the same way (`import PG-101 --parent PG-100`).
+Neha starts the first feature a few minutes later, the same way (`import PG-101 --parent PG-100`).
 A Jira **Spike** becomes a **spike** item, and a **Story** becomes a **feature**. Each assistant says which
 tier it chose and why. PG-102 and PG-103 stay as rows in `breakdown.md` until someone picks them up. Anyone can pick the next slice
 from that table through `oomm-status`.
@@ -297,7 +297,7 @@ flowchart LR
 | Stage | Owner | Approver | Output | Command behind it |
 |-------|-------|----------|--------|-------------------|
 | intake | Neha | none | `work.md`, `log.md`, `ticket.md`, branch | `find`, `import PG-100` |
-| discovery ⛔ | Kavita (via a chat assistant) | Kavita | `discovery.md` | `pack PG-100 --phase discovery`, `approve … --by --via --quote` |
+| discovery ⛔ | Kavita (via Claude on claude.ai) | Kavita | `discovery.md` | `pack PG-100 --phase discovery`, `approve … --by --via --quote` |
 | requirement | Neha | none | `requirement.md` (PRD) | `advance PG-100 "<note>"` |
 | plan ⛔ | Vikram (+ `author` subagent) | Vikram | `plan.md`, ADRs | `approve PG-100 plan --quote` |
 | breakdown ⛔ | Kavita | Kavita or Vikram | `breakdown.md` (slices, order, milestones) | `approve`; each child later with `import <key> --parent PG-100` |
@@ -309,7 +309,7 @@ flowchart LR
 - **An approval needs a person's words.** `approve` refuses without `--quote`. With `--by` and `--via`, a
   teammate can record an approval given in a meeting or chat, and the engine still checks the approver's role.
 - **STOP means "someone else's turn".** Write the Handoff, tell that person, stop.
-- **Chat assistants without the repository** get a self-contained brief from `oomm.sh pack`. What they write
+- **Claude on claude.ai, which can't see the repository,** gets a self-contained brief from `oomm.sh pack`. What they write
   is saved in the repository, where the rules apply.
 - **Decisions made in conversation go into *Context and decisions*.** If they aren't written there or in a
   document, the rest of the team doesn't know them.

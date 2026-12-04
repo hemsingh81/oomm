@@ -44,7 +44,7 @@ The item is at `release`, so the release skill runs its checklist. Nothing is ta
    >   `PUT …/lines/me` under 1 s; error rate no higher than baseline; ASP's order reaches the Noida
    >   kitchen as one batch.
 
-Kavita writes the customer note herself, in her chat assistant, from an `oomm.sh pack PG-101 --phase
+Kavita writes the customer note herself, in Claude on claude.ai, from an `oomm.sh pack PG-101 --phase
 release` brief. Two paragraphs for Rakesh, in English and Hindi. The pack gave her the spec in plain words,
 so she didn't have to ask anyone what the feature does.
 
@@ -73,7 +73,7 @@ Kavita reads the release document on the pull request and comments:
 ### 4:30 pm · The code freeze
 
 Ananya, testing the build on her own cracked phone, notices the **Confirm** button is two pixels lower than
-the **Edit** button beside it at 320 px width. She asks Cursor to fix it.
+the **Edit** button beside it at 320 px width. She asks Claude Code to fix it.
 
 ```
 Blocked: app/screens/TeamOrderConfirm.tsx can't be changed yet on branch 'feature/PG-101'.
@@ -121,7 +121,7 @@ person's yes at the time.
 **Kavita:** "Deal. I'll bring chai."
 
 `release.deployed_by` in the config says the CI/CD pipeline deploys. `release.ai_may_deploy` is empty, so
-no assistant may deploy anything itself. Arjun starts the pipeline. His assistant, Gemini CLI, records and
+no assistant may deploy anything itself. Arjun starts the pipeline. His assistant, Claude Code, records and
 checks each environment against the release plan.
 
 **Arjun:** "PG-101 is merged. Deploying 2.14.0 to dev and staging."
@@ -143,7 +143,7 @@ with a small pull request containing only `docs/work/PG-101/`. That's how this t
 Turning the flag on changes what real customers see, so the assistant asks for a yes at the time, even though
 the release plan already says 9:00 am.
 
-> **Assistant (Arjun's Gemini CLI):** The release plan says: flag `team_lunch` on for **ASP only** at
+> **Assistant (Arjun's Claude Code):** The release plan says: flag `team_lunch` on for **ASP only** at
 > 9:00. Prod is healthy (error rate 0.11% against a baseline of 0.12%; p95 latency normal). Turn it on now?
 
 **Arjun** looks at Kavita. Kavita nods.

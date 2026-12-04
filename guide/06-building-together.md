@@ -1,7 +1,7 @@
 # Chapter 6 · Building Together
 
-*Flow: **feature, part 2**: implement, with a change of mind (`reset` back to spec) · Roles: three developers in
-three different AI tools, product owner, business analyst, tech lead · Work item: PG-101*
+*Flow: **feature, part 2**: implement, with a change of mind (`reset` back to spec) · Roles: three developers on
+one branch, product owner, business analyst, tech lead · Work item: PG-101*
 
 ---
 
@@ -14,13 +14,13 @@ The assistant reads the implementation plan and starts where the plan says: **wi
 ```ts
 // src/team-orders/service.test.ts
 it("refuses a dish over the per-person cap (AC-3)", async () => {
-  const order = await createTeamOrder({ company: PARIJAT, capPaise: 25_000 });
+  const order = await createTeamOrder({ company: ASP, capPaise: 25_000 });
   await expect(choose(order.id, EMPLOYEE_1, THALI_SPECIAL /* ₹320 */))
     .rejects.toThrow(OverTeamLimit);
 });
 
 it("accepts a dish exactly at the cap", async () => {
-  const order = await createTeamOrder({ company: PARIJAT, capPaise: 25_000 });
+  const order = await createTeamOrder({ company: ASP, capPaise: 25_000 });
   await expect(choose(order.id, EMPLOYEE_1, THALI_STANDARD /* ₹250.00 */)).resolves.toBeDefined();
 });
 ```
@@ -46,7 +46,7 @@ before implement. It does, so the commit goes through.
 
 ### 2:00 pm · Pairing on the part that matters most
 
-Siddharth and Rohit pair on T4, the API handlers, on Siddharth's laptop with GitHub Copilot.
+Siddharth and Rohit pair on T4, the API handlers, on Siddharth's laptop, in Claude Code.
 
 **Siddharth:** "Write the handler for confirming a team order."
 
@@ -64,7 +64,7 @@ They write the test first, the one Vikram asked for in his approval:
 ```ts
 it("returns 404 for another company's team order (plan: company scoping)", async () => {
   const theirs = await createTeamOrder({ company: OTHER_CO });
-  const res = await asAdminOf(PARIJAT).post(`/team-orders/${theirs.id}/confirm`);
+  const res = await asAdminOf(ASP).post(`/team-orders/${theirs.id}/confirm`);
   expect(res.status).toBe(404);   // not 403: don't even confirm it exists
 });
 ```
@@ -76,8 +76,8 @@ in the code as a one-line comment and in his notebook.
 
 ### Thursday 21 January 2027 · Three people, one branch, no merge fights
 
-Ananya builds the screens (T6) in Cursor on the same branch. Three people now commit to `feature/PG-101`,
-from three AI tools: Claude Code, Copilot and Cursor. Every tool:
+Ananya builds the screens (T6) on the same branch. Three people now commit to `feature/PG-101`, each from
+their own Claude Code session. Every session:
 - reads the same `AGENTS.md` and the same skills;
 - runs every state change through the same `.oomm/oomm.sh`;
 - is checked by the same git hook.
@@ -212,7 +212,7 @@ layout, not the budget logic.
 
 ```ts
 it("never exceeds the team budget under concurrent choices (T2b)", async () => {
-  const order = await createTeamOrder({ company: PARIJAT, budgetPaise: 40 * 25_000 });
+  const order = await createTeamOrder({ company: ASP, budgetPaise: 40 * 25_000 });
   const results = await Promise.allSettled(
     range(50).map((i) => choose(order.id, employee(i), THALI_STANDARD)));
   expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(40);
@@ -277,8 +277,8 @@ didn't."
 | Moment | What made it work |
 |--------|-------------------|
 | Tests before code | The implement skill writes the failing test first. The `runner` subagent runs it on a light model and reports only what matters |
-| `ai_may_commit: false` | The assistant proposes the commit; the person makes it. The pre-commit hook checks approvals for every commit, from any tool |
-| Three tools, one branch | Same `AGENTS.md`, same engine, same hooks. `log.md` merges without conflicts (union driver) |
+| `ai_may_commit: false` | The assistant proposes the commit; the person makes it. The pre-commit hook checks approvals for every commit, whoever made it |
+| Three people, one branch | Same `AGENTS.md`, same engine, same hooks. `log.md` merges without conflicts (union driver) |
 | Docs in the same change | The plan named the pages; `oomm.sh drift` checked them; the reviewer checks again |
 | Customer changes their mind | `reset PG-101 spec "<reason>"` clears the approvals from spec on and blocks code edits until they're approved again |
 | Decision from a phone call | A row in *Context and decisions*: what, who, when, source |

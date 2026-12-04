@@ -10,15 +10,15 @@ setup) · Reserved command: `oomm-init`*
 Vikram clones Oomm next to the company repository and runs one command.
 
 ```bash
-./install.sh ~/code/pg --tools claude,cursor,copilot,codex,gemini,kiro
+./install.sh ~/code/pg --tools claude
 ```
 
 The installer copies in the engine (`.oomm/`), the skills (`.agents/skills/`), the knowledge-base skeleton
-(`docs/`) and one file per AI tool. PG already has an `AGENTS.md` with build notes and a
+(`docs/`) and Claude Code's files (`.claude/`: settings with the hooks, skills and subagents). PG already has an `AGENTS.md` with build notes and a
 `CLAUDE.md`. Oomm merges its section into both, between markers, and leaves the team's own text where it
 was. Nothing is overwritten.
 
-He opens the repository in Claude Code and types the one word he needs.
+He opens the repository in VS Code, starts Claude Code in its panel, and types the one word he needs.
 
 **Vikram:** `oomm-init`
 
@@ -124,7 +124,7 @@ git pull && bash .oomm/oomm.sh setup
 
 Here is what happens on each machine:
 
-- **Rohit** (Claude Code) runs it, then types "how does checkout work?" to test it. A line appears in his
+- **Rohit** runs it in VS Code's terminal, then asks Claude Code "how does checkout work?" to test it. A line appears in his
   assistant's context before it answers:
   ```
   [oomm] At the keyboard: Rohit Verma <rohit@pg.example>; roles: developer.
@@ -132,13 +132,12 @@ Here is what happens on each machine:
   **Rohit:** "It knows who I am."
   **Vikram:** "It knows what git says you are. Fine for routing and roles inside a team. The real checks
   are on GitHub."
-- **Ananya** (Cursor) runs it. Cursor gets no per-prompt context from the hooks, so `AGENTS.md` tells her
-  assistant to run `bash .oomm/oomm.sh route "<her message>"` first. The edit and stop hooks still apply.
-- **Pooja** (Codex CLI) and **Arjun** (Gemini CLI) each trust the folder once, as `.oomm/TOOLS.md` says
-  for their tools. Arjun then runs `oomm.sh doctor`, the one part he enjoys. It reports that git, bash and
+- **Ananya**, **Pooja** and **Arjun** run it too. Nobody has anything else to set up: the Claude Code
+  extension in VS Code loads the hooks, skills and subagents from `.claude/` by itself. Arjun then runs
+  `oomm.sh doctor`, the one part he enjoys. It reports that git, bash and
   jq are present, the git hook is installed, the tool files are current, and
   his Jira token is set.
-- **Neha** (Kiro) runs it and opens `docs/README.md`, the map of the knowledge base: product overview,
+- **Neha** runs it and opens `docs/README.md`, the map of the knowledge base: product overview,
   glossary, features, architecture, flows, data model, APIs, decisions (ADRs), known issues, improvements,
   runbooks. Most pages are empty skeletons. "This is my favourite kind of empty."
 - **Kavita** doesn't run anything. Vikram shows her two things instead. On any pull request she can

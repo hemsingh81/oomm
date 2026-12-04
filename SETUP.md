@@ -27,7 +27,7 @@ From the top-level folder of your repository:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- .                        # every supported AI tool
-curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . --tools copilot,cursor # only the tools your team uses
+curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . --tools claude         # only Claude Code
 ```
 
 That downloads the latest release (`OOMM_VERSION=v1.0.0` before `bash` pins one). From a clone of Oomm

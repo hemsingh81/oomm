@@ -11,9 +11,9 @@ support, product owner, tech lead · Work items: PG-141 (trivial), PG-140 (tech)
 Shalini forwards a screenshot from a customer with no comment except a red circle. The button on the
 delivery screen says **"Recieve your dabba"**.
 
-**Siddharth** (in Copilot): "Fix the typo on the delivery button: 'Recieve' should be 'Receive'."
+**Siddharth** (in Claude Code): "Fix the typo on the delivery button: 'Recieve' should be 'Receive'."
 
-Copilot runs the route command first, as `AGENTS.md` asks. The intake skill searches for existing work
+The intake skill searches for existing work
 (none), then picks the tier:
 
 > **Assistant:** No behaviour changes, only copy, so this is **trivial**: implement → review → release ⛔.
@@ -52,7 +52,7 @@ because "it's only a typo" is also what people say just before a typo changes a 
 
 ### Thursday 18 March 2027, 2:00 pm · The runtime upgrade
 
-**Arjun** (in Gemini CLI): "Our backend runtime is past end of life and the security scanner keeps
+**Arjun** (in Claude Code): "Our backend runtime is past end of life and the security scanner keeps
 complaining. Upgrade it to the current LTS."
 
 Upgrades, refactors and infrastructure work are the **tech** tier. The stages are the same as a feature's,
@@ -84,7 +84,7 @@ Shalini has a customer on hold.
 **Shalini** (at Siddharth's desk): "A company wants to leave and asks for its unused prepaid credit back.
 How does that work?"
 
-**Siddharth** (in Copilot): "How does a refund of unused prepaid credit work?"
+**Siddharth** (in Claude Code): "How does a refund of unused prepaid credit work?"
 
 ```
 [oomm] Looks like a question: answer from docs/ (oomm-knowledge) and the code. No work item needed.

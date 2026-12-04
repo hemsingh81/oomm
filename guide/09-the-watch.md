@@ -8,7 +8,7 @@ Work item: PG-101*
 
 ### Friday 5 February 2027, 2:15 pm · What "fine" means
 
-**Arjun** (in Gemini CLI): "How is the team order doing in production?"
+**Arjun** (in Claude Code): "How is the team order doing in production?"
 
 ```
 [oomm] Looks like a deployment update or a question about production: oomm-deploy for deploys and rollbacks, oomm-monitor for how it's doing (errors, metrics, feature-flag ramp). Records go on the default branch after merge; see AGENTS.md.

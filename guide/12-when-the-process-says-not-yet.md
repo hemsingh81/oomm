@@ -18,15 +18,15 @@ PG-105, came first. Kavita approved the slip as a scope change on PG-100's break
 January: "If we slip, we slip the dashboard, not the invoice". Siddharth has a
 clear idea of the dashboard's chart and wants to get started.
 
-His assistant in Copilot won't edit `app/screens/AdminDashboard.tsx`:
+Claude Code won't edit `app/screens/AdminDashboard.tsx`:
 
 ```
 Blocked: app/screens/AdminDashboard.tsx can't be changed yet on branch 'feature/PG-103'.
 - docs/work/PG-103 (tier feature, phase plan) still needs approval for: plan_approved impl_plan_approved. Finish that document, present it, and record the approval with oomm.sh approve (or oomm.sh expedite for an emergency hotfix).
 ```
 
-So Siddharth writes the file himself in the editor and commits from the terminal. The git pre-commit hook
-checks every commit, whichever tool or person made it:
+So Siddharth writes the file himself in VS Code and commits from its terminal. The git pre-commit hook
+checks every commit, whether Claude Code or a person made it:
 
 ```
 oomm: commit blocked by the development process (branch 'feature/PG-103').
@@ -198,7 +198,7 @@ for one shell when you're offline.
 ### Friday 12 March 2027, 6:55 pm
 
 Ananya has five minutes before her 7:00 pm departure. That time is sacred, and the office knows not to
-schedule anything near it. She's halfway through the dashboard's budget chart and tells Cursor "that's all
+schedule anything near it. She's halfway through the dashboard's budget chart and tells Claude Code "that's all
 for today".
 
 The stop hook won't let the session end:
@@ -228,12 +228,12 @@ She leaves at 7:01, which counts.
 
 Ananya is off sick. Siddharth picks the item up:
 
-**Siddharth** (in Copilot): "Pick up PG-103."
+**Siddharth** (in Claude Code): "Pick up PG-103."
 
 His assistant switches to the branch, runs `oomm.sh take PG-103`, and reads the Handoff before anything else.
 It starts at exactly the right place, including the ₹0 budget day. Siddharth hasn't spoken to Ananya at all.
 
-**What the process did:** the stop hook (and `oomm.sh check`, for tools without one) refuses to finish
+**What the process did:** the stop hook (it runs `oomm.sh check`) refuses to finish
 while the Handoff is a placeholder.
 **What to do:** rewrite the Handoff each time you stop: state, next step, open questions, watch-outs. It
 takes about a minute and saves someone else an hour.
@@ -247,7 +247,7 @@ takes about a minute and saves someone else an hour.
 **Kavita** (back from Varanasi, with sweets): "Rakesh asked for a button to repeat last week's team
 order. Can we add it?"
 
-**Neha** (in Kiro): "We want admins to repeat last week's team order with one tap."
+**Neha** (in Claude Code): "We want admins to repeat last week's team order with one tap."
 
 The intake skill **searches first**:
 
@@ -297,19 +297,20 @@ unsure.
 
 ### Monday 15 March 2027, 4:45 pm
 
-Siddharth notices that Copilot's instructions file, `.github/copilot-instructions.md`, lacks a line about the
+Siddharth notices that the implement skill in `.claude/skills/oomm-implement/SKILL.md` lacks a line about the
 new timeout standard, and adds it by hand. The pull request check fails:
 
 > #### ❌ AI tool files are out of date or were edited by hand
-> - .github/copilot-instructions.md
+> - .claude/skills/oomm-implement/SKILL.md
 >
 > Edit the sources (`AGENTS.md`, `.agents/skills/`, `.oomm/agents/`), then run
 > `bash .oomm/oomm.sh tools sync`.
 
-**Vikram:** "Each tool's files are generated from the same sources, so every tool says the same thing.
-Edit `AGENTS.md`, outside Oomm's markers, which is the project's own part, and sync."
+**Vikram:** "The files in `.claude/` are generated from the sources, so the next sync would wipe your line.
+Team rules go in `AGENTS.md`, outside Oomm's markers, which is the project's own part. Then sync."
 
-Siddharth does, and now Claude Code, Cursor, Codex, Gemini and Kiro all get the line too, not only Copilot.
+Siddharth does. `tools sync` puts the skill back as it was, and the rule reaches every Claude Code session
+through `AGENTS.md`, which `CLAUDE.md` imports.
 
 **What the process did:** the pull request check verifies that the generated files match their sources
 (`.oomm/generated.txt` lists them).

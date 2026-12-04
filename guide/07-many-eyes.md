@@ -81,7 +81,7 @@ The security skill is strict about severity:
 for (const route of listRoutes("/team-orders")) {
   it(`${route.method} ${route.path} returns 404 for another company`, async () => {
     const theirs = await createTeamOrder({ company: OTHER_CO });
-    const res = await asAdminOf(PARIJAT)[route.method](route.path.replace(":id", theirs.id));
+    const res = await asAdminOf(ASP)[route.method](route.path.replace(":id", theirs.id));
     expect(res.status).toBe(404);
   });
 }
@@ -120,7 +120,7 @@ STOP: 'qa' is usually done by qa (Pooja Saxena). Update the Handoff, tell the us
 
 ### Tuesday 2 February 2027, 9:30 am · Pooja tests with real paise
 
-**Pooja** (in Codex CLI): "Let's test the group order."
+**Pooja** (in Claude Code): "Let's test the group order."
 
 ```
 [oomm] At the keyboard: Pooja Saxena <pooja@pg.example>; roles: qa.

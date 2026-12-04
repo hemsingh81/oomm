@@ -26,7 +26,7 @@ both in `.oomm/config.json`. The tables below are the Standard defaults; your te
 **Your week**
 - Read the daily GitHub issue *Oomm: work needing attention*: anything waiting on you shows up there.
 - Approve on the pull request: comment `/oomm approve <phase>`, with your reasons on the next lines.
-- Draft discovery or release notes in your own chat assistant from an `oomm.sh pack <id> --phase <phase>`
+- Draft discovery or release notes in Claude on claude.ai from an `oomm.sh pack <id> --phase <phase>`
   brief that a teammate generates for you.
 
 **Watch out for**
