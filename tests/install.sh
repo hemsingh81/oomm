@@ -60,6 +60,11 @@ t "VERSION installed" "$V" "$(cat .oomm/VERSION)"
 t "installer copied into the project" 0 "$(cmp -s "$N/install.sh" .oomm/install.sh; echo $?)"
 t "changelog has a section for VERSION" 1 "$(grep -c "^## v$V (" "$N/CHANGELOG.md")"
 t "version command" "Oomm v$V" "$($B .oomm/oomm.sh version)"
+t "package.json has the same version" "$V" "$(jq -r .version "$N/package.json")"
+if command -v node >/dev/null; then   # the npx entry point: no path means the current folder
+  NP=$W/npx; mkdir -p "$NP"; git -C "$NP" init -q -b main
+  t "npx entry point installs into the current folder" "0 claude" "$(cd "$NP" && node "$N/bin/oomm.js" --tools claude >/dev/null 2>&1; echo "$? $(jq -r '.tools.enabled | join(",")' "$NP/.oomm/config.json" 2>/dev/null)")"
+fi
 t "offline: doctor shows the version" 1 "$($B .oomm/oomm.sh doctor 2>/dev/null | grep -c "✔ Oomm v$V")"
 GH=$W/gh; R9=$W/rel/oomm-9.9.9; mkdir -p "$GH/archive/refs/tags" "$R9"
 cp -R "$N/install.sh" "$N/template" "$R9/"; echo 9.9.9 >"$R9/template/.oomm/VERSION"

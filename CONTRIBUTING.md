@@ -41,15 +41,21 @@ is what users get; `main` between releases isn't.
 1. Choose the version, following [semantic versioning](https://semver.org): a **patch** (1.0.1) fixes
    bugs, a **minor** (1.1.0) adds something without breaking existing projects, a **major** (2.0.0) needs
    projects to do something when they upgrade.
-2. Put it in `template/.oomm/VERSION`.
+2. Put it in `template/.oomm/VERSION` and in `package.json` (a test checks they match).
 3. Add a section at the top of [CHANGELOG.md](CHANGELOG.md), headed `## vX.Y.Z (YYYY-MM-DD)`. Write it for
    the teams who use Oomm. If they need to do anything after upgrading, say so under **Upgrade notes**.
 4. Merge that to `main`, then tag it and push the tag:
    ```bash
    git tag vX.Y.Z && git push origin vX.Y.Z
    ```
-   The `release` workflow checks that the tag matches `VERSION` and has a changelog section, runs every
-   suite, and publishes the GitHub release with that section as its notes.
+   The `release` workflow checks that the tag matches `VERSION` and `package.json` and has a changelog
+   section, runs every suite, publishes the GitHub release with that section as its notes, and publishes
+   the npm package (`npx oomm`).
+
+**npm, once:** the first version is published by hand (`npm login`, then `npm publish --access public`
+from a clean checkout of the release tag). Then, on npmjs.com, open the package's *Settings*, add a
+*Trusted publisher* (GitHub Actions; repository `hemsingh81/oomm`; workflow `release.yml`) and set
+publishing access to require it. From then on, releases publish themselves with no token stored anywhere.
 
 Upgrades must keep each project's own files. `install.sh --upgrade` replaces only the files Oomm owns (see
 `owned()` in `install.sh`), and adds new settings to `config.json` without changing existing ones. If a

@@ -41,6 +41,15 @@ t "bash: redirect into code blocked" 2 "$(gbash 'echo x > src/a.js')"
 t "bash: sed -i on code blocked" 2 "$(gbash "sed -i '' 's/x/y/' src/a.js")"
 t "bash: tee code blocked" 2 "$(gbash 'echo x | tee src/b.js')"
 t "bash: cp into code blocked" 2 "$(gbash 'cp /tmp/x src/c.js')"
+# a variable set in the same command is resolved: the real path is checked (found by a real Claude Code run)
+t "bash: \$d into docs allowed" 0 "$(gbash "$(printf 'd=docs/work/F-1\ncat > $d/requirement.md <<EOF\nhi\nEOF')")"
+t "bash: \${d} into docs allowed" 0 "$(gbash 'd=docs/notes; echo x > ${d}/a.md')"
+t "bash: \$f into code still blocked" 2 "$(gbash 'f=src/a.js; echo x > $f')"
+t "bash: an apostrophe in a comment hides nothing" 2 "$(gbash "$(printf "# don't touch this\necho x > src/a.js")")"
+t "bash: a # inside a word isn't a comment" 2 "$(gbash 'echo a#b > src/a.js')"
+t "bash: multi-line commit message allowed" 0 "$(gbash "$(printf 'git commit -q -m \"Plan\n\nCo-Authored-By: A <a@x.io>\"; git log -1')")"
+t "bash: redirect after a multi-line string still blocked" 2 "$(gbash "$(printf 'echo \"a\nb\" > src/a.js')")"
+t "bash: \$dir not taken for \$d" 2 "$(gbash 'd=docs; dir=src; echo x > $dir/a.js')"
 t "bash: git apply blocked" 2 "$(gbash 'git apply fix.patch')"
 t "bash: tests to /tmp allowed" 0 "$(gbash 'npm test > /tmp/out.txt 2>&1')"
 t "bash: arrow in quotes allowed" 0 "$(gbash 'git commit -m "a -> b"')"
@@ -185,6 +194,11 @@ t "waiting_on = tech-lead" tech-lead "$(awk '/^waiting_on:/{print $2}' docs/work
 t "hook shows roles" 1 "$(hook hi | grep -c 'roles: developer')"
 # the team's additions to skills (.oomm/custom/, kept by upgrades)
 t "no additions, no line" 0 "$(hook hi | grep -c 'Team additions')"
+t "a subagent's report isn't read as a request" 0 "$(hook '<task-notification> the plan is approved and ready </task-notification>' | grep -c 'Looks like')"
+t "PR-only approvals: no line when off" 0 "$(hook hi | grep -c 'count only as /oomm approve comments')"
+jq '.process.approvals_via_pr = true' .oomm/config.json > c && mv c .oomm/config.json; mkdir -p .github/workflows; touch .github/workflows/oomm.yml
+t "PR-only approvals: said on every prompt" 1 "$(hook hi | grep -c 'count only as /oomm approve comments on the pull request')"
+jq '.process.approvals_via_pr = false' .oomm/config.json > c && mv c .oomm/config.json
 echo "Also check that every new SQL query has an index." > .oomm/custom/oomm-review.md
 t "additions named on every prompt" 1 "$(hook hi | grep -c 'Team additions to skills in .oomm/custom/ (oomm-review)')"
 t "pack includes the additions" 1 "$(O pack F-2 --phase review | grep -c 'every new SQL query has an index')"

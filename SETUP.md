@@ -30,6 +30,9 @@ curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | b
 curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . --tools claude         # only Claude Code
 ```
 
+Or, with Node.js: `npx oomm [--tools …]` installs into the current folder from the npm package
+(`npx oomm@<version>` pins one; `npx oomm --upgrade` upgrades). Either way you still need bash, git and jq.
+
 That downloads the latest release (`OOMM_VERSION=v1.0.0` before `bash` pins one). From a clone of Oomm
 instead: `./install.sh /path/to/your-repo [--tools …]`.
 

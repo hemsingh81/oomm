@@ -24,8 +24,9 @@ scan=$(printf '%s\n' "$cmd" | awk '
     if (match(line, /<<-?[ \t]*["'"'"']?[A-Za-z_][A-Za-z0-9_]*/)) {
       d = substr(line, RSTART, RLENGTH); gsub(/^<<-?[ \t]*["'"'"']?/, "", d); delim = d; skip = 1
     }
-    print line }' | awk '
-  # Walk each line keeping track of quotes; replace every quoted string as a whole.
+    print line }' | awk -v RS='\001' '
+  # Walk the whole command (one record: a quoted string may span lines, like a commit message) keeping
+  # track of quotes; replace every quoted string as a whole.
   function flush(q, body) {
     if (body == "") return q q
     if (body ~ /^[A-Za-z0-9_.\/@:+,=-]+$/) return body
@@ -36,6 +37,10 @@ scan=$(printf '%s\n' "$cmd" | awk '
     for (i = 1; i <= n; i++) {
       c = substr($0, i, 1)
       if (q == "") {
+        # a comment (# at the start of a word) runs to the end of its line: quotes in it are not quotes
+        if (c == "#" && (i == 1 || substr($0, i - 1, 1) ~ /[ \t\n;&|(]/)) {
+          e = index(substr($0, i), "\n"); if (e == 0) break; i = i + e - 2; continue
+        }
         if (c == "\\" && i < n) { out = out c substr($0, i + 1, 1); i++; continue }
         if (c == "\047" || c == "\"") { q = c; body = ""; continue }
         out = out c
@@ -45,6 +50,14 @@ scan=$(printf '%s\n' "$cmd" | awk '
     }
     if (q != "") out = out flush(q, body)   # unterminated: treat what is there as quoted text
     print out }')
+
+# Variables set earlier in the same command (d=docs/work/X; cat > $d/a.md) are replaced by their values,
+# so the real path is checked. Only plain values; anything else stays as written (and is checked as written).
+while IFS= read -r asg; do
+  [ -n "$asg" ] || continue
+  name=${asg%%=*}; value=${asg#*=}   # letters, digits and ./@:+,_- only: safe inside the sed below
+  scan=$(printf '%s\n' "$scan" | sed -E "s#\\\$\\{$name\\}#$value#g; s#\\\$$name([^A-Za-z0-9_]|\$)#$value\\1#g")
+done < <(printf '%s\n' "$scan" | grep -oE '(^|[;&|[:space:]])[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./@:+,-]+' | sed -E 's/^[;&|[:space:]]//')
 
 # Fast path: nothing here can write a file.
 grep -Eq '(>|(^|[;&|[:space:]])(sed|perl)[[:space:]].*-[a-z]*i|(^|[;&|[:space:](])(tee|cp|mv|rm|touch|truncate|patch|install|ln)[[:space:]]|git[[:space:]]+(apply|am|checkout|restore|stash))' <<<"$scan" || exit 0

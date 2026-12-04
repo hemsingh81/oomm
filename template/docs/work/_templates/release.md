@@ -43,4 +43,4 @@
 <Ready to paste. Links docs/work/<id>/ and says how it was tested.>
 
 ## Approval
-Approved by: <name> on <date>
+Recorded by `oomm.sh approve`, not here: who and when in `work.md`, their words in `log.md`.

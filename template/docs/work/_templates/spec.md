@@ -38,4 +38,4 @@ permissions, error cases.>
 <How we'll know after release that this worked. Monitor checks it.>
 
 ## Approval
-Approved by: <name> on <date>
+Recorded by `oomm.sh approve`, not here: who and when in `work.md`, their words in `log.md`.

@@ -28,4 +28,4 @@ knowledge-base pages from the plan's *Knowledge base impact*.>
 <Migrations, feature flags and config changes that must happen in a set order.>
 
 ## Approval
-Approved by: <name> on <date>
+Recorded by `oomm.sh approve`, not here: who and when in `work.md`, their words in `log.md`.

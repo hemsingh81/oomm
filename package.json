@@ -1,0 +1,39 @@
+{
+  "name": "oomm",
+  "version": "1.1.1",
+  "description": "One engineering process for every AI coding assistant: stages, approvals in people's own words, enforcement in hooks, git and CI, and a shared knowledge base, all in your git repository.",
+  "license": "MIT",
+  "homepage": "https://github.com/hemsingh81/oomm#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hemsingh81/oomm.git"
+  },
+  "bugs": "https://github.com/hemsingh81/oomm/issues",
+  "keywords": [
+    "ai",
+    "claude-code",
+    "github-copilot",
+    "cursor",
+    "codex",
+    "gemini",
+    "agents",
+    "agents-md",
+    "sdlc",
+    "process",
+    "approvals",
+    "code-review",
+    "git-hooks"
+  ],
+  "bin": {
+    "oomm": "bin/oomm.js"
+  },
+  "files": [
+    "bin/",
+    "install.sh",
+    "template/",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

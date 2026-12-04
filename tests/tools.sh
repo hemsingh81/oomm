@@ -97,6 +97,23 @@ t "commit code blocked" 1 "$(git commit -qm code >/dev/null 2>&1; echo $?)"
 git reset -q src/a.js; git checkout -q src/a.js
 echo note >> docs/work/F-1/work.md; git add -A
 t "commit records allowed" 0 "$(git commit -qm records >/dev/null 2>&1; echo $?)"
+# an approval made by hand (found by forging one in the sandbox): refused without the engine's log row,
+# and always when approvals come only from pull request comments
+h=$(git rev-parse HEAD)
+sedi 's/^spec_approved:.*/spec_approved: true/; s/^spec_approved_by:.*/spec_approved_by: Pat on 2026-01-01/' docs/work/F-1/work.md; git add docs
+t "hand-made approval blocked" 1 "$(git commit -qm forged >/dev/null 2>&1; echo $?)"
+t "hand-made approval: says why" 1 "$(git commit -qm forged 2>&1 | grep -c "'spec' marked approved without the log.md row")"
+printf '| 2026-01-01 | spec | Approved by Pat: "ok". |\n' >> docs/work/F-1/log.md; git add docs
+jq '.process.approvals_via_pr = true' .oomm/config.json > c && mv c .oomm/config.json
+t "PR-only approvals: none from a clone" 1 "$(git commit -qm forged 2>&1 | grep -c 'only from /oomm approve comments')"
+jq '.process.approvals_via_pr = false' .oomm/config.json > c && mv c .oomm/config.json
+t "approval with the engine's log row allowed" 0 "$(git commit -qm approved >/dev/null 2>&1; echo $?)"
+git reset -q --hard "$h"
+sedi 's/^plan_approved:.*/plan_approved: true/; s/^plan_approved_by:.*/plan_approved_by: EXPEDITED by Dev on 2026-01-01, to be confirmed/' docs/work/F-1/work.md; git add docs
+jq '.process.approvals_via_pr = true' .oomm/config.json > c && mv c .oomm/config.json
+t "an expedite isn't taken for a hand-made approval" 0 "$(git commit -qm expedited 2>&1 | grep -c 'marked approved')"
+jq '.process.approvals_via_pr = false' .oomm/config.json > c && mv c .oomm/config.json
+git reset -q --hard "$h"
 sedi 's/^phase:.*/phase: implement/' docs/work/F-1/work.md; git add -A
 t "commit inconsistent records blocked" 1 "$(git commit -qm skip >/dev/null 2>&1; echo $?)"
 git checkout -q docs/work/F-1/work.md

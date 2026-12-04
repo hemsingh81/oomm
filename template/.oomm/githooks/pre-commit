@@ -18,12 +18,31 @@ while IFS= read -r f; do
   n=$((n + 1)); [ "$n" -le 5 ] && reasons+="  - $f: $(printf '%s' "$why" | head -n 1)"$'\n'
 done <<<"$(git -C "$ROOT" diff --cached --name-only --diff-filter=ACMRD)"
 
+# Approvals made by hand. The engine records each approval in work.md and a row in log.md together; with
+# process.approvals_via_pr only the GitHub workflow records them, so none should be committed from a clone.
+via_pr=$(cfg '.process.approvals_via_pr // false')
+while IFS= read -r w; do
+  case "$w" in docs/work/*/work.md) ;; *) continue ;; esac
+  logadd=$(git -C "$ROOT" diff --cached -- "${w%work.md}log.md" | grep -cE '^\+.*Approved by')
+  for g in $GATES; do
+    k=$(gate_of "$g") || continue
+    git -C "$ROOT" show ":$w" 2>/dev/null | grep -qE "^$k:[[:space:]]*true" || continue
+    git -C "$ROOT" show "HEAD:$w" 2>/dev/null | grep -qE "^$k:[[:space:]]*true" && continue
+    git -C "$ROOT" show ":$w" 2>/dev/null | grep -qE "^${k}_by:[[:space:]]*EXPEDITED" && continue   # the pull request check verifies expedites
+    if [ "$via_pr" = true ]; then
+      reasons+="  - $w: '$g' marked approved in a commit from a clone; this project records approvals only from /oomm approve comments on the pull request"$'\n'
+    elif [ "$logadd" -eq 0 ]; then
+      reasons+="  - $w: '$g' marked approved without the log.md row oomm.sh approve writes; record approvals with oomm.sh approve"$'\n'
+    fi
+  done
+done <<<"$(git -C "$ROOT" diff --cached --name-only --diff-filter=AM)"
+
 problems=$(echo '{"stop_hook_active":false}' | OOMM_SKIP_HANDOFF=1 bash "$HERE/../hooks/check-on-stop.sh" 2>&1 >/dev/null) || true
 
 [ -z "$reasons" ] && [ -z "$problems" ] && exit 0
 {
   echo "oomm: commit blocked by the development process (branch '$(current_branch)')."
-  [ -n "$reasons" ] && printf 'Code changed without the approvals it needs (%s file(s)):\n%s' "$n" "$reasons"
+  [ -n "$reasons" ] && printf 'Changes the process does not allow yet:\n%s' "$reasons"
   [ -n "$problems" ] && printf '%s\n' "$problems"
   echo "Ask your AI assistant to continue the work item (it knows the next step), or run: bash .oomm/oomm.sh status"
   echo "Emergency? 'git commit --no-verify' skips this check, but the pull request check will still flag it."

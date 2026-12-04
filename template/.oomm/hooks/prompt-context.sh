@@ -13,6 +13,9 @@ set -uo pipefail
 
 input=$(cat)
 prompt=$(jq -r '.prompt // empty' <<<"$input" 2>/dev/null)
+# A message the tool generated itself (a subagent or background task reporting back) isn't a request from
+# a person: reading it as one could, for example, take "approved" in a subagent's report for an approval.
+case "$prompt" in "<task-notification>"*) exit 0 ;; esac
 first=$(lower "$(printf '%s\n' "$prompt" | head -n 1)")
 low=$(lower "$prompt" | tr '\n' ' ' | cut -c1-2000)
 
@@ -190,6 +193,9 @@ if [ -n "$follow" ]; then
   while IFS= read -r f; do echo "[oomm] Follow-up waiting (other branch): $(describe "$f")"; done <<<"$follow"
 fi
 
+if [ "$(cfg '.process.approvals_via_pr // false')" = true ]; then
+  echo "[oomm] Approvals here count only as /oomm approve comments on the pull request (process.approvals_via_pr): at a gate, push the branch, open a pull request and ask the approver to comment there. Don't run oomm.sh approve."
+fi
 custom=$(custom_skills)
 [ -n "$custom" ] && echo "[oomm] Team additions to skills in .oomm/custom/ ($custom): read the one for each skill you run, after the skill; it wins where they differ."
 echo "[oomm] Work requests follow the Oomm process in AGENTS.md (routing table and out-of-phase rule). Questions: answer from docs/ and the code."

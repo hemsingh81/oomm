@@ -3,6 +3,26 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## v1.1.1 (2026-12-04)
+
+- **`npx oomm`:** Oomm is an npm package too. `npx oomm` installs into the current folder, `npx oomm
+  --tools claude` picks tools, `npx oomm@<version>` pins one. The curl command and `oomm.sh upgrade` work
+  as before.
+- Fixes found by running real Claude Code sessions against a sandbox repository on GitHub:
+  - The shell guard no longer blocks a write into `docs/` when the path is a variable set earlier in the
+    same command (`d=docs/work/X; cat > $d/a.md`), or a docs-only `git commit` whose message spans lines.
+    A comment containing an apostrophe can't hide a later command.
+  - The git pre-commit hook now refuses an approval added by hand: one without the `log.md` row that
+    `oomm.sh approve` writes, and, with `approvals_via_pr`, any approval committed from a clone. Before,
+    only the pull request check caught it.
+  - With `approvals_via_pr`, every prompt now tells the assistant that approvals come only from pull
+    request comments.
+  - A subagent's report back to the assistant is no longer read as a request (it was once taken for an
+    approval).
+  - The document templates' unused "Approved by" line now says where approvals are recorded.
+
+**Upgrade notes:** nothing to do.
+
 ## v1.1.0 (2026-12-04)
 
 - **The whole process on one page:** `oomm.sh process` prints each kind of work's stages, who usually does
