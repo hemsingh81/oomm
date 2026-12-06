@@ -647,7 +647,8 @@ cmd_detect() {
     add build "cargo build" "Cargo.toml"; add test "cargo test" "Cargo.toml"
     add lint "cargo clippy -- -D warnings" "Cargo.toml"; add format "cargo fmt --check" "Cargo.toml"
   fi
-  if ls ./*.sln ./*.csproj >/dev/null 2>&1 || ls ./*/*.csproj >/dev/null 2>&1; then
+  s=""; for v in ./*.sln ./*.csproj ./*/*.csproj; do [ -e "$v" ] && { s=1; break; }; done
+  if [ -n "$s" ]; then
     add build "dotnet build" ".sln/.csproj"; add test "dotnet test" ".sln/.csproj"
     add format "dotnet format --verify-no-changes" ".sln/.csproj"
     add coverage "dotnet test --collect:\"XPlat Code Coverage\"" ".sln/.csproj"
@@ -655,6 +656,23 @@ cmd_detect() {
   fi
   if [ -f pom.xml ]; then add build "mvn -q -DskipTests package" "pom.xml"; add test "mvn -q test" "pom.xml"; fi
   if [ -f gradlew ]; then add build "./gradlew build -x test" "gradlew"; add test "./gradlew test" "gradlew"; fi
+  if [ -f pubspec.yaml ]; then   # Flutter or Dart
+    if grep -qE '^[[:space:]]+sdk:[[:space:]]*flutter' pubspec.yaml; then s=flutter; else s=dart; fi
+    add install "$s pub get" "pubspec.yaml"; add test "$s test" "pubspec.yaml"; add lint "$s analyze" "pubspec.yaml"
+    add format "dart format --output=none --set-exit-if-changed ." "pubspec.yaml"
+  fi
+  if [ -f Package.swift ]; then add build "swift build" "Package.swift"; add test "swift test" "Package.swift"; fi
+  s=$(ls -d ./*.xcworkspace ./*.xcodeproj 2>/dev/null | head -1)
+  if [ -n "$s" ]; then   # the scheme is a guess from the project's name; iOS apps also need -destination
+    v=$(basename "$s"); v=${v%.*}
+    case $s in *.xcworkspace) k="-workspace $(basename "$s")" ;; *) k="-project $(basename "$s")" ;; esac
+    add build "xcodebuild $k -scheme $v build" "$(basename "$s") (check the scheme; iOS needs -destination)"
+    add test "xcodebuild $k -scheme $v test" "$(basename "$s") (check the scheme; iOS needs -destination)"
+  fi
+  if [ -f CMakeLists.txt ]; then
+    add build "cmake -S . -B build && cmake --build build" "CMakeLists.txt"
+    add test "ctest --test-dir build --output-on-failure" "CMakeLists.txt"
+  fi
   { [ -f .gitleaks.toml ] || [ -f gitleaks.toml ]; } && add secrets_scan "gitleaks detect --no-banner" ".gitleaks.toml"
   { [ -f .semgrep.yml ] || [ -f .semgrep.yaml ]; } && add sast "semgrep --config .semgrep.yml --error" ".semgrep.yml"
 

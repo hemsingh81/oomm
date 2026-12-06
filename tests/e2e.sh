@@ -180,6 +180,25 @@ O detect --write >/dev/null
 t "detect keeps develop" develop "$(jq -r .source_control.default_branch .oomm/config.json)"
 cp "$W/cfg9" .oomm/config.json
 
+# detect: mobile, desktop and native stacks
+dt() {   # dt NAME SETUP...: a fresh repo with SETUP run in it; prints what detect finds
+  local d="$W/det-$1"; shift; new_repo "$d"; (cd "$d" && eval "$*" && git add -A && git commit -qm x && $B .oomm/oomm.sh detect)
+}
+out=$(dt flutter 'printf "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n" > pubspec.yaml')
+t "detect flutter test" 1 "$(echo "$out" | grep -c 'commands.test = flutter test')"
+t "detect flutter lint" 1 "$(echo "$out" | grep -c 'commands.lint = flutter analyze')"
+out=$(dt dart 'printf "name: lib\n" > pubspec.yaml')
+t "detect dart test" 1 "$(echo "$out" | grep -c 'commands.test = dart test')"
+out=$(dt swift 'echo "// swift-tools-version:5.9" > Package.swift')
+t "detect swift package" 1 "$(echo "$out" | grep -c 'commands.test = swift test')"
+out=$(dt xcode 'mkdir Notes.xcodeproj')
+t "detect xcode scheme" 1 "$(echo "$out" | grep -c 'commands.test = xcodebuild -project Notes.xcodeproj -scheme Notes test')"
+out=$(dt cmake 'echo "project(x)" > CMakeLists.txt')
+t "detect cmake build" 1 "$(echo "$out" | grep -c 'commands.build = cmake -S . -B build && cmake --build build')"
+t "detect ctest" 1 "$(echo "$out" | grep -c 'commands.test = ctest --test-dir build')"
+out=$(dt dotnet 'echo "<Project/>" > App.csproj')
+t "detect dotnet" 1 "$(echo "$out" | grep -c 'commands.test = dotnet test')"
+
 # ---------- team mode
 cp .oomm/config.json $W/cfg
 TEAM='.initialized=true | .team.mode="team" | .team.members=[{"name":"Dev One","email":"dev@x.io","roles":["developer"]},{"name":"Pat Owner","email":"po@x.io","roles":["product-owner"]},{"name":"Lee Lead","email":"lead@x.io","roles":["tech-lead"]},{"name":"Quinn","email":"qa@x.io","roles":["qa"]}]'

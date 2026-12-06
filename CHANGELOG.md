@@ -3,6 +3,15 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **More stacks are detected on first use.** Flutter and Dart (`pubspec.yaml`), Swift packages
+  (`Package.swift`), Xcode projects and workspaces (the scheme is guessed from the project's name; iOS apps
+  also need `-destination`), and C and C++ with CMake (`CMakeLists.txt`).
+- **.NET projects with only a `.csproj` are detected.** Detection needed a `.sln` file too.
+- **USE-CASES.md** says which kinds of project Oomm fits (web, ecommerce, banking, mobile, desktop, games
+  and more) and which preset suits each.
+
 ## v1.2.1 (2026-12-06)
 
 - **Installing into a folder reached through a symlink works.** The installer refused it with "give the

@@ -38,6 +38,9 @@ preset suits it, and whether Oomm finds the build and test commands on its own o
   - Python (pip, Poetry, uv, ruff)
   - Go and Rust
   - Java and Kotlin (Maven, Gradle)
+  - .NET (`.sln`, `.csproj`)
+  - Flutter and Dart, Swift packages and Xcode projects
+  - C and C++ with CMake
   - any project with a Makefile
   - the Semgrep and Gitleaks scanners
 
@@ -99,12 +102,13 @@ This covers iOS, Android, Flutter and React Native.
   "every merge deploys".
 - **Environments:** use the store tracks, for example TestFlight → App Store, or Play internal → production.
 - **Monitoring:** watch crash and ANR rates.
-- **Commands:** Gradle and JavaScript are detected. Xcode, Swift and Flutter commands need entering once.
+- **Commands:** Gradle, JavaScript, Flutter, Swift packages and Xcode projects are detected. For Xcode, check
+  the guessed scheme and add `-destination` for iOS.
 
 ### Desktop apps
 This covers Electron, .NET, Qt and native macOS or Windows apps. Use manual or release-train releases. The
-deploy stage means the installer is published or an auto-update is rolled out. Electron is detected; enter
-the commands for .NET, C++/CMake and Swift.
+deploy stage means the installer is published or an auto-update is rolled out. Electron, .NET, Swift
+and C++ with CMake are detected; Qt projects built with qmake need their commands entered.
 
 ### Data and ML pipelines
 Pipeline code, transformations and model serving fit the feature, bug and tech tiers, and spike covers
@@ -122,7 +126,7 @@ rest:
 
 ### Embedded, IoT and firmware
 The process, approvals and audit trail are useful, and Strict suits safety-critical work. Testing on real
-hardware and flashing devices aren't automated, and C/C++ toolchains need entering by hand.
+hardware and flashing devices aren't automated, and cross-compiling toolchains need entering by hand (plain CMake projects are detected).
 
 ### Open-source libraries
 Outside contributors aren't on the team list, so only the maintainers' approvals count. It's useful for the
