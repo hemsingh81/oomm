@@ -29,6 +29,11 @@ review the diff and commit it. A release that needs you to do something says so 
   gate has the release approved, and fails if code changed in a commit after that approval (the code freeze,
   enforced even past `--no-verify`).
 
+- **An edited comment isn't an approval.** With `approvals_via_pr`, the pull request check used to read each
+  `/oomm` comment as it reads now, and credit it to its author. Owners and maintainers can edit anyone's
+  comment, so one of them could turn someone else's comment into an approval. Now a comment counts only if
+  nobody but its author edited it (the check asks GitHub's GraphQL API who edited each comment).
+
 **Upgrade notes:**
 - Open pull requests whose work items haven't reached an approved release now fail the check. Finish the
   stages and approve the release, or, if your team merges before releasing, switch the release gate off

@@ -26,7 +26,19 @@ git revert --no-edit HEAD >/dev/null
 t "pr-status skips bots" 0 "$(PR_AUTHOR='dependabot[bot]' $B $R-base/.oomm/ci/oomm-pr-status.sh >/dev/null; echo $?)"
 t "pr-status checks other bots (AI agents open PRs as bots)" 1 "$(PR_AUTHOR='copilot-swe-agent[bot]' $B $R-base/.oomm/ci/oomm-pr-status.sh >/dev/null; echo $?)"
 # a stand-in gh records what the scripts ask GitHub to do
-mkdir -p "$W/bin"; printf '#!/bin/sh\necho "$*" >> "%s/gh.log"\ncase "$*" in *author_association*) cat "%s/comments.tsv" 2>/dev/null ;; esac\n' "$W" "$W" > "$W/bin/gh"; chmod +x "$W/bin/gh"; export PATH="$W/bin:$PATH"
+# Pull request comments: comments.json (GitHub's GraphQL answer) goes through the script's own --jq filter;
+# without it, comments.tsv is returned as already filtered ("login<TAB>first line").
+mkdir -p "$W/bin"; cat > "$W/bin/gh" <<EOF
+#!/bin/sh
+echo "\$*" >> "$W/gh.log"
+case "\$*" in
+  *authorAssociation*)
+    if [ -f "$W/comments.json" ]; then
+      while [ \$# -gt 0 ]; do [ "\$1" = --jq ] && { jq -r "\$2" "$W/comments.json"; exit; }; shift; done
+    else cat "$W/comments.tsv" 2>/dev/null; fi ;;
+esac
+EOF
+chmod +x "$W/bin/gh"; export PATH="$W/bin:$PATH"
 cmd() { COMMENT_BODY="$1" COMMENTER="$2" ASSOCIATION="${3:-MEMBER}" $B $R-base/.oomm/ci/oomm-pr-command.sh 2>&1; }
 t "outsider refused" 1 "$(cmd '/oomm approve spec' rando NONE | grep -c 'only collaborators')"
 t "dev can't approve spec" 1 "$(cmd '/oomm approve spec' devone | grep -c "can't approve")"
@@ -96,6 +108,19 @@ printf 'devone\t/oomm approve plan\nlee\t/oomm approve plan F-2\n' >> "$W/commen
 t "strict: someone else's comment, or another item's, doesn't count" 1 "$(strict | grep -c "F-1, plan: 'Lee Lead <lead@x.io>' hasn't commented")"
 printf 'lee\t/oomm approve plan F-1\n' >> "$W/comments.tsv"
 t "strict: the approver's own comment accepted" 0 "$(strict | grep -c "can't be accepted")"
+# a comment someone else edited isn't its author's words: an owner could turn any comment into an approval
+c() { jq -n --arg a "$1" --arg as "$2" --arg e "$3" --arg b "$4" '{author: {login: $a}, authorAssociation: $as, editor: (if $e == "" then null else {login: $e} end), body: $b}'; }
+cjson() { jq -s '{data: {repository: {pullRequest: {comments: {pageInfo: {hasNextPage: false}, nodes: .}}}}}' > "$W/comments.json"; }
+{ c pato MEMBER "" '/oomm approve spec'; c lee MEMBER boss '/oomm approve plan F-1'; } | cjson
+t "edited: a comment someone else edited doesn't count" 1 "$(strict | grep -c "F-1, plan: 'Lee Lead <lead@x.io>' hasn't commented")"
+{ c pato MEMBER "" '/oomm approve spec'; c lee MEMBER lee "$(printf '/oomm approve plan F-1\r\nfixed a typo')"; } | cjson
+t "edited: the author's own edit counts" 0 "$(strict | grep -c "can't be accepted")"
+{ c pato MEMBER "" '/oomm approve spec'; c lee NONE "" '/oomm approve plan F-1'; } | cjson
+t "edited: comments from outside the repository don't count" 1 "$(strict | grep -c "F-1, plan: 'Lee Lead <lead@x.io>' hasn't commented")"
+{ c pato MEMBER "" '/oomm approve spec'; jq -n '{author: null, authorAssociation: "MEMBER", editor: null, body: "/oomm approve plan F-1"}'; } | cjson
+t "edited: a deleted account's comment doesn't count" 1 "$(strict | grep -c "F-1, plan: 'Lee Lead <lead@x.io>' hasn't commented")"
+rm -f "$W/comments.json"
+t "edited: the check asks GitHub who edited each comment" 1 "$(grep -c 'editor { login }' "$W/gh.log" | awk '{print ($1 > 0)}')"
 t "strict: local approve refused" 1 "$(CI='' $B .oomm/oomm.sh approve F-1 impl-plan --quote ok 2>&1 | grep -c 'only from pull request comments')"
 cp "$W/basecfg" "$R-base/.oomm/config.json"
 # a large trivial change is probably the wrong tier: a warning, not a failure

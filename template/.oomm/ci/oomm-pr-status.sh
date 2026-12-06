@@ -74,11 +74,19 @@ fi
 # process.approvals_via_pr is on, that the person named commented "/oomm approve <phase>" on this pull
 # request. Git authorship isn't used for that: anyone can commit as "oomm[bot]".
 via_pr=$(cfg '.process.approvals_via_pr // false')
-pr_comments=""   # "login<TAB>first line" of each collaborator comment
+# "login<TAB>first line" of each collaborator comment. A comment someone else edited doesn't count: owners and
+# maintainers can edit anyone's comment, so its text may not be its author's words (GraphQL's "editor" is
+# who last edited it; null when nobody did). The author's own edits count.
+pr_comments=""
 if [ "$via_pr" = true ] && [ -n "${GH_TOKEN:-}" ] && [ -n "${PR_NUMBER:-}" ]; then
-  pr_comments=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate --jq '.[]
-    | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
-    | [.user.login, (.body | split("\n")[0] | gsub("\r"; ""))] | @tsv' 2>/dev/null)
+  pr_comments=$(gh api graphql --paginate -f owner="${GITHUB_REPOSITORY%%/*}" -f name="${GITHUB_REPOSITORY#*/}" -F number="$PR_NUMBER" -f query='
+    query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+      repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+        comments(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor }
+          nodes { author { login } authorAssociation editor { login } body } } } } }' --jq '.data.repository.pullRequest.comments.nodes[]
+    | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR")
+    | select(.author != null and (.editor == null or .editor.login == .author.login))
+    | [.author.login, (.body | split("\n")[0] | gsub("\r"; ""))] | @tsv' 2>/dev/null)
 fi
 # commented WHO ID VERB [ARG]: did WHO comment "/oomm VERB [ARG] [ID]" on this pull request?
 # (/oomm approve <phase>, /oomm retier <tier>, /oomm confirm-expedite)

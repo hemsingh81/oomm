@@ -333,7 +333,9 @@ shellcheck a failure, for CI).
   someone could commit a record by hand naming a real approver. Where that matters, turn on
   `process.approvals_via_pr` (`oomm-init`, GitHub only): a new approval then passes the check only if
   the person it names commented `/oomm approve <phase>` on that pull request, whoever committed it.
-  CODEOWNERS on `docs/work/` adds a reviewer either way.
+  A comment counts only if nobody but its author edited it: repository owners and maintainers can edit
+  anyone's comment, so an edited one may not be its author's words. To fix a typo in your own
+  `/oomm` comment, edit it yourself or post a new one. CODEOWNERS on `docs/work/` adds a reviewer either way.
 - **Pull requests from dependency bots skip the check.** Only the bots listed in `process.ci_skip_bots`
   (default `dependabot[bot]` and `renovate[bot]`) are skipped; AI coding agents that open pull requests as
   bots are checked like anyone else. Add a release bot there if it opens pull requests.
