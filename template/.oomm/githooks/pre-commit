@@ -28,7 +28,7 @@ while IFS= read -r w; do
   told=$(fm <(git -C "$ROOT" show "HEAD:$w" 2>/dev/null) tier)
   tnew=$(fm <(git -C "$ROOT" show ":$w" 2>/dev/null) tier)
   if [ -n "$told" ] && [ "$told" != "$tnew" ]; then
-    if ! git -C "$ROOT" diff --cached -- "${w%work.md}log.md" | grep -qE "^\+.*Retiered from $told to $tnew"; then
+    if ! grep -qE "^\+.*Retiered from $told to $tnew" <<<"$(git -C "$ROOT" diff --cached -- "${w%work.md}log.md")"; then
       reasons+="  - $w: tier changed from $told to $tnew by hand; change it with oomm.sh retier"$'\n'
     elif [ "$via_pr" = true ] && [ -n "$(dropped_gates "$told" "$tnew")" ]; then
       reasons+="  - $w: retier from $told to $tnew skips approval gates; this project records that only from a /oomm retier comment on the pull request"$'\n'
@@ -36,9 +36,9 @@ while IFS= read -r w; do
   fi
   for g in $GATES; do
     k=$(gate_of "$g") || continue
-    git -C "$ROOT" show ":$w" 2>/dev/null | grep -qE "^$k:[[:space:]]*true" || continue
-    git -C "$ROOT" show "HEAD:$w" 2>/dev/null | grep -qE "^$k:[[:space:]]*true" && continue
-    git -C "$ROOT" show ":$w" 2>/dev/null | grep -qE "^${k}_by:[[:space:]]*EXPEDITED" && continue   # the pull request check verifies expedites
+    grep -qE "^$k:[[:space:]]*true" <<<"$(git -C "$ROOT" show ":$w" 2>/dev/null)" || continue
+    grep -qE "^$k:[[:space:]]*true" <<<"$(git -C "$ROOT" show "HEAD:$w" 2>/dev/null)" && continue
+    grep -qE "^${k}_by:[[:space:]]*EXPEDITED" <<<"$(git -C "$ROOT" show ":$w" 2>/dev/null)" && continue   # the pull request check verifies expedites
     if [ "$via_pr" = true ]; then
       reasons+="  - $w: '$g' marked approved in a commit from a clone; this project records approvals only from /oomm approve comments on the pull request"$'\n'
     elif [ "$logadd" -eq 0 ]; then

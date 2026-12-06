@@ -603,7 +603,7 @@ cmd_detect() {
     local cur
     cur=$(cfg --arg k "$1" '.commands[$k] // ""')
     [ -z "$cur" ] || return 0
-    printf '%s' "$found" | grep -q "^$1|" && return 0
+    grep -q "^$1|" <<<"$found" && return 0
     found+="$1|$2|$3"$'\n'
   }
   if [ -f Makefile ]; then
@@ -753,7 +753,7 @@ cmd_drift() {
   changed=$( { git -C "$ROOT" diff --name-only "$base"...HEAD; git -C "$ROOT" diff --name-only HEAD; git -C "$ROOT" ls-files -o --exclude-standard; } 2>/dev/null | sort -u)
   for f in $(kb_pages); do
     src=$(fm "$f" sources); [ -n "$src" ] || continue
-    echo "$changed" | grep -qx "$(relpath "$f")" && continue
+    grep -qx "$(relpath "$f")" <<<"$changed" && continue
     hits=""
     for s in $(echo "$src" | tr ',' ' '); do
       for c in $changed; do case "$c" in "$s"*) hits="$hits $c" ;; esac; done

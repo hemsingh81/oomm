@@ -14,7 +14,7 @@ note=$(bash "$BIN" upgrade --check 2>/dev/null)   # a newer Oomm release, if any
 num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title \
   --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty" 2>/dev/null)
 
-if printf '%s' "$out" | grep -q '^Nothing needs attention'; then
+if grep -q '^Nothing needs attention' <<<"$out"; then
   [ -n "$num" ] && gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Nothing needs attention any more." >/dev/null
   exit 0
 fi

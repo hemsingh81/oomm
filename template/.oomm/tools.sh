@@ -353,7 +353,7 @@ cmd_tools() {
       old=$(cat "$ROOT/$TOOLS_LIST_FILE" 2>/dev/null | grep -v '^#')
       while IFS= read -r p; do
         [ -n "$p" ] || continue
-        printf '%s' "$GEN_PATHS" | grep -qxF "$p" && continue
+        grep -qxF "$p" <<<"$GEN_PATHS" && continue
         rm -f "$ROOT/$p" && removed=$((removed + 1))
         rmdir -p "$(dirname "$ROOT/$p")" 2>/dev/null || true
       done <<<"$old"
@@ -370,7 +370,7 @@ cmd_tools() {
       while IFS= read -r p; do
         [ -n "$p" ] || continue
         if [ -f "$tmp/$p" ]; then cmp -s "$tmp/$p" "$ROOT/$p" || bad+="  $p"$'\n'
-        elif [ -f "$ROOT/$p" ] && printf '%s' "$MANAGED_PATHS" | grep -qxF "$p"; then bad+="  $p (should no longer have Oomm content)"$'\n'
+        elif [ -f "$ROOT/$p" ] && grep -qxF "$p" <<<"$MANAGED_PATHS"; then bad+="  $p (should no longer have Oomm content)"$'\n'
         fi
       done <<<"$(printf '%s%s' "$GEN_PATHS" "$MANAGED_PATHS" | sort -u)"
       rm -rf "$tmp"

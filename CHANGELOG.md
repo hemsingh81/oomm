@@ -9,6 +9,11 @@ review the diff and commit it. A release that needs you to do something says so 
   (`Package.swift`), Xcode projects and workspaces (the scheme is guessed from the project's name; iOS apps
   also need `-destination`), and C and C++ with CMake (`CMakeLists.txt`).
 - **.NET projects with only a `.csproj` are detected.** Detection needed a `.sln` file too.
+- **Fewer false results from large inputs.** Several checks piped text into `grep -q`, which stops reading at
+  the first match; under `pipefail` the writer's broken pipe could turn a match into a failure. On macOS this
+  made `tools sync` occasionally delete a generated file it meant to keep, and could make the pre-commit hook
+  refuse a valid retier or the prompt hook miss a match in a long prompt. These checks now read from a
+  here-string instead of a pipe.
 - **USE-CASES.md** says which kinds of project Oomm fits (web, ecommerce, banking, mobile, desktop, games
   and more) and which preset suits each.
 

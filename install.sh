@@ -140,7 +140,7 @@ cd "$SRC" || exit 1
 while IFS= read -r rel; do
   rel=${rel#./}
   case "$rel" in AGENTS.md | .gitattributes | .DS_Store | */.DS_Store) continue ;; esac
-  printf '%s\n' "$skip" | grep -qxF -- "$rel" && continue
+  grep -qxF -- "$rel" <<<"$skip" && continue
   if owned "$rel"; then copy_new "$rel" true; else copy_new "$rel" false; fi
 done < <(find . -type f | sort)
 cd "$T" || exit 1

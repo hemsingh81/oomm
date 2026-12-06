@@ -219,7 +219,7 @@ if [ -n "$items" ] && [ -n "$code" ] && [ "${max:-0}" -gt 0 ] 2>/dev/null &&
   lines=0
   while IFS=$'\t' read -r a d p; do
     [ "$a" = - ] && continue   # binary file
-    printf '%s\n' "$p" | grep -qE "$EXEMPT_REGEX" && continue
+    grep -qE "$EXEMPT_REGEX" <<<"$p" && continue
     lines=$((lines + a + d))
   done < <(git diff --numstat "origin/$BASE_REF"...HEAD)
   if [ "$lines" -gt "$max" ]; then
@@ -233,7 +233,7 @@ stop=$(echo '{"stop_hook_active":false}' | bash "$(dirname "$BIN")/hooks/check-o
 
 # Each AI tool's files are generated from AGENTS.md, .agents/skills/ and .oomm/agents/; they must match.
 # (Uses the default branch's generator; skipped when this pull request changes the generator itself.)
-if ! printf '%s\n' "$changed" | grep -qx '.oomm/tools.sh'; then
+if ! grep -qx '.oomm/tools.sh' <<<"$changed"; then
   tc=$(bash "$BIN" tools check 2>&1) || {
     fail=1; body+=$'\n'"#### ❌ AI tool files are out of date or were edited by hand"$'\n'"$(printf '%s\n' "$tc" | grep '^  ' | sed 's/^  /- /')"$'\n'"Edit the sources (\`AGENTS.md\`, \`.agents/skills/\`, \`.oomm/agents/\`), then run \`bash .oomm/oomm.sh tools sync\`."$'\n'
   }
