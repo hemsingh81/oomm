@@ -3,7 +3,7 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
-## Unreleased
+## v1.2.0 (2026-12-06)
 
 - **Changing the tier can't skip approvals any more.** Before, editing `tier:` in `work.md` (say feature to
   trivial) removed the gates and passed every check. Now:
@@ -17,29 +17,28 @@ review the diff and commit it. A release that needs you to do something says so 
 - **With `approvals_via_pr`, an expedited hotfix merges only once confirmed:** an approver comments
   `/oomm confirm-expedite` on the pull request, and a confirmation counts only with that comment. Before,
   anyone at a keyboard could expedite and merge with no approval at all.
-
 - **Downloads are checked.** Each release now publishes its archive with a `SHA256SUMS` file and a GitHub
   build attestation. The one-line install and `oomm.sh upgrade` install a release only if its archive matches
   `SHA256SUMS`; `OOMM_REQUIRE_ATTESTATION=1` also checks the attestation with `gh`. The archive is saved to a
   file and checked before anything is unpacked, so a broken download can't leave a half-unpacked release.
   [Installing with verification](SETUP.md#installing-with-verification) shows how to check everything by hand.
-
 - **Code merges only after its release is approved.** The pull request check used to note an unapproved
   release and pass. Now a pull request that changes code fails until each of its work items with a release
   gate has the release approved, and fails if code changed in a commit after that approval (the code freeze,
   enforced even past `--no-verify`).
-
 - **An edited comment isn't an approval.** With `approvals_via_pr`, the pull request check used to read each
   `/oomm` comment as it reads now, and credit it to its author. Owners and maintainers can edit anyone's
   comment, so one of them could turn someone else's comment into an approval. Now a comment counts only if
   nobody but its author edited it (the check asks GitHub's GraphQL API who edited each comment).
-
 - **Approvals recorded for someone else are visible.** `approve`, `confirm-expedite` and `retier` refuse
   `--by` someone other than you without `--via "<where they said it>"`. Without `approvals_via_pr`, the pull
   request check compares each new approval's approver with whoever committed it: a match passes; a
   relayed one with `--via` passes and is listed under *Approvals recorded by someone else*; one with
   neither is refused; and one recorded "via pull request N" needs that person's `/oomm` comment there.
   Git authorship can still be set to anything, so `approvals_via_pr` remains the only proof.
+- **GitHub Actions run on Node 24.** The installed workflow (`.github/workflows/oomm.yml`) uses
+  `actions/checkout@v5`, so GitHub's Node 20 deprecation warning goes away. Self-hosted runners need
+  version 2.327.1 or newer.
 
 **Upgrade notes:**
 - Open pull requests whose work items haven't reached an approved release now fail the check. Finish the
