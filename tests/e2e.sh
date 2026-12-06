@@ -208,7 +208,7 @@ md="$W/migrate"; new_repo "$md"
   && git add -A && git commit -qm x)
 out=$(cd "$md" && $B .oomm/oomm.sh migrate)
 t "migrate: dry run lists spec kit item" 1 "$(echo "$out" | grep -c 'feature  001-user-login "User login" from Spec Kit')"
-t "migrate: dry run changes nothing" 1 "$(test -e "$md/docs/work/001-user-login"; echo $?)"
+t "migrate: dry run changes nothing" no "$(if [ -e "$md/docs/work/001-user-login" ]; then echo yes; else echo no; fi)"
 out=$(cd "$md" && $B .oomm/oomm.sh migrate --write)
 t "migrate: summary" 1 "$(echo "$out" | grep -c 'Imported 4 work item(s) and 3 rule file(s); 0 skipped')"
 t "migrate: spec kit spec → spec.md" 1 "$(grep -c 'Users sign in' "$md/docs/work/001-user-login/spec.md")"
