@@ -3,6 +3,15 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **`oomm.sh migrate` brings in work from another framework.** Spec Kit and Kiro specs become work items
+  with their documents in place, BMAD's PRD and stories become an initiative with its features, and rule
+  files from Cursor, Windsurf, Cline, Kiro, Spec Kit and Aider are copied into
+  `docs/engineering/imported/`. Nothing is approved on import: each item starts at its first phase.
+  `oomm-init` offers it when it finds such files. See
+  [Coming from another framework](SETUP.md#coming-from-another-framework).
+
 ## v1.2.2 (2026-12-06)
 
 - **More stacks are detected on first use.** Flutter and Dart (`pubspec.yaml`), Swift packages

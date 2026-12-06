@@ -23,7 +23,9 @@ The whole first run should take the user a few minutes.
 ## 0. Prepare (no questions yet)
 1. Read `.oomm/config.json` and run `.oomm/oomm.sh validate`. Run
    `.oomm/oomm.sh detect` (dry run): it reports the build, test, lint, coverage and security
-   commands it can find, the default branch and the project name.
+   commands it can find, the default branch and the project name. Run `.oomm/oomm.sh migrate` (dry run)
+   too: if it finds work or rules from Spec Kit, Kiro, BMAD, Cursor, Windsurf, Cline or Aider, offer to
+   import them with `migrate --write` (recommended) and say that no approvals are carried over.
    `initialized` is `false` (never set up), `"auto"` (the prompt hook already saved detected defaults on
    first use; treat it as a first run, with those values as the detected ones) or `true`.
 2. Look at the repository and note what you find, with where you found it:

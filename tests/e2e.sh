@@ -196,6 +196,35 @@ t "detect xcode scheme" 1 "$(echo "$out" | grep -c 'commands.test = xcodebuild -
 out=$(dt cmake 'echo "project(x)" > CMakeLists.txt')
 t "detect cmake build" 1 "$(echo "$out" | grep -c 'commands.build = cmake -S . -B build && cmake --build build')"
 t "detect ctest" 1 "$(echo "$out" | grep -c 'commands.test = ctest --test-dir build')"
+# ---- migrate from other frameworks
+md="$W/migrate"; new_repo "$md"
+(cd "$md" && mkdir -p specs/001-user-login .kiro/specs/csv-export .kiro/steering docs/stories .cursor/rules \
+  && printf '# Feature Specification: User login\n\nUsers sign in.\n' > specs/001-user-login/spec.md \
+  && printf '# Plan\n' > specs/001-user-login/plan.md && printf '# Tasks\n- T1\n' > specs/001-user-login/tasks.md \
+  && printf '# Requirements Document\n\nExport.\n' > .kiro/specs/csv-export/requirements.md \
+  && printf '# Design\n' > .kiro/specs/csv-export/design.md \
+  && printf '# Product: Billing v2\n' > docs/prd.md && printf '# Story 1.1: Invoice list\n' > docs/stories/1.1.story.md \
+  && echo 'Use tabs.' > .cursorrules && echo 'Be terse.' > .cursor/rules/style.mdc && echo 'TS only.' > .kiro/steering/tech.md \
+  && git add -A && git commit -qm x)
+out=$(cd "$md" && $B .oomm/oomm.sh migrate)
+t "migrate: dry run lists spec kit item" 1 "$(echo "$out" | grep -c 'feature  001-user-login "User login" from Spec Kit')"
+t "migrate: dry run changes nothing" 0 "$(ls "$md/docs/work" | grep -c 001-user-login)"
+out=$(cd "$md" && $B .oomm/oomm.sh migrate --write)
+t "migrate: summary" 1 "$(echo "$out" | grep -c 'Imported 4 work item(s) and 3 rule file(s); 0 skipped')"
+t "migrate: spec kit spec → spec.md" 1 "$(grep -c 'Users sign in' "$md/docs/work/001-user-login/spec.md")"
+t "migrate: tasks → implementation plan" 1 "$(grep -c 'T1' "$md/docs/work/001-user-login/implementation-plan.md")"
+t "migrate: starts at first phase" requirement "$(cd "$md" && ph 001-user-login)"
+t "migrate: no approvals" 0 "$(grep -c '_approved: true' "$md/docs/work/001-user-login/work.md")"
+t "migrate: kiro title from folder" 1 "$(grep -c '^title: csv export' "$md/docs/work/csv-export/work.md")"
+t "migrate: kiro design → plan" 1 "$(grep -c 'Imported from `.kiro/specs/csv-export/design.md`' "$md/docs/work/csv-export/plan.md")"
+t "migrate: bmad prd → initiative" initiative "$(awk '/^tier:/{print $2}' "$md/docs/work/billing-v2/work.md")"
+t "migrate: story under the initiative" billing-v2 "$(awk '/^parent:/{print $2}' "$md/docs/work/story-1.1/work.md")"
+t "migrate: cursor rules copied" 1 "$(grep -c 'Use tabs' "$md/docs/engineering/imported/cursor-rules.md")"
+t "migrate: rules linked from standards" 3 "$(grep -c '](imported/' "$md/docs/engineering/standards.md")"
+t "migrate: log says no approvals" 1 "$(grep -c 'No approvals carried over' "$md/docs/work/001-user-login/log.md")"
+t "migrate: handoff filled, stop passes" 0 "$(cd "$md" && stopc)"
+out=$(cd "$md" && $B .oomm/oomm.sh migrate --write)
+t "migrate: second run skips everything" 1 "$(echo "$out" | grep -c 'Imported 0 work item(s) and 0 rule file(s); 7 skipped')"
 out=$(dt dotnet 'echo "<Project/>" > App.csproj')
 t "detect dotnet" 1 "$(echo "$out" | grep -c 'commands.test = dotnet test')"
 
