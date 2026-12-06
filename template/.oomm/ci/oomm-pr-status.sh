@@ -26,6 +26,7 @@ fi
 code=$(printf '%s\n' "$changed" | grep -vE "$EXEMPT_REGEX" | sed '/^$/d')
 items=$(work_items all)
 
+rel=""
 if [ -n "$items" ]; then
   body+="| Item | Tier | Phase | Approvals | Waiting on |"$'\n'"|------|------|-------|-----------|------------|"$'\n'
   while IFS= read -r f; do
@@ -34,10 +35,24 @@ if [ -n "$items" ]; then
       v=$(fm "$f" "$g"); ap+="${g%_approved} $( [ "$v" = true ] && echo ✅ || echo ⏳ ) "
     done
     body+="| $(fm "$f" id): $(fm "$f" title) | $tier | $(fm "$f" phase) | ${ap:--} | $(fm "$f" waiting_on) |"$'\n'
-    if in_list release "$(tier_phases "$tier")" && [ "$(fm "$f" release_approved)" != true ]; then
-      body+=$'\n'"Release of $(fm "$f" id) isn't approved yet. An approver can comment \`/oomm approve release\`."$'\n'
+    # The release gate is the approval to merge: code merges only once its release is approved, and
+    # unchanged since (the code freeze, which hooks enforce locally, checked here for every commit).
+    if gate_of release >/dev/null && in_list release "$(tier_phases "$tier")"; then
+      if [ "$(fm "$f" release_approved)" != true ]; then
+        if [ -n "$code" ]; then
+          rel+="- $(fm "$f" id) is at '$(fm "$f" phase)': its release isn't approved yet, so its code can't merge. Finish the stages before release; then an approver approves it (\`/oomm approve release\`)."$'\n'
+        else
+          body+=$'\n'"Release of $(fm "$f" id) isn't approved yet. An approver can comment \`/oomm approve release\`."$'\n'
+        fi
+      elif [ -n "$code" ]; then
+        ac=$(git log --format=%H -G '^release_approved:[[:space:]]*true' -- "$(relpath "$f")" 2>/dev/null | head -n 1)
+        late=""
+        [ -n "$ac" ] && late=$(git log --first-parent --no-merges --format= --name-only "$ac..HEAD" 2>/dev/null | sort -u | grep -xF -f <(printf '%s\n' "$code") | head -n 3)
+        [ -z "$late" ] || rel+="- $(fm "$f" id): code changed after its release was approved ($(printf '%s' "$late" | tr '\n' ' ' | sed 's/ $//')). Reopen it (oomm.sh reset $(fm "$f" id) implement), go back through review, and approve the release again."$'\n'
+      fi
     fi
   done <<<"$items"
+  if [ -n "$rel" ]; then fail=1; body+=$'\n'"#### ❌ Not approved for release"$'\n'"$rel"; fi
 else
   body+="No Oomm work item on branch \`$HEAD_REF\`."$'\n'
 fi
@@ -46,9 +61,10 @@ if [ -n "$code" ]; then
   problems=""; n=0
   while IFS= read -r c; do
     why=$(edit_allowed "$c") && continue
-    fail=1; n=$((n + 1)); [ "$n" -le 3 ] && problems+="- \`$c\`: $(printf '%s' "$why" | head -n 2 | tr '\n' ' ')"$'\n'
+    n=$((n + 1)); [ "$n" -le 3 ] && problems+="- \`$c\`: $(printf '%s' "$why" | head -n 2 | tr '\n' ' ')"$'\n'
   done <<<"$code"
-  if [ "$fail" = 1 ]; then
+  if [ "$n" -gt 0 ]; then
+    fail=1
     body+=$'\n'"#### ❌ Code changed without the approvals the process needs ($n file(s))"$'\n'"$problems"
   fi
 fi

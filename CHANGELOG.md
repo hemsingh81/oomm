@@ -24,9 +24,19 @@ review the diff and commit it. A release that needs you to do something says so 
   file and checked before anything is unpacked, so a broken download can't leave a half-unpacked release.
   [Installing with verification](SETUP.md#installing-with-verification) shows how to check everything by hand.
 
-**Upgrade notes:** nothing to do. Releases from before checksums were published (v1.1.1 and older) now
-install only with `OOMM_ALLOW_UNVERIFIED=1`. A work item whose tier was already changed by hand on an open pull request
-now fails the check: run `oomm.sh retier` with an approver, or put the tier back.
+- **Code merges only after its release is approved.** The pull request check used to note an unapproved
+  release and pass. Now a pull request that changes code fails until each of its work items with a release
+  gate has the release approved, and fails if code changed in a commit after that approval (the code freeze,
+  enforced even past `--no-verify`).
+
+**Upgrade notes:**
+- Open pull requests whose work items haven't reached an approved release now fail the check. Finish the
+  stages and approve the release, or, if your team merges before releasing, switch the release gate off
+  with `oomm-init stages`.
+- A work item whose tier was already changed by hand on an open pull request now fails the check: run
+  `oomm.sh retier` with an approver, or put the tier back.
+- Releases from before checksums were published (v1.1.1 and older) now install only with
+  `OOMM_ALLOW_UNVERIFIED=1`.
 
 ## v1.1.1 (2026-12-04)
 

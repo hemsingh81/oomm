@@ -145,6 +145,11 @@ are fixed, because the hooks, checks and skills all rely on them.
   stages, roster, approvers, the bots it skips) and its own scripts from the default branch, so a pull
   request can't switch off a gate or add an approver to let itself through. A process change takes effect
   once it's merged.
+- **The release approval is the approval to merge.** A pull request that changes code fails the check until
+  each of its work items with a release gate has the release approved, and fails again if code changes in a
+  later commit (the code freeze, checked for every commit, `--no-verify` included). Merging the default
+  branch in doesn't count as a change. Teams that merge before releasing can switch the release gate off
+  (`oomm-init stages`).
 - **Four eyes** (`process.require_distinct_approver`, on in the Strict preset): nobody who changed a stage's
   document may approve it. "Changed" means they authored a commit to it, or have uncommitted changes to it
   at their keyboard. Both `approve` and the pull request check apply it. It needs at least two people who

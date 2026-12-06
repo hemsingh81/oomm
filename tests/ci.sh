@@ -101,12 +101,40 @@ cp "$W/basecfg" "$R-base/.oomm/config.json"
 # a large trivial change is probably the wrong tier: a warning, not a failure
 git switch -q main; git switch -qc chore/t1
 $B .oomm/oomm.sh new T-1 trivial "Button copy" >/dev/null
-seq 1 60 > src/b.js; git add -A; git commit -qm big
+seq 1 60 > src/b.js; touch docs/work/T-1/release.md
+$B .oomm/oomm.sh approve T-1 release --by "Lee Lead <lead@x.io>" --quote "ship it" >/dev/null
+git add -A; git commit -qm big
 st=$(HEAD_REF=chore/t1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh)
 t "trivial: a large change is warned about" 1 "$(echo "$st" | grep -c 'A trivial item that changes 60 lines of code')"
 t "trivial: the warning doesn't fail the check" 0 "$(echo "$st" | grep -c '❌')"
 seq 1 5 > src/b.js; git commit -qam small
 t "trivial: a small change isn't" 0 "$(HEAD_REF=chore/t1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'A trivial item')"
+
+# The release approval is the approval to merge: code can't merge before it, or change after it.
+git switch -q main; git switch -qc feature/g1
+gstatus() { HEAD_REF=feature/g1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh; }
+$B .oomm/oomm.sh new G-1 feature "Gate" >/dev/null
+for d in requirement spec plan implementation-plan; do touch docs/work/G-1/$d.md; done
+$B .oomm/oomm.sh advance G-1 >/dev/null
+$B .oomm/oomm.sh approve G-1 spec --by "Pat Owner <po@x.io>" --quote ok >/dev/null
+$B .oomm/oomm.sh approve G-1 plan --by "Lee Lead <lead@x.io>" --quote ok >/dev/null
+$B .oomm/oomm.sh approve G-1 impl-plan --quote ok >/dev/null
+sedi 's/<fill in before stopping>/next/' docs/work/G-1/work.md; echo g > src/g.js; git add -A; git commit -qm implement
+st=$(gstatus); rc=$?
+t "release gate: code at implement can't merge" "1 1" "$rc $(echo "$st" | grep -c "G-1 is at 'implement': its release isn't approved yet")"
+for d in review security qa release; do touch docs/work/G-1/$d.md; done
+$B .oomm/oomm.sh advance G-1 --to release >/dev/null 2>&1
+$B .oomm/oomm.sh approve G-1 release --by "Lee Lead <lead@x.io>" --quote "ship it" >/dev/null
+sedi 's/<fill in before stopping>/next/' docs/work/G-1/work.md; git add -A; git commit -qm "release approved"
+st=$(gstatus); rc=$?
+t "release gate: approved and unchanged merges" "0 0" "$rc $(echo "$st" | grep -c 'Not approved for release')"
+echo g2 > src/g.js; git commit -qam "late change" --no-verify
+t "release gate: code changed after the approval can't merge" 1 "$(gstatus | grep -c 'G-1: code changed after its release was approved (src/g.js)')"
+git reset -q --hard HEAD~1
+git switch -q main; echo m > src/m.js; git add -A; git commit -qm "main moves on"; git push -q origin main; git fetch -q origin
+git switch -q feature/g1; git merge -q --no-edit main
+t "release gate: merging the default branch in isn't a change" 0 "$(gstatus | grep -c 'Not approved for release')"
+t "release gate: off when release isn't a gate" 0 "$(jq '.process.gates -= ["release"]' "$R-base/.oomm/config.json" > "$W/nogate.json"; git reset -q --hard HEAD~1; echo g3 > src/g.js; git commit -qam late --no-verify; OOMM_CONFIG="$W/nogate.json" gstatus | grep -c 'Not approved for release')"
 
 # The tier: changing it must not skip approvals. It changes only through oomm.sh retier, and dropping gates
 # needs someone who may approve them (with approvals_via_pr, from a /oomm retier comment).

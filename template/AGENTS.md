@@ -269,7 +269,8 @@ record of phase and approvals: a ticket moved by hand doesn't change the item.
   Codex through `.codex/hooks.json`; Gemini through `.gemini/settings.json`; Antigravity through
   `.agents/hooks.json`; Kiro through `.kiro/hooks/`); the **git pre-commit hook** for every commit,
   whatever tool or person made it (`oomm.sh setup` installs it, once per clone); and the **pull request
-  check**, which also fails when a generated tool file is out of date.
+  check**, which also fails while code waits for its release approval, when code changed after it, and
+  when a generated tool file is out of date.
 - Always editable: `docs/`, `.oomm/`, `.agents/`, each AI tool's folder (`.claude/`, `.codex/`, `.gemini/`,
   `.cursor/`, `.kiro/`, `.devin/`, `.github/` instructions, hooks, agents and skills), `.gitattributes`,
   `CODEOWNERS`, and the root `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md` and `CHANGELOG.md`.

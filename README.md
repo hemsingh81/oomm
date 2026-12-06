@@ -70,7 +70,8 @@ path) or just start asking for work: Oomm detects your build, test and lint comm
 5. **Review, security, QA:** independent subagents that didn't write the code check it, then QA checks every
    acceptance criterion with evidence.
 6. **Release ⛔:** the Definition of Done is checked; an approver approves the release, and the code is frozen.
-7. **Merge:** the pull request check confirms the approvals against the default branch's roster.
+7. **Merge:** the pull request check confirms the approvals against the default branch's roster, and fails
+   until the release is approved or if code changed after that.
 8. **Deploy, monitor, retro:** recorded in the same work item, so the next person sees the whole story.
 
 At any point, someone else can say "pick up ABC-12" and carry on from the handoff note. The full story,
