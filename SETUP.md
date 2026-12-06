@@ -131,7 +131,7 @@ so the whole team gets the same process.
 
 | Section | What it decides |
 |---------|-----------------|
-| `process` | The stages of each kind of work (`tiers`), which stages wait for approval (`gates`), which tiers may be expedited, whether approvals must come from pull request comments (`approvals_via_pr`) and from someone who didn't change the document (`require_distinct_approver`), and the size above which a trivial change gets a warning (`trivial_max_lines`) |
+| `process` | The stages of each kind of work (`tiers`), which stages wait for approval (`gates`), which tiers may be expedited, whether approvals must come from pull request comments (`approvals_via_pr`), from someone who didn't change the document (`require_distinct_approver`) and in commits the approver signed (`require_signed_approvals`), and the size above which a trivial change gets a warning (`trivial_max_lines`) |
 | `team` | `roles`, the `members` (name, email, GitHub handle, and one **or several** roles each), who may approve each gate (`approvers`) and who usually does each stage (`phase_owners`) |
 | `knowledge` | The **document types** (`types`): for each, its folder under `docs/`, whether file names are dated, the columns of its index, and what it's for. Also when a page counts as stale |
 | `commands` | Build, test, lint, coverage and security-scan commands |
@@ -174,9 +174,37 @@ are fixed, because the hooks, checks and skills all rely on them.
   may approve each gate.
 - **Approvals only from pull request comments** (`process.approvals_via_pr`, on in the Strict preset, GitHub
   only): see *Limitations*.
+- **Signed approvals** (`process.require_signed_approvals`): for teams that record approvals from the
+  terminal or the AI tool. Git lets anyone type any name and email, but not sign with someone else's key, so
+  the pull request check accepts a new approval only when the commit that recorded it is signed by the
+  approver, or the approver commented `/oomm approve <stage>` on the pull request. An approval relayed with
+  `--via` (given in Slack or a call) therefore needs that comment. See [Signed approvals](#signed-approvals).
 - **A large trivial change** gets a warning on its pull request when it changes more than
   `process.trivial_max_lines` lines of code (default 50; 0 turns it off). Trivial is for changes with no
   behaviour change; a warning, not a failure, because a long copy change is still trivial.
+
+### Signed approvals
+
+Each approver sets up commit signing once, in their own clone, with their own key, then records their
+approvals themselves (`oomm.sh approve … --quote "…"`, then commit):
+
+```bash
+git config user.signingkey ~/.ssh/id_ed25519.pub
+git config gpg.format ssh
+git config commit.gpgsign true
+```
+
+- **On GitHub:** each approver adds the same key to their account as a **signing key** (Settings, SSH and
+  GPG keys), and the roster has their GitHub handle (`team.members[].github`). The check asks GitHub
+  whether each approval commit is *Verified* and committed by that account. GPG keys work the same way.
+- **Elsewhere** (GitLab, Azure DevOps, Bitbucket, or to not rely on GitHub): put the approvers' public keys
+  in `.oomm/allowed_signers` on the default branch, one line each (`email ssh-ed25519 AAAA…`, git's
+  format), and the check verifies signatures with git itself. A pull request can't add itself a key: the
+  file is read from the default branch.
+- `oomm.sh doctor` says whether signing is set up in a clone, and the pre-commit hook warns when an
+  approval is about to be committed unsigned.
+- A squash or rebase merge done by GitHub keeps the check's result: the check runs on the pull request's
+  own commits, before the merge.
 
 ### Your own additions to the skills
 
@@ -347,7 +375,8 @@ shellcheck a failure, for CI).
   named person may approve, and git history shows who recorded it; for a hard guarantee, turn on
   CODEOWNERS so changes to `docs/work/` need the owner's PR review.
 - **Identity comes from `git config user.email`**, which anyone can set. It's for routing and roles
-  within a trusted team, not for security.
+  within a trusted team, not for security. Where approvals must be proven, use `approvals_via_pr`
+  (pull request comments) or `require_signed_approvals` (signed commits).
 - **Tool hooks are guard rails, and they differ.** Claude Code, Codex, Gemini CLI, Antigravity, Devin and
   Kiro get context on every prompt; Copilot and Cursor can't, so `AGENTS.md` makes them run `oomm.sh route`
   first. Some tools (JetBrains Junie and AI Assistant, Zed, Visual Studio and Xcode Copilot, chat

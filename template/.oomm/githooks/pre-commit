@@ -21,6 +21,7 @@ done <<<"$(git -C "$ROOT" diff --cached --name-only --diff-filter=ACMRD)"
 # Approvals made by hand. The engine records each approval in work.md and a row in log.md together; with
 # process.approvals_via_pr only the GitHub workflow records them, so none should be committed from a clone.
 via_pr=$(cfg '.process.approvals_via_pr // false')
+newappr=false
 while IFS= read -r w; do
   case "$w" in docs/work/*/work.md) ;; *) continue ;; esac
   logadd=$(git -C "$ROOT" diff --cached -- "${w%work.md}log.md" | grep -cE '^\+.*Approved by')
@@ -43,9 +44,19 @@ while IFS= read -r w; do
       reasons+="  - $w: '$g' marked approved in a commit from a clone; this project records approvals only from /oomm approve comments on the pull request"$'\n'
     elif [ "$logadd" -eq 0 ]; then
       reasons+="  - $w: '$g' marked approved without the log.md row oomm.sh approve writes; record approvals with oomm.sh approve"$'\n'
+    else
+      newappr=true
     fi
   done
 done <<<"$(git -C "$ROOT" diff --cached --name-only --diff-filter=AM)"
+
+# process.require_signed_approvals: the pull request check accepts an approval only from a commit signed by the
+# approver (or their /oomm comment). Say so now rather than on the pull request. (-S on the command line can't be
+# seen from here, so this only warns.)
+if $newappr && [ "$(cfg '.process.require_signed_approvals // false')" = true ] &&
+   [ "$(git -C "$ROOT" config --get commit.gpgsign)" != true ]; then
+  echo "oomm: this commit records an approval, and this project accepts approvals only from commits the approver signs. Commit it as the approver with 'git commit -S', or turn signing on once: see SETUP.md, Signed approvals." >&2
+fi
 
 problems=$(echo '{"stop_hook_active":false}' | OOMM_SKIP_HANDOFF=1 bash "$HERE/../hooks/check-on-stop.sh" 2>&1 >/dev/null) || true
 

@@ -77,9 +77,10 @@ with the right role, and with Strict must be someone other than the author, givi
 request comment. Pull requests can't merge without an approved release, or if code changed after that
 approval. Decisions (ADRs), postmortems and the history of each work item stay in the repository.
 
-Add GitHub branch protection, make the Oomm check required and turn on CODEOWNERS for `docs/work/`. On its own,
-Oomm identifies people by their git email, which anyone can set. Oomm gives you an audit trail; it isn't a
-compliance certification such as SOX or PCI DSS.
+Add GitHub branch protection, make the Oomm check required and turn on CODEOWNERS for `docs/work/`. A typed
+git name or email proves nothing, so approvals should come either from pull request comments (Strict) or
+from commits each approver signs with their own key (`process.require_signed_approvals`). Oomm gives you an
+audit trail; it isn't a compliance certification such as SOX or PCI DSS.
 
 ### Healthcare, government and other regulated work
 These use Strict for the same reasons as banking. Requirement, spec, plan, review and QA evidence are linked

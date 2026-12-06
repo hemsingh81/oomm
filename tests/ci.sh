@@ -255,4 +255,42 @@ t "--by: a claimed /oomm comment that isn't there is refused" 1 "$(GH_TOKEN=x vs
 printf 'pato\t/oomm approve spec\n' > "$W/comments.tsv"
 st=$(GH_TOKEN=x vstatus)
 t "--by: the /oomm comment is there" "0 0" "$(echo "$st" | grep -c "can't be accepted") $(echo "$st" | grep -c 'recorded by someone else')"
+# process.require_signed_approvals: a new approval counts only from a commit the approver signed, or their comment
+jq '.process.require_signed_approvals = true' "$R-base/.oomm/config.json" > c && mv c "$R-base/.oomm/config.json"
+rm -f "$W/comments.tsv"
+vrec "Pat Owner <po@x.io>" "Pat Owner" "po@x.io"
+t "signed: unchecked without GitHub or allowed_signers is refused" 1 "$(vstatus | grep -c "V-1, spec: signatures can't be checked here")"
+for k in pat lee; do ssh-keygen -q -t ed25519 -N '' -C "$k" -f "$W/$k"; done
+git switch -q main
+printf 'po@x.io namespaces="git" %s\nlead@x.io namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$W/pat.pub")" "$(cut -d' ' -f1,2 "$W/lee.pub")" > .oomm/allowed_signers
+git add .oomm/allowed_signers; git commit -qm "approvers' keys"; git push -q origin main; git switch -q feature/v1
+vsign() {   # KEY: the spec approval, committed as Pat Owner and signed with KEY
+  vrec "Pat Owner <po@x.io>" "Pat Owner" "po@x.io"
+  git -c gpg.format=ssh -c user.signingkey="$W/$1" commit -q --amend --no-edit -S
+}
+vsign pat
+t "signed: by the approver's own key, accepted" 0 "$(vstatus | grep -c "can't be accepted")"
+vsign lee
+t "signed: with someone else's key, refused" 1 "$(vstatus | grep -c "V-1, spec: commit .* isn't signed by Pat Owner <po@x.io>")"
+vrec "Pat Owner <po@x.io>" "Pat Owner" "po@x.io"
+t "signed: unsigned, refused" 1 "$(vstatus | grep -c "V-1, spec: commit .* isn't signed by Pat Owner")"
+git reset -q --hard "$VB"
+$B .oomm/oomm.sh approve V-1 spec --by "Pat Owner <po@x.io>" --via "standup" $Q "spec is right" >/dev/null; git commit -qam relayed
+t "signed: a relayed approval needs the approver's comment" 1 "$(vstatus | grep -c "comments \`/oomm approve spec\` on this pull request")"
+printf 'pato\t/oomm approve spec\n' > "$W/comments.tsv"
+t "signed: with their /oomm comment, accepted" 0 "$(GH_TOKEN=x vstatus | grep -c "can't be accepted")"
+rm -f "$W/comments.tsv"
+# On GitHub (no allowed_signers): GitHub's verification of the commit, and the committer's account
+git switch -q main; git rm -q .oomm/allowed_signers; git commit -qm "no keys file"; git push -q origin main; git switch -q feature/v1
+cat >> "$W/bin/gh" <<EOF2
+case "\$*" in *repos/x/y/commits/*) cat "$W/verify.tsv" ;; esac
+EOF2
+vrec "Pat Owner <po@x.io>" "Pat Owner" "po@x.io"
+printf 'true\tpato\n' > "$W/verify.tsv"
+t "signed (GitHub): verified, by the approver's account" 0 "$(GH_TOKEN=x vstatus | grep -c "can't be accepted")"
+printf 'false\tpato\n' > "$W/verify.tsv"
+t "signed (GitHub): not verified, refused" 1 "$(GH_TOKEN=x vstatus | grep -c "isn't signed by Pat Owner")"
+printf 'true\tlee\n' > "$W/verify.tsv"
+t "signed (GitHub): verified for another account, refused" 1 "$(GH_TOKEN=x vstatus | grep -c "isn't signed by Pat Owner")"
+jq '.process.require_signed_approvals = false' "$R-base/.oomm/config.json" > c && mv c "$R-base/.oomm/config.json"
 finish ci

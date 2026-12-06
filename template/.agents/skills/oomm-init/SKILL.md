@@ -204,6 +204,11 @@ Tell them each person can also pick the session model in their tool (for Claude 
   anyone else). Store `process.approvals_via_pr` (false / true). Then: **May the author of a document
   approve it?** Yes (Recommended for small teams) / No, someone else must (Recommended with Strict; needs
   at least two people who may approve each gate). Store `process.require_distinct_approver`.
+  If approvals may be recorded in the AI tool (`approvals_via_pr` false), ask: **Must approvers sign the
+  commits that record their approvals?** No (Recommended for most teams) / Yes, with their own SSH or GPG
+  key (Recommended for banking, healthcare and other audited work: a typed name can be faked, a
+  signature can't; each approver sets up signing once, SETUP.md *Signed approvals*). Store
+  `process.require_signed_approvals`. With `approvals_via_pr` it isn't needed: comments already prove who.
 Also confirm the default branch, branch naming (`feature/<id>`, …) and environment names you detected.
 
 ## 6. Integrations (optional; one call)

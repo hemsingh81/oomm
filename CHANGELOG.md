@@ -11,8 +11,16 @@ review the diff and commit it. A release that needs you to do something says so 
   GitHub workflow builds it every weekday and keeps it as a download on the run; `"dashboard": {"pages": true}`
   also publishes it to GitHub Pages. See [The team dashboard](SETUP.md#the-team-dashboard).
 
+- **Signed approvals.** With `process.require_signed_approvals`, the pull request check accepts a new
+  approval only from a commit the approver signed with their own SSH or GPG key (checked by GitHub, or by
+  git against `.oomm/allowed_signers` on the default branch), or from their `/oomm` comment on the pull
+  request. A typed git name or email no longer counts as proof. `oomm-init` asks about it, `oomm.sh doctor`
+  says whether a clone signs, and the pre-commit hook warns before an unsigned approval is committed.
+  See [Signed approvals](SETUP.md#signed-approvals).
+
 **Upgrade notes:** the upgrade adds the dashboard jobs to `.github/workflows/oomm.yml`. If you changed
 that file, check the diff keeps your changes. Publishing to Pages stays off until you turn it on.
+Signed approvals are off until you turn them on.
 
 ## v1.2.3 (2026-12-06)
 
