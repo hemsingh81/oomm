@@ -87,7 +87,7 @@ case "$verb" in
     else reply "Oomm ❌ $(printf '%s' "$out" | sed 's/^oomm: //')"; fi ;;
   confirm-expedite)
     id=$(pick_item "$a1") || exit 0
-    if out=$(bash "$BIN" confirm-expedite "$id" --by "$who" --quote "$quote" 2>&1); then
+    if out=$(bash "$BIN" confirm-expedite "$id" --by "$who" --via "pull request $PR_NUMBER" --quote "$quote" 2>&1); then
       save "chore(oomm): confirm expedite of $id (by ${COMMENTER:-?})" && reply "Oomm ✅ $out"
     else reply "Oomm ❌ $(printf '%s' "$out" | sed 's/^oomm: //')"; fi ;;
   status)

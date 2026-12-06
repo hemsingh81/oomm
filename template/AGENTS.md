@@ -168,7 +168,8 @@ Never edit `phase`, `tier`, `*_approved`, `*_approved_by`, `expedited` or `log.m
 At a gate, present the document, run `wait <id> "<approver roles>: approve <phase>"`, and **stop**.
 When an allowed person approves, run
 `approve <id> <phase> --quote "<their exact words>"`, adding `--by "Name <email>" --via "<where>"` when
-the approver isn't the person at the keyboard (they said it in Slack, a meeting or a call). The engine
+the approver isn't the person at the keyboard (they said it in Slack, a meeting or a call); the engine
+refuses `--by` someone else without `--via`, and the pull request lists who relayed each such approval. The engine
 checks the approver's role against the roster, records who, how and their words, and advances. If it
 refuses, tell the user who can approve. **Never approve without a person's words saying so**, and never
 put words in their mouth. On GitHub, approvers can also comment `/oomm approve <phase>` on the pull

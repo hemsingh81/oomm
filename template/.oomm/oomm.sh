@@ -136,7 +136,7 @@ advance_once() {
   fi
   nxt=$(next_phase "$tier" "$phase")
   if [ "$nxt" = done ] && [ "$(fm "$f" expedited)" = "true" ] && [ -z "$(fm "$f" expedite_confirmed_by)" ]; then
-    die "$id was expedited. Before closing it, an approver must confirm after the fact: oomm.sh confirm-expedite $id --by \"<name>\" --quote \"<their words>\""
+    die "$id was expedited. Before closing it, an approver must confirm after the fact: oomm.sh confirm-expedite $id --quote \"<their words>\" (and --by \"<name>\" --via \"<where>\" when the approver isn't at this keyboard)"
   fi
   wait=$(waiting_for "$nxt")
   fm_set "$f" phase "$nxt"
@@ -211,6 +211,7 @@ cmd_approve() {
   done
   [ -n "$quote" ] || die "an approval needs the approver's own words: add --quote \"<what they said>\". Never approve without a person saying so."
   require_pr_approval "$phase"
+  problem=$(relay_problem "$by" "$via"); [ -z "$problem" ] || die "$problem"
   f=$(item_file "$id") || exit 1
   note_branch "$f"
   id=$(fm "$f" id); tier=$(fm "$f" tier); phases=$(tier_phases "$tier")
@@ -282,6 +283,7 @@ cmd_retier() {
     gate=${dropped%% *}
     p=$(approver_problem "$by" "$gate")
     [ -z "$p" ] || die "a $new skips approvals a $old needs ($dropped), so someone who may approve '$gate' must agree. $p"
+    p=$(relay_problem "$by" "$via"); [ -z "$p" ] || die "$p"
   fi
   first=$(tier_phases "$new" | awk '{print $1}')
   for p in $GATES; do g=$(gate_of "$p") || continue; fm_set "$f" "$g" false; fm_set "$f" "${g}_by" ""; done
@@ -339,25 +341,26 @@ cmd_expedite() {
   fm_set "$f" expedite_confirmed_by ""
   log_row "$f" "$(fm "$f" phase)" "EXPEDITED ($reason): \"$quote\". $n approval(s) deferred; an approver must confirm before the item closes."
   echo "$id expedited: approvals before implement are deferred. Write short requirement.md and plan.md, then: oomm.sh advance $id --to implement"
-  echo "Before it can close, an approver must run or authorise: oomm.sh confirm-expedite $id --by \"<name>\" --quote \"<their words>\""
+  echo "Before it can close, an approver must run or authorise: oomm.sh confirm-expedite $id --quote \"<their words>\" (and --by \"<name>\" --via \"<where>\" when the approver isn't at this keyboard)"
   tracker_notify "$f" "EXPEDITED ($reason): approvals before implement are deferred and must be confirmed before it closes."
 }
 
 cmd_confirm_expedite() {
-  local id=${1:-} by quote="" f tier first problem g
-  [ $# -ge 1 ] || die "usage: confirm-expedite <id> --by \"Name <email>\" --quote \"<their words>\""
+  local id=${1:-} by via="" quote="" f tier first problem g
+  [ $# -ge 1 ] || die "usage: confirm-expedite <id> --by \"Name <email>\" --quote \"<their words>\" [--via \"where\"]"
   shift
   by=$(me)
-  while [ $# -gt 0 ]; do case "$1" in --by) by=${2:-}; shift 2 ;; --quote) quote=${2:-}; shift 2 ;; *) die "unknown option $1" ;; esac; done
+  while [ $# -gt 0 ]; do case "$1" in --by) by=${2:-}; shift 2 ;; --via) via=${2:-}; shift 2 ;; --quote) quote=${2:-}; shift 2 ;; *) die "unknown option $1" ;; esac; done
   [ -n "$quote" ] || die "add --quote with the approver's words"
   require_pr_approval confirm-expedite
+  problem=$(relay_problem "$by" "$via"); [ -z "$problem" ] || die "$problem"
   f=$(item_file "$id") || exit 1
   [ "$(fm "$f" expedited)" = "true" ] || die "$(fm "$f" id) wasn't expedited"
   tier=$(fm "$f" tier)
   first=""; for g in $(tier_phases "$tier"); do [ "$g" = implement ] && break; gate_of "$g" >/dev/null && { first=$g; break; }; done
   if [ -n "$first" ]; then problem=$(approver_problem "$by" "$first"); [ -z "$problem" ] || die "$problem"; fi
-  fm_set "$f" expedite_confirmed_by "$(clean "$by") on $(today)"
-  log_row "$f" "$(fm "$f" phase)" "Expedite confirmed after the fact by $by: \"$quote\"."
+  fm_set "$f" expedite_confirmed_by "$(clean "$by")${via:+ via $(clean "$via")} on $(today)"
+  log_row "$f" "$(fm "$f" phase)" "Expedite confirmed after the fact by $by${via:+ via $via}: \"$quote\"."
   echo "Expedite of $(fm "$f" id) confirmed by $by."
   tracker_notify "$f" "expedite confirmed after the fact by $(printf '%s' "$by" | sed 's/ *<.*//')."
 }
@@ -984,7 +987,8 @@ Moving work along
   wait <id> "<who: what>"                      record who the item is waiting on ("" clears)
   take <id>                                    make yourself the owner
   expedite <id> "<reason>" --quote "<words>"   emergency: defer approvals before implement (hotfix)
-  confirm-expedite <id> --by "<name>" --quote "<words>"   after-the-fact approval of an expedite
+  confirm-expedite <id> --by "<name>" --quote "<words>" [--via "where"]
+                                               after-the-fact approval of an expedite
 
 Tracker (Jira, GitHub Issues, Azure Boards: tracker in config.json; tokens from the environment)
   tracker check                                configuration, credentials and a test connection

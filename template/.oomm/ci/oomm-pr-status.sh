@@ -78,7 +78,7 @@ via_pr=$(cfg '.process.approvals_via_pr // false')
 # maintainers can edit anyone's comment, so its text may not be its author's words (GraphQL's "editor" is
 # who last edited it; null when nobody did). The author's own edits count.
 pr_comments=""
-if [ "$via_pr" = true ] && [ -n "${GH_TOKEN:-}" ] && [ -n "${PR_NUMBER:-}" ]; then
+if [ -n "${GH_TOKEN:-}" ] && [ -n "${PR_NUMBER:-}" ]; then
   pr_comments=$(gh api graphql --paginate -f owner="${GITHUB_REPOSITORY%%/*}" -f name="${GITHUB_REPOSITORY#*/}" -F number="$PR_NUMBER" -f query='
     query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
       repository(owner: $owner, name: $name) { pullRequest(number: $number) {
@@ -103,6 +103,37 @@ commented() {
   done <<<"$pr_comments"
   return 1
 }
+# Without approvals_via_pr an approval names a person, but anyone can type a name. relay_check compares the
+# person named with whoever committed the record (git authorship isn't proof either, but it makes relaying
+# visible):
+#   - "via pull request <this one>": the person's /oomm comment must be on this pull request;
+#   - committed by the person named: accepted;
+#   - committed by someone else, saying where it was given (--via): accepted, and listed for the reviewers;
+#   - committed by someone else, saying nothing: refused.
+# relay_check LABEL WHO VIA KEY_REGEX VERB [ARG]   (needs $rel and $id)
+relayed=""
+relay_check() {
+  local label=$1 who=$2 via=$3 key=$4 verb=$5 arg=${6:-} ae an
+  [ "$via_pr" = true ] && return 0           # comments are required anyway
+  [ "$(member_count)" -gt 0 ] || return 0    # solo: nobody else to approve
+  if [ -n "${PR_NUMBER:-}" ] && [ "$via" = "pull request $PR_NUMBER" ]; then
+    [ -n "${GH_TOKEN:-}" ] || return 0       # run without access to the comments
+    commented "$who" "$id" "$verb" ${arg:+"$arg"} ||
+      appr+="- $label: recorded as given by '$who' on this pull request, but they haven't commented \`/oomm $verb${arg:+ $arg}\` here."$'\n'
+    return 0
+  fi
+  IFS=$'\t' read -r ae an < <(git log --format='%ae%x09%an' -G "$key" -- "$rel" 2>/dev/null | head -n 1)
+  [ -n "$ae$an" ] || return 0
+  same_person "$who" "$an <$ae>" && return 0
+  if [ -n "$via" ]; then
+    relayed+="| $label | $who | $an | $via |"$'\n'
+  else
+    appr+="- $label: names '$who' as the approver, but $an <$ae> recorded it without saying where $who gave it. Record an approval given elsewhere with oomm.sh approve --by \"<name>\" --via \"<where>\"."$'\n'
+  fi
+}
+# by_who / by_via FIELD: "Name <email> via where on YYYY-MM-DD[, from tier]" -> the person / the where
+by_who() { printf '%s' "$1" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}.*$//; s/ via .*$//'; }
+by_via() { printf '%s' "$1" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}.*$//' | sed -n 's/^.* via //p'; }
 expedite_tiers=$(cfg '(.process.expedite_tiers // ["hotfix"]) | join(" ")')
 appr=""
 if [ -n "$items" ]; then
@@ -120,11 +151,12 @@ if [ -n "$items" ]; then
     dropped=""; [ -n "$orig" ] && [ "$orig" != "$tier" ] && dropped=$(dropped_gates "$orig" "$tier" | tr '\n' ' ' | sed 's/ $//')
     if [ -n "$dropped" ]; then
       rb=$(fm "$f" retiered_by)
-      who=$(printf '%s' "$rb" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}.*$//; s/ via .*$//')
+      who=$(by_who "$rb")
       if [ -z "$who" ]; then
         appr+="- $id: changed from $orig to $tier, skipping the $dropped approvals, and nobody is recorded as agreeing (use oomm.sh retier)."$'\n'
       else
         p=$(approver_problem "$who" "${dropped%% *}"); [ -z "$p" ] || appr+="- $id, retier from $orig to $tier: $p"$'\n'
+        relay_check "$id, retier to $tier" "$who" "$(by_via "$rb")" '^retiered_by:' retier "$tier"
         if [ "$via_pr" = true ] && ! commented "$who" "$id" retier "$tier"; then
           appr+="- $id: '$who' hasn't commented \`/oomm retier $tier\` on this pull request (this project requires that to skip approvals)."$'\n'
         fi
@@ -142,12 +174,13 @@ if [ -n "$items" ]; then
           fi
           continue ;;
       esac
-      who=$(printf '%s' "$by" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}$//; s/ via .*$//')
+      who=$(by_who "$by")
       if [ -z "$who" ]; then
         appr+="- $id, $ph: approved, but nobody is named (${g}_by is empty)."$'\n'
       else
         p=$(approver_problem "$who" "$ph"); [ -z "$p" ] || appr+="- $id, $ph: $p"$'\n'
         p=$(distinct_problem "$who" "$ph" "$f"); [ -z "$p" ] || appr+="- $id, $ph: $p"$'\n'
+        relay_check "$id, $ph" "$who" "$(by_via "$by")" "^${g}:[[:space:]]*true" approve "$ph"
       fi
       if [ "$via_pr" = true ] && [ -n "$who" ] && ! commented "$who" "$id" approve "$ph"; then
         appr+="- $id, $ph: '$who' hasn't commented \`/oomm approve $ph\` on this pull request (this project requires that)."$'\n'
@@ -156,8 +189,9 @@ if [ -n "$items" ]; then
     c=$(fm "$f" expedite_confirmed_by)
     if [ -n "$c" ] && [ "$c" != "$(fm "$basef" expedite_confirmed_by)" ]; then
       first=""; for ph in $(tier_phases "$tier"); do [ "$ph" = implement ] && break; gate_of "$ph" >/dev/null && { first=$ph; break; }; done
-      who=$(printf '%s' "$c" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}$//')
+      who=$(by_who "$c")
       if [ -n "$first" ]; then p=$(approver_problem "$who" "$first"); [ -z "$p" ] || appr+="- $id, expedite confirmation: $p"$'\n'; fi
+      relay_check "$id, expedite confirmation" "$who" "$(by_via "$c")" '^expedite_confirmed_by:[[:space:]]*[^[:space:]]' confirm-expedite
       if [ "$via_pr" = true ] && ! commented "$who" "$id" confirm-expedite; then
         appr+="- $id: '$who' hasn't commented \`/oomm confirm-expedite\` on this pull request (this project requires that)."$'\n'
       fi
@@ -172,6 +206,9 @@ if [ -n "$items" ]; then
 fi
 if [ -n "$appr" ]; then
   fail=1; body+=$'\n'"#### ❌ Approvals that can't be accepted"$'\n'"$appr"
+fi
+if [ -n "$relayed" ]; then
+  body+=$'\n'"#### Approvals recorded by someone else"$'\n'"Given elsewhere and recorded by another person: check with the approver if in doubt."$'\n\n'"| Item, stage | Approver | Recorded by | Where |"$'\n'"|---|---|---|---|"$'\n'"$relayed"
 fi
 
 # A trivial item is for changes with no behaviour change; a large one is probably the wrong tier. A warning,

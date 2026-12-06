@@ -127,7 +127,7 @@ cp "$W/basecfg" "$R-base/.oomm/config.json"
 git switch -q main; git switch -qc chore/t1
 $B .oomm/oomm.sh new T-1 trivial "Button copy" >/dev/null
 seq 1 60 > src/b.js; touch docs/work/T-1/release.md
-$B .oomm/oomm.sh approve T-1 release --by "Lee Lead <lead@x.io>" --quote "ship it" >/dev/null
+$B .oomm/oomm.sh approve T-1 release --by "Lee Lead <lead@x.io>" --via standup --quote "ship it" >/dev/null
 git add -A; git commit -qm big
 st=$(HEAD_REF=chore/t1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh)
 t "trivial: a large change is warned about" 1 "$(echo "$st" | grep -c 'A trivial item that changes 60 lines of code')"
@@ -141,15 +141,15 @@ gstatus() { HEAD_REF=feature/g1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-sta
 $B .oomm/oomm.sh new G-1 feature "Gate" >/dev/null
 for d in requirement spec plan implementation-plan; do touch docs/work/G-1/$d.md; done
 $B .oomm/oomm.sh advance G-1 >/dev/null
-$B .oomm/oomm.sh approve G-1 spec --by "Pat Owner <po@x.io>" --quote ok >/dev/null
-$B .oomm/oomm.sh approve G-1 plan --by "Lee Lead <lead@x.io>" --quote ok >/dev/null
+$B .oomm/oomm.sh approve G-1 spec --by "Pat Owner <po@x.io>" --via standup --quote ok >/dev/null
+$B .oomm/oomm.sh approve G-1 plan --by "Lee Lead <lead@x.io>" --via standup --quote ok >/dev/null
 $B .oomm/oomm.sh approve G-1 impl-plan --quote ok >/dev/null
 sedi 's/<fill in before stopping>/next/' docs/work/G-1/work.md; echo g > src/g.js; git add -A; git commit -qm implement
 st=$(gstatus); rc=$?
 t "release gate: code at implement can't merge" "1 1" "$rc $(echo "$st" | grep -c "G-1 is at 'implement': its release isn't approved yet")"
 for d in review security qa release; do touch docs/work/G-1/$d.md; done
 $B .oomm/oomm.sh advance G-1 --to release >/dev/null 2>&1
-$B .oomm/oomm.sh approve G-1 release --by "Lee Lead <lead@x.io>" --quote "ship it" >/dev/null
+$B .oomm/oomm.sh approve G-1 release --by "Lee Lead <lead@x.io>" --via standup --quote "ship it" >/dev/null
 sedi 's/<fill in before stopping>/next/' docs/work/G-1/work.md; git add -A; git commit -qm "release approved"
 st=$(gstatus); rc=$?
 t "release gate: approved and unchanged merges" "0 0" "$rc $(echo "$st" | grep -c 'Not approved for release')"
@@ -216,9 +216,39 @@ t "expedite: unconfirmed merges without approvals_via_pr" 0 "$(xstatus | grep -c
 jq '.process.approvals_via_pr = true' "$W/basecfg" > "$R-base/.oomm/config.json"; : > "$W/comments.tsv"
 st=$(GH_TOKEN=x xstatus); rc=$?
 t "strict: an unconfirmed expedite can't merge" "1 1" "$rc $(echo "$st" | grep -c 'X-1 was expedited: before it merges')"
-$B .oomm/oomm.sh confirm-expedite X-1 --by "Lee Lead <lead@x.io>" $Q "agreed" >/dev/null; git commit -qam confirm
+$B .oomm/oomm.sh confirm-expedite X-1 --by "Lee Lead <lead@x.io>" --via call $Q "agreed" >/dev/null; git commit -qam confirm
 t "strict: a confirmation needs the approver's comment" 1 "$(GH_TOKEN=x xstatus | grep -c "X-1: 'Lee Lead <lead@x.io>' hasn't commented \`/oomm confirm-expedite\`")"
 printf 'lee\t/oomm confirm-expedite\n' > "$W/comments.tsv"
 t "strict: a confirmed expedite merges" 0 "$(GH_TOKEN=x xstatus | grep -c "can't be accepted")"
 cp "$W/basecfg" "$R-base/.oomm/config.json"
+
+# --by: an approval recorded for someone else must say where they gave it, and the pull request check compares
+# the person named with whoever committed the record (approvals_via_pr is off here).
+git switch -q main; git switch -qc feature/v1; git config user.name "Dev One"; git config user.email dev@x.io
+$B .oomm/oomm.sh new V-1 feature "Relay" >/dev/null; touch docs/work/V-1/requirement.md docs/work/V-1/spec.md
+$B .oomm/oomm.sh advance V-1 >/dev/null; sedi 's/<fill in before stopping>/next/' docs/work/V-1/work.md; git add -A; git commit -qm v1
+VB=$(git rev-parse HEAD)
+vstatus() { HEAD_REF=feature/v1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh; }
+vrec() {   # BY-FIELD [NAME EMAIL]: a spec approval written into work.md and committed as NAME <EMAIL>
+  git reset -q --hard "$VB"
+  sedi "s/^spec_approved:.*/spec_approved: true/; s/^spec_approved_by:.*/spec_approved_by: $1 on 2026-01-01/" docs/work/V-1/work.md
+  git -c user.name="${2:-Dev One}" -c user.email="${3:-dev@x.io}" commit -qam "approval"
+}
+t "--by: someone else's approval needs --via" 1 "$($B .oomm/oomm.sh approve V-1 spec --by 'Pat Owner <po@x.io>' $Q ok 2>&1 | grep -c "isn't you (Dev One <dev@x.io>): say where they approved with --via")"
+$B .oomm/oomm.sh approve V-1 spec --by "Pat Owner <po@x.io>" --via "standup" $Q "spec is right" >/dev/null; git commit -qam relayed
+st=$(vstatus)
+t "--by: a relayed approval passes" 0 "$(echo "$st" | grep -c "can't be accepted")"
+t "--by: and is listed for reviewers" 1 "$(echo "$st" | grep -c '| V-1, spec | Pat Owner <po@x.io> | Dev One | standup |')"
+vrec "Pat Owner <po@x.io>"
+t "--by: someone else's name, no --via, refused" 1 "$(vstatus | grep -c "V-1, spec: names 'Pat Owner <po@x.io>' as the approver, but Dev One <dev@x.io> recorded it without saying where")"
+vrec "Pat Owner <po@x.io>" "Pat Owner" "pat@elsewhere.io"
+st=$(vstatus)
+t "--by: committed by the approver themselves (name match)" "0 0" "$(echo "$st" | grep -c "can't be accepted") $(echo "$st" | grep -c 'recorded by someone else')"
+vrec "Pat Owner <po@x.io> via pull request 7"
+t "--by: 'via pull request' isn't checked without access to its comments" 0 "$(vstatus | grep -c "can't be accepted")"
+: > "$W/comments.tsv"
+t "--by: a claimed /oomm comment that isn't there is refused" 1 "$(GH_TOKEN=x vstatus | grep -c "V-1, spec: recorded as given by 'Pat Owner <po@x.io>' on this pull request, but they haven't commented")"
+printf 'pato\t/oomm approve spec\n' > "$W/comments.tsv"
+st=$(GH_TOKEN=x vstatus)
+t "--by: the /oomm comment is there" "0 0" "$(echo "$st" | grep -c "can't be accepted") $(echo "$st" | grep -c 'recorded by someone else')"
 finish ci

@@ -34,12 +34,22 @@ review the diff and commit it. A release that needs you to do something says so 
   comment, so one of them could turn someone else's comment into an approval. Now a comment counts only if
   nobody but its author edited it (the check asks GitHub's GraphQL API who edited each comment).
 
+- **Approvals recorded for someone else are visible.** `approve`, `confirm-expedite` and `retier` refuse
+  `--by` someone other than you without `--via "<where they said it>"`. Without `approvals_via_pr`, the pull
+  request check compares each new approval's approver with whoever committed it: a match passes; a
+  relayed one with `--via` passes and is listed under *Approvals recorded by someone else*; one with
+  neither is refused; and one recorded "via pull request N" needs that person's `/oomm` comment there.
+  Git authorship can still be set to anything, so `approvals_via_pr` remains the only proof.
+
 **Upgrade notes:**
 - Open pull requests whose work items haven't reached an approved release now fail the check. Finish the
   stages and approve the release, or, if your team merges before releasing, switch the release gate off
   with `oomm-init stages`.
 - A work item whose tier was already changed by hand on an open pull request now fails the check: run
   `oomm.sh retier` with an approver, or put the tier back.
+- `approve --by` someone else now needs `--via`. A hand-written approval on an open pull request that names
+  someone other than its committer, with no `via`, now fails the check: record it again with
+  `oomm.sh reset` and `oomm.sh approve --by … --via …`.
 - Releases from before checksums were published (v1.1.1 and older) now install only with
   `OOMM_ALLOW_UNVERIFIED=1`.
 

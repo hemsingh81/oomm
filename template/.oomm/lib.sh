@@ -206,6 +206,20 @@ who_email() {
     *) cfg --arg n "$(lower "$1")" '[.team.members[]? | select(((.name // "") | ascii_downcase) == $n) | .email][0] // empty' | tr '[:upper:]' '[:lower:]' ;;
   esac
 }
+# same_person A B: do A and B ("Name <email>", an email, or a roster member's name) name the same person?
+same_person() {
+  local ea eb na nb
+  ea=$(who_email "$1"); eb=$(who_email "$2")
+  [ -n "$ea" ] && [ "$ea" = "$eb" ] && return 0
+  na=$(lower "$(printf '%s' "$1" | sed 's/ *<.*//; s/^ *//; s/ *$//')"); nb=$(lower "$(printf '%s' "$2" | sed 's/ *<.*//; s/^ *//; s/ *$//')")
+  [ -n "$na" ] && [ "$na" = "$nb" ]
+}
+# relay_problem WHO VIA -> why recording WHO's approval at this keyboard needs --via (empty if it doesn't): an
+# approval given elsewhere (Slack, a call) must say where, so the pull request check can show who relayed it.
+relay_problem() {
+  [ -n "$2" ] || same_person "$1" "$(me)" && return 0
+  echo "$1 isn't you ($(me)): say where they approved with --via \"<where: Slack, a call, a meeting>\". Never record an approval for someone who hasn't given it."
+}
 # distinct_problem WHO PHASE WORKFILE -> why WHO may not approve PHASE (empty if they may): with
 # process.require_distinct_approver, nobody who changed the stage's document may approve it. "Changed" =
 # authored a commit to it, or has uncommitted changes to it at this keyboard.

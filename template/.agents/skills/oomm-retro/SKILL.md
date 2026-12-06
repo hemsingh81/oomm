@@ -24,7 +24,7 @@ branch if `source_control.records_direct_to_default` is true).
 6. **Expedited items** (`expedited: true`): the engine won't close them until an approver confirms
    after the fact. Show the requirement, plan and postmortem to an approver of the first skipped gate,
    `oomm.sh wait <id> "<role>: confirm expedite"`, stop, and on their word run
-   `oomm.sh confirm-expedite <id> --by "<name>" --quote "<their words>"` (they can also comment
+   `oomm.sh confirm-expedite <id> --quote "<their words>"` (adding `--by "<name>" --via "<where>"` when they aren't at the keyboard) (they can also comment
    `/oomm confirm-expedite` on the PR).
 7. Rewrite *Handoff* to "Done", then `oomm.sh advance <id> "Retro written"`.
 8. Tell the user it's finished, which files to commit together, and any follow-up items to start.

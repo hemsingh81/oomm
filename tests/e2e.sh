@@ -204,7 +204,7 @@ t "additions named on every prompt" 1 "$(hook hi | grep -c 'Team additions to sk
 t "pack includes the additions" 1 "$(O pack F-2 --phase review | grep -c 'every new SQL query has an index')"
 rm .oomm/custom/oomm-review.md
 touch docs/work/F-2/plan.md docs/work/F-2/implementation-plan.md
-O approve F-2 plan --by lead@x.io $Q "plan ok" >/dev/null; O approve F-2 impl-plan $Q "tasks ok" >/dev/null
+O approve F-2 plan --by lead@x.io --via call $Q "plan ok" >/dev/null; O approve F-2 impl-plan $Q "tasks ok" >/dev/null
 for d in review security; do touch docs/work/F-2/$d.md; done
 O advance F-2 >/dev/null; O advance F-2 >/dev/null
 t "STOP at role boundary" 1 "$(O advance F-2 2>/dev/null | grep -c '^STOP:.*qa')"
@@ -212,9 +212,9 @@ t "STOP at role boundary" 1 "$(O advance F-2 2>/dev/null | grep -c '^STOP:.*qa')
 jq "$TEAM | .team.members[0].roles = [\"developer\", \"qa\"] | .team.members[2].roles = [\"tech-lead\", \"product-owner\"]" $W/cfg > .oomm/config.json
 t "validate: several roles" 0 "$(O validate >/dev/null; echo $?)"
 O new F-4 feature "Two hats" >/dev/null; ho F-4; touch docs/work/F-4/requirement.md docs/work/F-4/spec.md; O advance F-4 >/dev/null
-t "several roles: approves as product-owner" 0 "$(O approve F-4 spec --by lead@x.io $Q 'spec ok' >/dev/null 2>&1; echo $?)"
+t "several roles: approves as product-owner" 0 "$(O approve F-4 spec --by lead@x.io --via call $Q 'spec ok' >/dev/null 2>&1; echo $?)"
 touch docs/work/F-4/plan.md docs/work/F-4/implementation-plan.md
-t "several roles: approves as tech-lead" 0 "$(O approve F-4 plan --by lead@x.io $Q 'plan ok' >/dev/null 2>&1; echo $?)"
+t "several roles: approves as tech-lead" 0 "$(O approve F-4 plan --by lead@x.io --via call $Q 'plan ok' >/dev/null 2>&1; echo $?)"
 O approve F-4 impl-plan $Q "tasks ok" >/dev/null; for d in review security; do touch docs/work/F-4/$d.md; done
 O advance F-4 >/dev/null; O advance F-4 >/dev/null
 t "several roles: no STOP at a stage they own" "0 qa" "$(O advance F-4 2>/dev/null | grep -c '^STOP') $(ph F-4)"
@@ -223,9 +223,9 @@ t "process: owners by name" 1 "$(O process | grep -c '^  qa  .*done by qa (Dev O
 # four eyes: with require_distinct_approver, whoever changed a document can't approve it
 jq "$TEAM | .process.require_distinct_approver = true" $W/cfg > .oomm/config.json
 O new F-5 feature "Four eyes" >/dev/null; ho F-5; for d in requirement spec plan implementation-plan; do echo x > docs/work/F-5/$d.md; done; O advance F-5 >/dev/null
-O approve F-5 spec --by po@x.io $Q "spec ok" >/dev/null; O approve F-5 plan --by lead@x.io $Q "plan ok" >/dev/null
+O approve F-5 spec --by po@x.io --via call $Q "spec ok" >/dev/null; O approve F-5 plan --by lead@x.io --via call $Q "plan ok" >/dev/null
 t "four eyes: the author at the keyboard can't approve" 1 "$(O approve F-5 impl-plan $Q ok 2>&1 | grep -c 'changed implementation-plan.md, so someone else must approve')"
-t "four eyes: someone else can" impl-plan,implement "$(O approve F-5 impl-plan --by lead@x.io $Q "tasks ok" >/dev/null 2>&1; echo "impl-plan,$(ph F-5)")"
+t "four eyes: someone else can" impl-plan,implement "$(O approve F-5 impl-plan --by lead@x.io --via call $Q "tasks ok" >/dev/null 2>&1; echo "impl-plan,$(ph F-5)")"
 t "four eyes: validate warns when one person is left" 1 "$(jq '.team.members = [.team.members[0]]' .oomm/config.json > c && mv c .oomm/config.json; O validate 2>&1 | grep -c 'fewer than two people')"
 jq "$TEAM | .team.members[0].roles = [\"developer\", \"qa\"] | .team.members[2].roles = [\"tech-lead\", \"product-owner\"]" $W/cfg > .oomm/config.json
 t "process: approvers by role and name" 1 "$(O process | grep -c 'spec .*⛔ approved by product-owner (Pat Owner, Lee Lead), business-analyst (nobody yet)$')"

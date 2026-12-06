@@ -330,7 +330,11 @@ shellcheck a failure, for CI).
 - **Approvals recorded in a clone are as trustworthy as git authorship.** The hooks refuse hand edits
   to approval lines, and the pull request check accepts a new approval only if the person named may
   approve that stage according to the default branch's roster. It can't prove that person said it:
-  someone could commit a record by hand naming a real approver. Where that matters, turn on
+  someone could commit a record by hand naming a real approver. What the check does without proof: an
+  approval naming someone other than the person who committed it must say where it was given (`--via`,
+  which `approve --by` requires); the pull request lists each such approval with who recorded it, and
+  refuses one that says nothing. One recorded "via pull request N" must have that person's `/oomm` comment
+  on the pull request. Where proof matters, turn on
   `process.approvals_via_pr` (`oomm-init`, GitHub only): a new approval then passes the check only if
   the person it names commented `/oomm approve <phase>` on that pull request, whoever committed it.
   A comment counts only if nobody but its author edited it: repository owners and maintainers can edit
@@ -348,8 +352,9 @@ shellcheck a failure, for CI).
   light tier (trivial, spike) chosen at the start needs no approval; the pull request shows each item's
   tier, and a large trivial change gets a warning. Changing to a lighter tier later needs an approver.
 - **Without `approvals_via_pr`, an approval names a person but doesn't prove it was them.** `--by` is
-  checked against the roster, not against who ran the command. Only pull request comments tie an
-  approval to the approver's own GitHub account.
+  checked against the roster, and an approval for someone else needs `--via` and is listed on the pull
+  request with who recorded it, but git authorship can be set to anything. Only pull request comments tie
+  an approval to the approver's own GitHub account.
 - **Teammates' work is visible once pushed.** Unpushed branches can't be seen by anyone else.
 - **Evidence from outside systems** (deployments, monitoring, analytics) needs access or the user's help;
   the assistant never invents numbers.
