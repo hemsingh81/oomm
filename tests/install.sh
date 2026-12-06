@@ -54,6 +54,10 @@ jq '.oomm_version = 99' .oomm/config.json > c && mv c .oomm/config.json
 t "upgrade won't downgrade the settings format" 1 "$($B "$N/install.sh" "$R" --upgrade 2>&1 | grep -c 'newer than this Oomm release')"
 jq '.oomm_version = 1' .oomm/config.json > c && mv c .oomm/config.json
 t "not the top level refused" 1 "$($B "$N/install.sh" "$R/src" >/dev/null 2>&1; echo $?)"
+# a repository reached through a symlink (macOS mktemp gives /var/folders/…, really /private/var/folders/…)
+mkdir -p "$W/real/sl"; git -C "$W/real/sl" init -q -b main; ln -s "$W/real" "$W/linked"
+t "installs through a symlinked path" "0 yes" "$(cd "$W/linked/sl" && $B "$N/install.sh" . --tools claude >/dev/null 2>&1; echo "$? $([ -f "$W/real/sl/.oomm/oomm.sh" ] && echo yes)")"
+t "a subfolder through a symlink is still refused" 1 "$(mkdir -p "$W/real/sl/sub"; cd "$W/linked/sl" && $B "$N/install.sh" sub 2>&1 | grep -c "give the repository's top-level folder")"
 # ---------- versions, one-command install, upgrade and update notices (a fake GitHub over file://)
 V=$(tr -d ' \n' <"$TEMPLATE/.oomm/VERSION")
 t "VERSION installed" "$V" "$(cat .oomm/VERSION)"

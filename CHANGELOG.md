@@ -3,6 +3,17 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## v1.2.1 (2026-12-06)
+
+- **Installing into a folder reached through a symlink works.** The installer refused it with "give the
+  repository's top-level folder", because it compared the path as typed with the one git resolves. On macOS
+  that hit every temporary folder (`mktemp -d` gives `/var/folders/…`, really `/private/var/folders/…`). It
+  now compares the resolved paths.
+- **A release whose npm step failed can be re-run.** The release workflow leaves an existing GitHub release
+  as it is, and says what to do when npm refuses a publish. (v1.2.0 reached GitHub but not npm this way.)
+
+**Upgrade notes:** nothing to do.
+
 ## v1.2.0 (2026-12-06)
 
 - **Changing the tier can't skip approvals any more.** Before, editing `tier:` in `work.md` (say feature to

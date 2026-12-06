@@ -43,6 +43,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Already published (a re-run after a later step failed): keep it as it is. Its archive and SHA256SUMS
+          # are what installers check, so they are never replaced.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::notice::release $GITHUB_REF_NAME already exists: left as it is"; exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Oomm $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" \
             "$RUNNER_TEMP/dist/oomm-$GITHUB_REF_NAME.tar.gz" "$RUNNER_TEMP/dist/SHA256SUMS"
       - uses: actions/setup-node@v5
@@ -59,4 +64,7 @@ jobs:
           if npm view "oomm-ai-kit@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
             echo "oomm ${GITHUB_REF_NAME#v} is already on npm"; exit 0
           fi
-          npm publish --access public
+          npm publish --access public || {
+            echo "::error::npm refused the publish. If it says 404 or 401, link the package to this workflow on npmjs.com (oomm-ai-kit, Settings, Trusted publisher: hemsingh81/oomm, release.yml), then re-run this workflow; the GitHub release is kept."
+            exit 1
+          }

@@ -89,9 +89,11 @@ done
 [ -d "$target" ] || die "$target is not a directory"
 command -v git >/dev/null || die "git is required"
 command -v jq >/dev/null || die "jq is required: macOS 'brew install jq', Debian/Ubuntu 'sudo apt install jq', Windows 'winget install jqlang.jq'"
-T=$(cd "$target" && pwd)
+T=$(cd "$target" && pwd -P)   # physical path: /var/folders/… on macOS is really /private/var/folders/…
 git -C "$T" rev-parse --git-dir >/dev/null 2>&1 || die "$T is not a git repository (run 'git init' there first)"
-[ "$(git -C "$T" rev-parse --show-toplevel)" = "$T" ] || die "give the repository's top-level folder ($(git -C "$T" rev-parse --show-toplevel))"
+# Compare physical paths both ways (git may print C:/… on Windows, or a path through a symlink).
+top=$(cd "$(git -C "$T" rev-parse --show-toplevel)" 2>/dev/null && pwd -P)
+[ "$top" = "$T" ] || die "give the repository's top-level folder (${top:-$(git -C "$T" rev-parse --show-toplevel)})"
 if $upgrade && [ ! -f "$T/.oomm/oomm.sh" ]; then die "no Oomm install found in $T (drop --upgrade to install)"; fi
 # oomm_version is the settings format. A project whose settings are newer than this release would be broken
 # by it; when a release changes the format, it migrates older settings here.

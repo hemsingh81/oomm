@@ -59,6 +59,9 @@ from a clean checkout of the release tag). Then, on npmjs.com, open the package'
 *Trusted publisher* (GitHub Actions; repository `hemsingh81/oomm`; workflow `release.yml`) and set
 publishing access to require it. From then on, releases publish themselves with no token stored anywhere.
 
+**If a release fails after the GitHub release step** (npm refused it, say): fix the cause, then re-run the
+workflow (`gh run rerun <run id>`). It leaves an existing GitHub release as it is and carries on.
+
 Upgrades must keep each project's own files. `install.sh --upgrade` replaces only the files Oomm owns (see
 `owned()` in `install.sh`), and adds new settings to `config.json` without changing existing ones. If a
 release renames or removes a setting, the upgrade notes must say what to do.
