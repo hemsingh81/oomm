@@ -33,6 +33,9 @@ Oomm moves that context into the repository:
 - **It connects to your tracker.** Work items can be created from Jira, GitHub Issues or Azure Boards tickets,
   and the ticket gets a comment (and, optionally, a new status) as the work moves.
 
+**Will it suit your project?** [USE-CASES.md](USE-CASES.md) covers web apps, ecommerce, banking and other
+regulated work, mobile, desktop, games and embedded: how well each one fits and which preset to use.
+
 ## Quick start
 
 Requirements: `git`, `bash` 3.2 or later, and `jq`. On Windows, use Git Bash or WSL.
@@ -109,6 +112,7 @@ one needs.
 | [`template/`](template/) | What gets installed: `AGENTS.md`, the engine in `.oomm/` (`oomm.sh`, hooks, CI scripts, presets), the skills in `.agents/skills/`, the subagents, and the `docs/` knowledge-base skeleton |
 | [`tests/`](tests/) | The test suites. They aren't installed into projects |
 | [`SETUP.md`](SETUP.md) | The user guide |
+| [`USE-CASES.md`](USE-CASES.md) | Which projects Oomm fits: web, ecommerce, banking, mobile, desktop, games and more |
 | [`guide/`](guide/) | *The PG Story*: how a team works with Oomm, told as a story in 14 chapters, with one page per role and a flow cheat sheet |
 
 ## Contributing
