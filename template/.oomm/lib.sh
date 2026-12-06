@@ -359,6 +359,16 @@ gates_before() {
   done
 }
 
+# dropped_gates OLD_TIER NEW_TIER -> gate phases OLD_TIER has that NEW_TIER doesn't (a retier that skips approvals)
+dropped_gates() {
+  local p new_phases
+  new_phases=$(tier_phases "$2")
+  for p in $(tier_phases "$1"); do
+    gate_of "$p" >/dev/null || continue
+    in_list "$p" "$new_phases" || echo "$p"
+  done
+}
+
 # remaining TIER PHASE -> "a → b → c" from PHASE to the end
 remaining() {
   local on=false out="" p
@@ -398,7 +408,7 @@ match_score() {
 # edit_allowed RELPATH -> returns 0 if allowed; otherwise prints the reasons and returns 1.
 # Shared by the Edit/Write hook and the Bash hook so both apply the same rules.
 edit_allowed() {
-  local rel branch items f name tier phase phases rule missing g reasons="" what
+  local rel branch items f name tier phase phases rule missing g reasons="" what ok=false hard=""
   rel=$(normpath "$1")
   case "$rel" in ../* | ..) return 0 ;; esac   # outside the project: not ours to police
   if grep -Eq "$EXEMPT_REGEX" <<<"$rel"; then return 0; fi
@@ -409,6 +419,8 @@ edit_allowed() {
     echo "No active work item for branch '${branch:-<detached HEAD>}'. Find or start one first (oomm-intake; it runs .oomm/oomm.sh find, then new or adopt). The knowledge base under docs/ can be edited without one."
     return 1
   fi
+  # Any item on the branch may allow the change, but one still waiting on approvals (or frozen) blocks it:
+  # a second, lighter item on the same branch must not open code the first one is still gating.
   while IFS= read -r f; do
     name=$(relpath "$(dirname "$f")")
     tier=$(fm "$f" tier); phase=$(fm "$f" phase); phases=$(tier_phases "$tier")
@@ -420,17 +432,19 @@ edit_allowed() {
       reasons+="- $name is a $tier item: it may only change $what. For product code, start a feature, bug or tech item."$'\n'; continue
     fi
     if ! in_list implement "$phases"; then
-      in_list spike "$phases" && return 0
+      in_list spike "$phases" && { ok=true; continue; }
       reasons+="- $name is a $tier: it doesn't change code; that happens in its child work items, on their own branches."$'\n'; continue
     fi
     if [ "${OOMM_IGNORE_FREEZE:-}" != 1 ] && in_list release "$phases" && [ "$(fm "$f" release_approved)" = "true" ]; then
-      reasons+="- $name: the release was approved, so the code is frozen. To change it: .oomm/oomm.sh reset $(fm "$f" id) implement \"<reason>\", tell the user why, and go back through review."$'\n'; continue
+      hard+="- $name: the release was approved, so the code is frozen. To change it: .oomm/oomm.sh reset $(fm "$f" id) implement \"<reason>\", tell the user why, and go back through review."$'\n'; continue
     fi
     missing=""
     for g in $(gates_before "$tier" implement); do [ "$(fm "$f" "$g")" = "true" ] || missing+=" $g"; done
-    [ -z "$missing" ] && return 0
-    reasons+="- $name (tier $tier, phase $phase) still needs approval for:$missing. Finish that document, present it, and record the approval with oomm.sh approve (or oomm.sh expedite for an emergency hotfix)."$'\n'
+    [ -z "$missing" ] && { ok=true; continue; }
+    hard+="- $name (tier $tier, phase $phase) still needs approval for:$missing. Finish that document, present it, and record the approval with oomm.sh approve (or oomm.sh expedite for an emergency hotfix)."$'\n'
   done <<<"$items"
+  if [ -z "$hard" ] && $ok; then return 0; fi
+  reasons=$hard$reasons
   printf '%s' "$reasons"
   return 1
 }

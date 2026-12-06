@@ -189,9 +189,10 @@ cmd_advance() {
 require_pr_approval() {   # WHAT
   [ "$(cfg '.process.approvals_via_pr // false')" = true ] || return 0
   [ "${CI:-}" = true ] && return 0
-  if [ "$1" = confirm-expedite ]; then
-    die "this project records approvals only from pull request comments: the approver comments '/oomm confirm-expedite' on the pull request."
-  fi
+  case "$1" in
+    confirm-expedite) die "this project records approvals only from pull request comments: the approver comments '/oomm confirm-expedite' on the pull request." ;;
+    retier:*) die "this project records approvals only from pull request comments, and a ${1#retier:} skips approval gates: someone who may approve them comments '/oomm retier ${1#retier:}' on the pull request." ;;
+  esac
   die "this project records approvals only from pull request comments: the approver comments '/oomm approve $1' on the pull request (push the branch and open one first)."
 }
 
@@ -251,6 +252,49 @@ cmd_reset() {
   handoff_set "$f" "Reopened at $phase on $(today)${reason:+: $reason}." "$(next_step_text "$phase")"
   echo "$id reopened at '$phase'. Approvals from '$phase' onward were cleared. Remaining: $(remaining "$tier" "$phase")."
   tracker_notify "$f" "reopened at $phase${reason:+: $reason}."
+}
+
+# A different kind of work: the item starts again at the new tier's first phase, with no approvals. A retier
+# that drops approval gates the old tier had is agreed like an approval: by someone who may approve the
+# first gate it drops, in their words (and, with approvals_via_pr, only from a pull request comment).
+cmd_retier() {
+  local id=${1:-} new=${2:-} by via="" quote="" f old dropped gate first p g
+  [ $# -ge 2 ] || die "usage: retier <id> <tier> --quote \"<who asked, in their words>\" [--by \"Name <email>\"] [--via \"where\"]"
+  shift 2
+  by=$(me)
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --by) by=${2:-}; shift 2 ;;
+      --via) via=${2:-}; shift 2 ;;
+      --quote) quote=${2:-}; shift 2 ;;
+      *) die "unknown option $1" ;;
+    esac
+  done
+  [ -n "$quote" ] || die "a retier needs the words of the person who asked for it: add --quote \"<what they said>\""
+  f=$(item_file "$id") || exit 1
+  note_branch "$f"
+  id=$(fm "$f" id); old=$(fm "$f" tier)
+  in_list "$new" "$TIERS" || die "tier '$new' isn't enabled. Enabled tiers: $TIERS"
+  [ "$new" != "$old" ] || die "$id is already a $old"
+  dropped=$(dropped_gates "$old" "$new" | tr '\n' ' ' | sed 's/ $//')
+  if [ -n "$dropped" ]; then
+    require_pr_approval "retier:$new"
+    gate=${dropped%% *}
+    p=$(approver_problem "$by" "$gate")
+    [ -z "$p" ] || die "a $new skips approvals a $old needs ($dropped), so someone who may approve '$gate' must agree. $p"
+  fi
+  first=$(tier_phases "$new" | awk '{print $1}')
+  for p in $GATES; do g=$(gate_of "$p") || continue; fm_set "$f" "$g" false; fm_set "$f" "${g}_by" ""; done
+  fm_set "$f" expedited false
+  fm_set "$f" expedite_confirmed_by ""
+  fm_set "$f" tier "$new"
+  fm_set "$f" phase "$first"
+  fm_set "$f" waiting_on "$(waiting_for "$first")"
+  fm_set "$f" retiered_by "$(clean "$by")${via:+ via $(clean "$via")} on $(today), from $old"
+  log_row "$f" "$first" "Retiered from $old to $new by $by${via:+ via $via}: \"$quote\". Every approval was cleared."
+  handoff_set "$f" "Retiered from $old to $new on $(today); phase $first." "$(next_step_text "$first")"
+  echo "$id is now a $new, at '$first'. Every approval was cleared. Phases: $(remaining "$new" "$first")."
+  tracker_notify "$f" "retiered from $old to $new by $(printf '%s' "$by" | sed 's/ *<.*//')${via:+ via $via}: \"$quote\""
 }
 
 cmd_wait() {
@@ -934,6 +978,9 @@ Moving work along
   approve <id> <phase> --quote "<words>" [--by "Name <email>"] [--via "where"]
                                                record an approval (checks the approver's role)
   reset <id> <phase> ["<reason>"]              reopen at <phase>; clears approvals from there on
+  retier <id> <tier> --quote "<words>" [--by "Name <email>"] [--via "where"]
+                                               change the kind of work: restarts at its first phase with no
+                                               approvals; dropping gates needs someone who may approve them
   wait <id> "<who: what>"                      record who the item is waiting on ("" clears)
   take <id>                                    make yourself the owner
   expedite <id> "<reason>" --quote "<words>"   emergency: defer approvals before implement (hotfix)
@@ -980,6 +1027,7 @@ case "$cmd" in
   advance) cmd_advance "$@" ;;
   approve) cmd_approve "$@" ;;
   reset) cmd_reset "$@" ;;
+  retier) cmd_retier "$@" ;;
   wait) cmd_wait "$@" ;;
   take) cmd_take "$@" ;;
   expedite) cmd_expedite "$@" ;;

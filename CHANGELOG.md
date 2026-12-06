@@ -3,6 +3,24 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **Changing the tier can't skip approvals any more.** Before, editing `tier:` in `work.md` (say feature to
+  trivial) removed the gates and passed every check. Now:
+  - `oomm.sh retier <id> <tier> --quote "<words>"` is the only way to change it. The item restarts at the
+    new tier's first phase with no approvals; a tier that drops gates needs someone who may approve the
+    first one (`--by`), and with `approvals_via_pr` only a `/oomm retier <tier>` pull request comment.
+  - The tool hooks refuse a hand edit of `tier`, the pre-commit hook refuses one without the log row
+    `retier` writes, and the pull request check compares the tier with the item's first commit.
+  - A second, lighter work item on the same branch no longer opens code that another item there is still
+    waiting on approvals for.
+- **With `approvals_via_pr`, an expedited hotfix merges only once confirmed:** an approver comments
+  `/oomm confirm-expedite` on the pull request, and a confirmation counts only with that comment. Before,
+  anyone at a keyboard could expedite and merge with no approval at all.
+
+**Upgrade notes:** nothing to do. A work item whose tier was already changed by hand on an open pull request
+now fails the check: run `oomm.sh retier` with an approver, or put the tier back.
+
 ## v1.1.1 (2026-12-04)
 
 - **`npx oomm-ai-kit`:** Oomm is an npm package too. `npx oomm-ai-kit` installs into the current folder, `npx oomm-ai-kit

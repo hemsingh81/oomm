@@ -145,7 +145,7 @@ don't wait to be asked.
 | retro | `oomm-retro` | `retro.md`: retrospective or postmortem, process improvements |
 
 ## Moving work along: always through oomm.sh
-Never edit `phase`, `*_approved`, `*_approved_by`, `expedited` or `log.md` by hand. Use
+Never edit `phase`, `tier`, `*_approved`, `*_approved_by`, `expedited` or `log.md` by hand. Use
 `.oomm/oomm.sh` (`help` lists everything):
 - `find <words>`: find work items on any branch by id or title words. `status [<id>]`: board or one
   item; `status --due`: what's overdue.
@@ -159,6 +159,9 @@ Never edit `phase`, `*_approved`, `*_approved_by`, `expedited` or `log.md` by ha
 - `reset <id> <phase> "<reason>"`: something approved has to change. It reopens the item at that phase
   and clears that approval and every later one. Use it when a document changes after approval, when
   code must change after the release was approved, or when a stage turns out to be wrong.
+- `retier <id> <tier> --quote "<words>"`: the work is a different kind than first thought. The item
+  restarts at the new tier's first phase with no approvals. A tier that skips approval gates the old one
+  had needs someone who may approve them (`--by "Name <email>"`, their words), like an approval.
 - `wait <id> "<who: what>"`, `take <id>`, `kb new`, `index`, `drift`, `stale`, `detect`: see below.
 
 ### Approvals
@@ -178,7 +181,8 @@ For a hotfix when production is down and an approver says "fix it now, document 
 `expedite <id> "<reason>" --quote "<their words>"`. It defers the approvals before implement, so the
 fix can start. Still write short `requirement.md` and `plan.md` as you go; review, security, QA and the
 release approval still apply. The item can't be closed until an approver confirms after the fact
-(`confirm-expedite`), which the retro asks for.
+(`confirm-expedite`), which the retro asks for. With `process.approvals_via_pr`, the pull request can't
+merge until an approver comments `/oomm confirm-expedite` on it.
 
 ### After merge
 Deploy, monitor, outcome, delivery and retro happen after the item's branch is merged. Record them:
@@ -233,7 +237,8 @@ record of phase and approvals: a ticket moved by hand doesn't change the item.
   `last_reviewed` front matter.
 
 ## Rules
-- **Tier:** when unsure, pick the higher one. Say the tier and why in one line; the user can change it.
+- **Tier:** when unsure, pick the higher one. Say the tier and why in one line; the user can change it
+  (`oomm.sh retier`).
 - **Ask, don't assume.** Ask with options and a recommended one when choices are involved.
 - **Standards:** follow `docs/engineering/standards.md` and the codebase's patterns.
 - **Tests with code**, test first. **Evidence:** paste real command output; never claim a pass you

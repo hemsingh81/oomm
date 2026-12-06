@@ -64,15 +64,17 @@ if [ "$via_pr" = true ] && [ -n "${GH_TOKEN:-}" ] && [ -n "${PR_NUMBER:-}" ]; th
     | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
     | [.user.login, (.body | split("\n")[0] | gsub("\r"; ""))] | @tsv' 2>/dev/null)
 fi
-# commented_approval WHO PHASE ID: did WHO comment "/oomm approve PHASE [ID]" on this pull request?
-commented_approval() {
-  local who=$1 phase=$2 id=$3 login line
+# commented WHO ID VERB [ARG]: did WHO comment "/oomm VERB [ARG] [ID]" on this pull request?
+# (/oomm approve <phase>, /oomm retier <tier>, /oomm confirm-expedite)
+commented() {
+  local who=$1 id=$2 verb=$3 arg=${4:-} login line item
   while IFS=$'\t' read -r login line; do
     [ -n "$login" ] || continue
     # shellcheck disable=SC2086  # split into words on purpose
     set -f; set -- $line; set +f
-    [ "${1:-}" = /oomm ] && [ "${2:-}" = approve ] && [ "${3:-}" = "$phase" ] || continue
-    [ -z "${4:-}" ] || [ "$4" = "$id" ] || continue
+    [ "${1:-}" = /oomm ] && [ "${2:-}" = "$verb" ] || continue
+    if [ -n "$arg" ]; then [ "${3:-}" = "$arg" ] || continue; item=${4:-}; else item=${3:-}; fi
+    [ -z "$item" ] || [ "$item" = "$id" ] || continue
     [ "$(gh_approver "$login")" = "$who" ] && return 0
   done <<<"$pr_comments"
   return 1
@@ -84,6 +86,26 @@ if [ -n "$items" ]; then
   while IFS= read -r f; do
     rel=$(relpath "$f"); id=$(fm "$f" id); tier=$(fm "$f" tier)
     git show "origin/$BASE_REF:$rel" >"$basef" 2>/dev/null || : >"$basef"
+    # The tier, against the default branch's copy or else the item's first commit: a retier that drops approval
+    # gates must have been agreed by someone who may approve the first gate it drops (oomm.sh retier).
+    orig=$(fm "$basef" tier)
+    if [ -z "$orig" ]; then
+      fc=$(git log --format=%H --diff-filter=A -- "$rel" 2>/dev/null | tail -n 1)
+      [ -n "$fc" ] && orig=$(fm <(git show "$fc:$rel" 2>/dev/null) tier)
+    fi
+    dropped=""; [ -n "$orig" ] && [ "$orig" != "$tier" ] && dropped=$(dropped_gates "$orig" "$tier" | tr '\n' ' ' | sed 's/ $//')
+    if [ -n "$dropped" ]; then
+      rb=$(fm "$f" retiered_by)
+      who=$(printf '%s' "$rb" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}.*$//; s/ via .*$//')
+      if [ -z "$who" ]; then
+        appr+="- $id: changed from $orig to $tier, skipping the $dropped approvals, and nobody is recorded as agreeing (use oomm.sh retier)."$'\n'
+      else
+        p=$(approver_problem "$who" "${dropped%% *}"); [ -z "$p" ] || appr+="- $id, retier from $orig to $tier: $p"$'\n'
+        if [ "$via_pr" = true ] && ! commented "$who" "$id" retier "$tier"; then
+          appr+="- $id: '$who' hasn't commented \`/oomm retier $tier\` on this pull request (this project requires that to skip approvals)."$'\n'
+        fi
+      fi
+    fi
     for ph in $(tier_phases "$tier"); do
       g=$(gate_of "$ph") || continue
       [ "$(fm "$f" "$g")" = true ] || continue
@@ -103,7 +125,7 @@ if [ -n "$items" ]; then
         p=$(approver_problem "$who" "$ph"); [ -z "$p" ] || appr+="- $id, $ph: $p"$'\n'
         p=$(distinct_problem "$who" "$ph" "$f"); [ -z "$p" ] || appr+="- $id, $ph: $p"$'\n'
       fi
-      if [ "$via_pr" = true ] && [ -n "$who" ] && ! commented_approval "$who" "$ph" "$id"; then
+      if [ "$via_pr" = true ] && [ -n "$who" ] && ! commented "$who" "$id" approve "$ph"; then
         appr+="- $id, $ph: '$who' hasn't commented \`/oomm approve $ph\` on this pull request (this project requires that)."$'\n'
       fi
     done
@@ -112,6 +134,14 @@ if [ -n "$items" ]; then
       first=""; for ph in $(tier_phases "$tier"); do [ "$ph" = implement ] && break; gate_of "$ph" >/dev/null && { first=$ph; break; }; done
       who=$(printf '%s' "$c" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}$//')
       if [ -n "$first" ]; then p=$(approver_problem "$who" "$first"); [ -z "$p" ] || appr+="- $id, expedite confirmation: $p"$'\n'; fi
+      if [ "$via_pr" = true ] && ! commented "$who" "$id" confirm-expedite; then
+        appr+="- $id: '$who' hasn't commented \`/oomm confirm-expedite\` on this pull request (this project requires that)."$'\n'
+      fi
+    fi
+    # With approvals_via_pr, an expedite (which anyone at a keyboard can start) merges only once an approver
+    # has confirmed it here; otherwise it would skip every approval this setting exists for.
+    if [ "$via_pr" = true ] && [ "$(fm "$f" expedited)" = true ] && [ -z "$c" ]; then
+      appr+="- $id was expedited: before it merges, an approver comments \`/oomm confirm-expedite\` on this pull request (process.approvals_via_pr)."$'\n'
     fi
   done <<<"$items"
   rm -f "$basef"

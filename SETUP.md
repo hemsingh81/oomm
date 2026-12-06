@@ -211,7 +211,11 @@ so the engine keeps the two connected. Set it up with `oomm-init` (or `tracker` 
 
 ## Kinds of work (tiers)
 
-`oomm-intake` picks the tier for each request and says why; the user can override it. Standard preset:
+`oomm-intake` picks the tier for each request and says why; the user can override it with `oomm.sh retier`.
+The item then restarts at the new tier's first phase with no approvals, and a tier that skips approval gates
+the old one had needs someone who may approve them (with `approvals_via_pr`, a `/oomm retier <tier>` comment
+on the pull request). The tier can't be edited by hand: the tool hooks, the pre-commit hook and the pull
+request check all refuse it. Standard preset:
 
 | Tier | When | Stages |
 |------|------|--------|
@@ -225,7 +229,8 @@ so the engine keeps the two connected. Set it up with `oomm-init` (or `tracker` 
 
 **Expedite:** in a production emergency an approver can let a hotfix start before its plan is approved
 (`oomm.sh expedite`, with their words recorded). Review, QA and release still apply, and the item can't
-close until an approver confirms after the fact.
+close until an approver confirms after the fact. With `approvals_via_pr`, its pull request can't merge until
+an approver comments `/oomm confirm-expedite` on it.
 
 Lightweight and Strict presets are in `.oomm/presets/`. Any stage or gate can be switched off
 with `oomm-init stages`, within safe limits (code always gets implement and review).
@@ -257,7 +262,7 @@ way of working changed.
 |-------|-------|------|
 | Instructions | `AGENTS.md` | Read by every AI tool: reserved commands, how to work in any tool, quick start per role, process, team and knowledge-base rules. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it. |
 | Configuration | `.oomm/config.json`, `presets/` | The whole process in one file: project, stages and gates per tier, team roster (several roles per person allowed), approvers, phase owners, document types and folders, commands, release, integrations, AI tools. Written by `oomm-init`; `oomm.sh process` prints it on one page. |
-| Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due]`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`, `process`; for any tool `route`, `check`, `pack`; setup `setup`, `doctor`, `tools`. Deterministic, so the rules apply the same way every time. |
+| Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `retier`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due]`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`, `process`; for any tool `route`, `check`, `pack`; setup `setup`, `doctor`, `tools`. Deterministic, so the rules apply the same way every time. |
 | Skills | `.agents/skills/oomm-*` (21) | `oomm-init`, `oomm-status`, `oomm-sync`, `oomm-knowledge`, `oomm-intake`, and one per stage. Agent Skills standard; copied to `.claude/skills/` for Claude Code. |
 | Subagents | `.oomm/agents/` | `reviewer`, `security-reviewer`, `qa`, run in fresh context for independent verification; `author` (drafts specs and plans), `investigator` (root causes) and `runner` (test and build runs). Generated into each tool's format. |
 | Models | `models` in `.oomm/config.json` | Deep work (specs, plans, hard debugging, reviews) on the strongest model, code on a standard one, mechanical runs on a light one, through subagents and skills in each tool's format. `oomm.sh models` shows it; `.oomm/TOOLS.md` lists what each tool supports. |
@@ -311,7 +316,12 @@ shellcheck a failure, for CI).
   GitHub Projects (v2) board columns aren't moved: on GitHub a status is open, closed or a label.
 - **Recognising the work item is a word match.** The hook says "may be about"; the assistant confirms
   when it isn't sure. Ids and ticket keys always match exactly.
-- **The tier is the assistant's call.** It must state the tier and reason; the user can override it.
+- **The tier is the assistant's call.** It must state the tier and reason; the user can override it. A
+  light tier (trivial, spike) chosen at the start needs no approval; the pull request shows each item's
+  tier, and a large trivial change gets a warning. Changing to a lighter tier later needs an approver.
+- **Without `approvals_via_pr`, an approval names a person but doesn't prove it was them.** `--by` is
+  checked against the roster, not against who ran the command. Only pull request comments tie an
+  approval to the approver's own GitHub account.
 - **Teammates' work is visible once pushed.** Unpushed branches can't be seen by anyone else.
 - **Evidence from outside systems** (deployments, monitoring, analytics) needs access or the user's help;
   the assistant never invents numbers.

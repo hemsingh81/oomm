@@ -24,6 +24,16 @@ via_pr=$(cfg '.process.approvals_via_pr // false')
 while IFS= read -r w; do
   case "$w" in docs/work/*/work.md) ;; *) continue ;; esac
   logadd=$(git -C "$ROOT" diff --cached -- "${w%work.md}log.md" | grep -cE '^\+.*Approved by')
+  # The tier changes only through oomm.sh retier, which writes a log row and checks who agreed.
+  told=$(fm <(git -C "$ROOT" show "HEAD:$w" 2>/dev/null) tier)
+  tnew=$(fm <(git -C "$ROOT" show ":$w" 2>/dev/null) tier)
+  if [ -n "$told" ] && [ "$told" != "$tnew" ]; then
+    if ! git -C "$ROOT" diff --cached -- "${w%work.md}log.md" | grep -qE "^\+.*Retiered from $told to $tnew"; then
+      reasons+="  - $w: tier changed from $told to $tnew by hand; change it with oomm.sh retier"$'\n'
+    elif [ "$via_pr" = true ] && [ -n "$(dropped_gates "$told" "$tnew")" ]; then
+      reasons+="  - $w: retier from $told to $tnew skips approval gates; this project records that only from a /oomm retier comment on the pull request"$'\n'
+    fi
+  fi
   for g in $GATES; do
     k=$(gate_of "$g") || continue
     git -C "$ROOT" show ":$w" 2>/dev/null | grep -qE "^$k:[[:space:]]*true" || continue

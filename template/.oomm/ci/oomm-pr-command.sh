@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # "/oomm ..." comments on a pull request (run by .github/workflows/oomm.yml).
 #   /oomm approve <phase> [<item>]      the rest of the comment is recorded as the approver's words
+#   /oomm retier <tier> [<item>]        agree to a change of tier (needed when it skips approval gates)
 #   /oomm confirm-expedite [<item>]
 #   /oomm status [<item>]
 # Env: COMMENT_BODY COMMENTER ASSOCIATION PR_NUMBER HEAD_REF GH_TOKEN GITHUB_REPOSITORY
@@ -78,6 +79,12 @@ case "$verb" in
     else
       reply "Oomm ❌ $(printf '%s' "$out" | sed 's/^oomm: //')"
     fi ;;
+  retier)
+    [ -n "$a1" ] || { reply "Oomm: say which tier: \`/oomm retier <tier> [<item>]\`."; exit 0; }
+    id=$(pick_item "$a2") || exit 0
+    if out=$(bash "$BIN" retier "$id" "$a1" --by "$who" --via "pull request $PR_NUMBER" --quote "$quote" 2>&1); then
+      save "chore(oomm): retier $id to $a1 (by ${COMMENTER:-?} on PR #$PR_NUMBER)" && reply "Oomm ✅ $out"
+    else reply "Oomm ❌ $(printf '%s' "$out" | sed 's/^oomm: //')"; fi ;;
   confirm-expedite)
     id=$(pick_item "$a1") || exit 0
     if out=$(bash "$BIN" confirm-expedite "$id" --by "$who" --quote "$quote" 2>&1); then
@@ -87,7 +94,7 @@ case "$verb" in
     id=$(pick_item "$a1") || exit 0
     reply "$(printf 'Oomm status\n\n%s' "$(bash "$BIN" status "$id" 2>&1)")" ;;
   *)
-    reply "Oomm: commands are \`/oomm approve <phase> [<item>]\`, \`/oomm confirm-expedite [<item>]\` and \`/oomm status [<item>]\`." ;;
+    reply "Oomm: commands are \`/oomm approve <phase> [<item>]\`, \`/oomm retier <tier> [<item>]\`, \`/oomm confirm-expedite [<item>]\` and \`/oomm status [<item>]\`." ;;
 esac
 recheck
 exit 0

@@ -107,4 +107,65 @@ t "trivial: a large change is warned about" 1 "$(echo "$st" | grep -c 'A trivial
 t "trivial: the warning doesn't fail the check" 0 "$(echo "$st" | grep -c '❌')"
 seq 1 5 > src/b.js; git commit -qam small
 t "trivial: a small change isn't" 0 "$(HEAD_REF=chore/t1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'A trivial item')"
+
+# The tier: changing it must not skip approvals. It changes only through oomm.sh retier, and dropping gates
+# needs someone who may approve them (with approvals_via_pr, from a /oomm retier comment).
+git switch -q main; git switch -qc feature/r1; Q=--quote
+tierof() { awk '/^tier:/{print $2; exit}' docs/work/$1/work.md; }
+phaseof() { awk '/^phase:/{print $2; exit}' docs/work/$1/work.md; }
+gedit() { jq -n --arg f "$R/$1" --arg o "$2" --arg n "$3" '{tool_input:{file_path:$f, old_string:$o, new_string:$n}}' | $B .oomm/hooks/guard-edit.sh >/dev/null 2>&1; echo $?; }
+gcode() { echo "{\"tool_input\":{\"file_path\":\"$R/$1\"}}" | $B .oomm/hooks/guard-edit.sh >/dev/null 2>&1; echo $?; }
+rstatus() { HEAD_REF=feature/r1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh; }
+$B .oomm/oomm.sh new R-1 feature "Retier me" >/dev/null; sedi 's/<fill in before stopping>/next/' docs/work/R-1/work.md
+git add -A; git commit -qm r1
+t "retier: the tier can't be edited by hand" 2 "$(gedit docs/work/R-1/work.md 'tier: feature' 'tier: trivial')"
+t "retier: other work.md edits still allowed" 0 "$(gedit docs/work/R-1/work.md 'title: Retier me' 'title: Retier me now')"
+$B .oomm/oomm.sh new R-2 trivial "Sneak in" >/dev/null
+t "retier: a lighter second item doesn't open code the first still gates" 2 "$(gcode src/r.js)"
+rm -rf docs/work/R-2
+t "retier: a developer can't drop the spec gate" 1 "$($B .oomm/oomm.sh retier R-1 trivial --quote small 2>&1 | grep -c "can't approve 'spec'")"
+t "retier: needs words" 1 "$($B .oomm/oomm.sh retier R-1 trivial --by 'Pat Owner <po@x.io>' 2>&1 | grep -c 'needs the words')"
+sedi 's/^tier: feature/tier: trivial/' docs/work/R-1/work.md; git add -A
+t "retier: pre-commit refuses a hand edit" 1 "$($B .oomm/githooks/pre-commit 2>&1 | grep -c 'tier changed from feature to trivial by hand')"
+git commit -qm "hand retier" --no-verify
+$B .oomm/oomm.sh reset R-1 implement x >/dev/null; sedi 's/<fill in before stopping>/next/' docs/work/R-1/work.md
+echo r > src/r.js; git add -A; git commit -qm code --no-verify
+st=$(rstatus); rc=$?
+t "retier: the PR check catches a hand edit" "1 1" "$rc $(echo "$st" | grep -c 'R-1: changed from feature to trivial, skipping the spec plan impl-plan approvals')"
+git reset -q --hard HEAD~2
+out=$($B .oomm/oomm.sh retier R-1 trivial --by "Pat Owner <po@x.io>" --via standup $Q "it's a one-liner" 2>&1)
+t "retier: an approver may agree" "trivial implement" "$(tierof R-1) $(phaseof R-1)"
+t "retier: recorded who and their words" "1 1" "$(grep -c '^retiered_by: Pat Owner <po@x.io> via standup on .*, from feature' docs/work/R-1/work.md) $(grep -c "Retiered from feature to trivial by Pat Owner.*one-liner" docs/work/R-1/log.md)"
+sedi 's/<fill in before stopping>/next/' docs/work/R-1/work.md; echo r > src/r.js; git add -A
+t "retier: pre-commit accepts oomm.sh retier" 0 "$($B .oomm/githooks/pre-commit 2>&1 | grep -c 'tier changed')"
+git commit -qm "agreed retier" --no-verify
+t "retier: the PR check accepts an agreed retier" 0 "$(rstatus | grep -c "can't be accepted")"
+cp "$R-base/.oomm/config.json" "$W/basecfg"; jq '.process.approvals_via_pr = true' "$W/basecfg" > "$R-base/.oomm/config.json"
+: > "$W/comments.tsv"
+t "strict: a retier needs the approver's comment" 1 "$(GH_TOKEN=x rstatus | grep -c "R-1: 'Pat Owner <po@x.io>' hasn't commented \`/oomm retier trivial\`")"
+printf 'pato\t/oomm retier trivial R-1\n' > "$W/comments.tsv"
+t "strict: the approver's /oomm retier comment accepted" 0 "$(GH_TOKEN=x rstatus | grep -c "can't be accepted")"
+t "strict: a retier to a heavier tier is local" 0 "$(CI='' $B .oomm/oomm.sh retier R-1 feature $Q "bigger than we thought" >/dev/null 2>&1; echo $?)"
+t "strict: dropping gates locally refused" 1 "$(CI='' $B .oomm/oomm.sh retier R-1 bug --by 'Pat Owner <po@x.io>' $Q ok 2>&1 | grep -c "comments '/oomm retier bug'")"
+cp "$W/basecfg" "$R-base/.oomm/config.json"; git reset -q --hard
+out=$(HEAD_REF=feature/r1 cmd '/oomm retier feature R-1' pato)
+t "PR comment: /oomm retier" "1 feature" "$(echo "$out" | grep -c 'Oomm ✅') $(tierof R-1)"
+
+# With approvals_via_pr an expedite (anyone at a keyboard can start one) merges only once an approver confirmed
+# it with a /oomm confirm-expedite comment.
+git switch -q main; git switch -qc hotfix/x1
+xstatus() { HEAD_REF=hotfix/x1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh; }
+$B .oomm/oomm.sh new X-1 hotfix "Outage" >/dev/null
+$B .oomm/oomm.sh expedite X-1 "outage" $Q "go" >/dev/null
+touch docs/work/X-1/requirement.md docs/work/X-1/plan.md; $B .oomm/oomm.sh advance X-1 --to implement >/dev/null 2>&1
+sedi 's/<fill in before stopping>/next/' docs/work/X-1/work.md; echo x > src/x.js; git add -A; git commit -qm fix
+t "expedite: unconfirmed merges without approvals_via_pr" 0 "$(xstatus | grep -c "can't be accepted")"
+jq '.process.approvals_via_pr = true' "$W/basecfg" > "$R-base/.oomm/config.json"; : > "$W/comments.tsv"
+st=$(GH_TOKEN=x xstatus); rc=$?
+t "strict: an unconfirmed expedite can't merge" "1 1" "$rc $(echo "$st" | grep -c 'X-1 was expedited: before it merges')"
+$B .oomm/oomm.sh confirm-expedite X-1 --by "Lee Lead <lead@x.io>" $Q "agreed" >/dev/null; git commit -qam confirm
+t "strict: a confirmation needs the approver's comment" 1 "$(GH_TOKEN=x xstatus | grep -c "X-1: 'Lee Lead <lead@x.io>' hasn't commented \`/oomm confirm-expedite\`")"
+printf 'lee\t/oomm confirm-expedite\n' > "$W/comments.tsv"
+t "strict: a confirmed expedite merges" 0 "$(GH_TOKEN=x xstatus | grep -c "can't be accepted")"
+cp "$W/basecfg" "$R-base/.oomm/config.json"
 finish ci
