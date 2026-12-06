@@ -628,13 +628,53 @@ cmd_find() {
 }
 
 # ---------------------------------------------------------------- team board
+# status_html FILE SOURCES -> the dashboard page (.oomm/dashboard.html) filled with the collected items
+status_html() {
+  local out=$1 tpl="$OOMM_DIR/dashboard.html" id prio src base tier phase phases g gates step
+  [ -f "$tpl" ] || die ".oomm/dashboard.html is missing (oomm.sh upgrade restores it)"
+  : >"$OOMM_TMP/json"
+  while IFS='|' read -r id prio src base; do
+    [ -n "$id" ] || continue
+    tier=$(fm "$base.md" tier); phase=$(fm "$base.md" phase); phases=$(tier_phases "$tier")
+    step=$(index_of "$phase" "$phases") || step=0
+    gates=""
+    for g in $(gates_before "$tier" done); do gates+="${g%_approved}|$(fm "$base.md" "$g")|$(fm "$base.md" "${g}_by")"$'\n'; done
+    jq -cn --arg id "$id" --arg title "$(fm "$base.md" title)" --arg tier "$tier" --arg phase "$phase" \
+      --arg phases "$phases" --argjson step "$step" --arg gate "$(in_list "$phase" "$GATES" && echo y)" \
+      --arg waiting_on "$(fm "$base.md" waiting_on)" --arg owner "$(fm "$base.md" owner)" --arg branch "$(fm "$base.md" branch)" \
+      --arg parent "$(fm "$base.md" parent)" --arg ticket "$(fm "$base.md" ticket)" --arg updated "$(item_updated "$base")" \
+      --arg due "$(due_reason "$base")" --arg gates "$gates" '
+      def noemail: gsub(" *<[^>]*>"; "");   # the page may be published: names only, never email addresses
+      ($phases | split(" ") | map(select(. != "" and . != "done"))) as $p
+      | {id: $id, title: $title, tier: $tier, phase: $phase, phases: $p, step: ($step + 1 | if . > ($p | length) then ($p | length) else . end),
+         steps: ($p | length), gate: ($gate == "y"), waiting_on: ($waiting_on | noemail), owner: ($owner | noemail), branch: $branch,
+         parent: $parent, ticket: $ticket, updated: $updated, due: $due,
+         approvals: ($gates | split("\n") | map(select(. != "") | split("|")
+           | {stage: (.[0] | gsub("_"; "-")), approved: (.[1] == "true"), by: (.[2] // "" | noemail)}))}' >>"$OOMM_TMP/json" ||
+      die "couldn't read work item $id"
+  done <"$OOMM_TMP/items"
+  jq -s --arg project "$(cfg '.project.name // ""')" --arg generated "$(date '+%Y-%m-%d %H:%M %Z')" \
+    --arg version "$(oomm_version)" --arg sources "$2" \
+    --argjson ki "$(count_open known-issues 'fixed closed wont-fix')" --argjson im "$(count_open improvements 'done rejected')" \
+    --argjson adr "$(count_open adr '')" \
+    '{project: $project, generated: $generated, version: $version, sources: $sources,
+      registers: {known_issues: $ki, improvements: $im, adrs: $adr},
+      items: (sort_by(if .phase == "done" then 1 else 0 end, .id))}' "$OOMM_TMP/json" |
+    sed 's/</\\u003c/g' >"$OOMM_TMP/data.json" || die "couldn't build the dashboard data"
+  mkdir -p "$(dirname "$out")" || die "can't create the folder for $out"
+  awk -v f="$OOMM_TMP/data.json" '$0 == "__OOMM_DATA__" { while ((getline l < f) > 0) print l; next } { print }' "$tpl" >"$out" ||
+    die "couldn't write $out"
+  echo "Wrote $out: $(jq '.items | length' "$OOMM_TMP/data.json") work item(s). Open it in a browser; it needs no network."
+}
+
 cmd_status() {
-  local fetch="" all=false due=false one="" id prio src base phase tier wait owner upd title br r who my_roles mine="" rows=0 reason dues=""
+  local fetch="" all=false due=false one="" html="" id prio src base phase tier wait owner upd title br r who my_roles mine="" rows=0 reason dues=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --fetch) fetch=--fetch ;;
       --all) all=true ;;
       --due) due=true ;;
+      --html) html=${2:-}; [ -n "$html" ] || die "usage: status --html <file>"; shift ;;
       -*) die "unknown option $1" ;;
       *) one=$1 ;;
     esac
@@ -645,6 +685,10 @@ cmd_status() {
   fi
   if $all; then collect_items $fetch --all; else collect_items $fetch; fi
   ( cmd_items_from_collected ) 2>/dev/null || true
+  if [ -n "$html" ]; then
+    status_html "$html" "Sources: this checkout plus every local and remote branch$($all || echo ' active in the last 180 days'). Teammates' work shows up once they push their branch."
+    return
+  fi
 
   if [ -n "$one" ]; then
     base=$(awk -F'|' -v id="$one" '$1 == id { print $4; exit }' "$OOMM_TMP/items")
@@ -1130,6 +1174,7 @@ oomm.sh <command>
 Finding work
   find <words or id>                           match work items on every branch by id or title words
   status [--fetch] [--all] [--due] [<id>]      team board; one item's details; or what needs attention
+  status --html <file> [--fetch] [--all]       the board as one web page for people without a terminal
   items --refresh                              rebuild the cache the prompt hook uses to recognise names
   whoami                                       who git says you are, and your roles
 
