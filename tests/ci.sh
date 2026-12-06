@@ -73,6 +73,10 @@ WFY="$TEMPLATE/.github/workflows/oomm.yml"
 t "workflow: pr_number input" 1 "$(grep -c '^      pr_number:' "$WFY")"
 t "workflow: pr-status runs on dispatch" 1 "$(grep -c "github.event_name == 'workflow_dispatch' && inputs.pr_number != ''" "$WFY")"
 t "workflow: bot may start workflows" 1 "$(grep -c 'actions: write' "$WFY")"
+t "workflow: dashboard job" 1 "$(grep -c '^  dashboard:$' "$WFY")"
+t "workflow: dashboard kept as a download" 1 "$(grep -c 'uses: actions/upload-artifact@v7' "$WFY")"
+t "workflow: pages only when turned on" 2 "$(grep -c "outputs.pages == 'true'" "$WFY")"
+t "workflow: pages off by default" false "$(jq -r '.dashboard.pages' "$TEMPLATE/.oomm/config.json")"
 
 # review finding 4: approvals committed on the branch are checked against the default branch's roster
 git config user.name "Dev One"; git config user.email dev@x.io

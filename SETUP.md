@@ -300,6 +300,19 @@ everyone else, and documentation drifts from the code. Oomm's answer has nine pa
 Process changes themselves are logged in `docs/process-changes.md`, so the team knows when and why the
 way of working changed.
 
+### The team dashboard
+
+For people who don't use a terminal, `bash .oomm/oomm.sh status --html board.html` writes the board as one
+web page. It shows each item's stage and progress, who it's waiting on, its approvals, what's overdue, and
+the open known issues and improvements, with search and filters by person and kind of work. It loads
+nothing from the internet and contains names but no email addresses.
+
+On GitHub the workflow builds it every weekday morning (and when run by hand from the Actions tab) and keeps
+it as the **oomm-dashboard** download on the run, visible only to people who can see the repository. To
+publish it as a web page, set `"dashboard": {"pages": true}` in `.oomm/config.json` and choose
+**GitHub Actions** as the source under Settings, Pages. On most GitHub plans a Pages site is public even
+for a private repository, so do this only if anyone may see your work items' titles.
+
 ## What's inside
 
 | Layer | Files | Role |

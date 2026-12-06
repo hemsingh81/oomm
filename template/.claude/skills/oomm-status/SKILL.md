@@ -12,6 +12,7 @@ effort: low
 1. Run `.oomm/oomm.sh status --fetch` (fetching is read-only; if it fails, run without
    `--fetch` and say the board may be out of date). For one item: `oomm.sh status <id>`; if the user
    named it in words, `oomm.sh find <words>` first. For only what's overdue: `oomm.sh status --due`.
+   For a page to share with people who don't use a terminal: `oomm.sh status --html <file>`.
 2. Present it, most useful first:
    - **Needs you:** items waiting on the person at the keyboard or one of their roles
      (`oomm.sh whoami`), with the action needed ("approve the spec of ABC-12: docs/work/ABC-12/spec.md").

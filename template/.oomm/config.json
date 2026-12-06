@@ -379,5 +379,8 @@
   "updates": {
     "check": true,
     "source": "https://github.com/hemsingh81/oomm"
+  },
+  "dashboard": {
+    "pages": false
   }
 }

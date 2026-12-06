@@ -225,6 +225,21 @@ t "migrate: log says no approvals" 1 "$(grep -c 'No approvals carried over' "$md
 t "migrate: handoff filled, stop passes" 0 "$(cd "$md" && stopc)"
 out=$(cd "$md" && $B .oomm/oomm.sh migrate --write)
 t "migrate: second run skips everything" 1 "$(echo "$out" | grep -c 'Imported 0 work item(s) and 0 rule file(s); 7 skipped')"
+# ---- dashboard page (status --html)
+(cd "$md" && $B .oomm/oomm.sh new X9 feature 'Tag </script><img src=x> test' >/dev/null)
+out=$(cd "$md" && $B .oomm/oomm.sh status --html site/index.html)
+t "dashboard: written" 1 "$(echo "$out" | grep -c '^Wrote site/index.html: 5 work item(s)')"
+pg="$md/site/index.html"
+dj=$(sed -n '/id="oomm-data"/,/<\/script>/p' "$pg" | sed '1d;$d')
+t "dashboard: data is valid JSON" 5 "$(echo "$dj" | jq '.items | length')"
+t "dashboard: a title can't close the script" 0 "$(grep -c '</script><img' "$pg")"
+t "dashboard: the title is kept" 1 "$(echo "$dj" | jq '[.items[] | select(.title == "Tag </script><img src=x> test")] | length')"
+t "dashboard: no email addresses" 0 "$(grep -c 'dev@x.io' "$pg")"
+t "dashboard: owner shown by name" "Dev One" "$(echo "$dj" | jq -r '.items[] | select(.id == "X9") | .owner')"
+t "dashboard: stages and gates" "requirement 1 4" "$(echo "$dj" | jq -r '.items[] | select(.id == "X9") | "\(.phase) \(.step) \(.approvals | length)"')"
+t "dashboard: no placeholder left" 0 "$(grep -c '__OOMM_DATA__' "$pg")"
+t "dashboard: nothing loaded from elsewhere" 0 "$(grep -cE '(src|href)="https?:' "$pg")"
+t "dashboard: --html needs a file" 1 "$(cd "$md" && $B .oomm/oomm.sh status --html 2>&1 | grep -c 'usage: status --html <file>')"
 out=$(dt dotnet 'echo "<Project/>" > App.csproj')
 t "detect dotnet" 1 "$(echo "$out" | grep -c 'commands.test = dotnet test')"
 

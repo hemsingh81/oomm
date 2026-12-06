@@ -3,6 +3,17 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **A team dashboard.** `oomm.sh status --html <file>` writes the board as one web page, for people
+  without a terminal: each item's stage and progress, who it's waiting on, its approvals and what's overdue,
+  with search and filters. It loads nothing from elsewhere and shows names without email addresses. The
+  GitHub workflow builds it every weekday and keeps it as a download on the run; `"dashboard": {"pages": true}`
+  also publishes it to GitHub Pages. See [The team dashboard](SETUP.md#the-team-dashboard).
+
+**Upgrade notes:** the upgrade adds the dashboard jobs to `.github/workflows/oomm.yml`. If you changed
+that file, check the diff keeps your changes. Publishing to Pages stays off until you turn it on.
+
 ## v1.2.3 (2026-12-06)
 
 - **`oomm.sh migrate` brings in work from another framework.** Spec Kit and Kiro specs become work items
