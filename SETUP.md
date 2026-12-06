@@ -33,8 +33,29 @@ curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | b
 Or, with Node.js: `npx oomm-ai-kit [--tools …]` installs into the current folder from the npm package
 (`npx oomm-ai-kit@<version>` pins one; `npx oomm-ai-kit --upgrade` upgrades). Either way you still need bash, git and jq.
 
-That downloads the latest release (`OOMM_VERSION=v1.0.0` before `bash` pins one). From a clone of Oomm
-instead: `./install.sh /path/to/your-repo [--tools …]`.
+That downloads the latest release (`OOMM_VERSION=v1.2.0` before `bash` pins one) and installs it only if its
+archive matches the release's `SHA256SUMS`. From a clone of Oomm instead: `./install.sh /path/to/your-repo
+[--tools …]`. `oomm.sh upgrade` downloads releases the same way, using the installer committed in your project.
+
+### Installing with verification
+
+The one-line install trusts the script it downloads from `main`. To check everything yourself first, download
+a release, check its checksum and its [attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations)
+(proof that this repository's release workflow built it from the tag), then run its installer:
+
+```bash
+v=v1.2.0
+curl -fsSLO "https://github.com/hemsingh81/oomm/releases/download/$v/oomm-$v.tar.gz"
+curl -fsSLO "https://github.com/hemsingh81/oomm/releases/download/$v/SHA256SUMS"
+sha256sum -c SHA256SUMS            # macOS: shasum -a 256 -c SHA256SUMS
+gh attestation verify "oomm-$v.tar.gz" --repo hemsingh81/oomm
+tar -xzf "oomm-$v.tar.gz" && "./oomm-${v#v}/install.sh" /path/to/your-repo
+```
+
+`OOMM_REQUIRE_ATTESTATION=1` makes the one-line install and `oomm.sh upgrade` check the attestation too (it
+needs `gh`, logged in). Releases from before checksums were published (v1.1.1 and older) install only with
+`OOMM_ALLOW_UNVERIFIED=1`. What the checks prove: the archive is the one the release workflow built and
+published. They can't protect against someone who controls this repository and its workflows.
 
 The installer copies Oomm in without overwriting anything: an existing `AGENTS.md`, `CLAUDE.md`,
 `.gitattributes` or tool settings file is merged (Oomm's part goes between markers), and anything else

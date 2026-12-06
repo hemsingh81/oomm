@@ -6,6 +6,7 @@
 #
 # Without cloning, from inside your repository (OOMM_VERSION=v1.2.3 pins a release; default: the latest):
 #   curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . [--tools …]
+# The release it downloads must match the release's SHA256SUMS (see below).
 # Once installed, upgrade with:  bash .oomm/oomm.sh upgrade
 #
 # Never overwrites your files: an existing AGENTS.md, CLAUDE.md, .gitattributes or tool settings file is merged
@@ -16,9 +17,18 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SRC="$HERE/template"
 
 die() { echo "install: $*" >&2; exit 1; }
+# sha256_of FILE -> its SHA-256 (sha256sum on Linux and Git Bash, shasum on macOS); empty if neither exists
+sha256_of() {
+  if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null; then shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
 
 # No template next to this script (run from a pipe, or as a project's .oomm/install.sh by `oomm.sh upgrade`):
 # download a release and run its installer. One compound command, so a piped bash has read all of it first.
+# The release's archive is installed only if it matches the release's SHA256SUMS; OOMM_REQUIRE_ATTESTATION=1
+# also checks, with gh, that it was built by this repository's release workflow. Releases from before
+# checksums were published (v1.1.1 and older) install only with OOMM_ALLOW_UNVERIFIED=1.
 if [ ! -f "$SRC/.oomm/oomm.sh" ]; then
   repo=${OOMM_REPO:-https://github.com/hemsingh81/oomm} v=${OOMM_VERSION:-latest}
   command -v curl >/dev/null || die "curl is required to download Oomm"
@@ -26,12 +36,41 @@ if [ ! -f "$SRC/.oomm/oomm.sh" ]; then
   v=v${v#v}
   printf '%s\n' "$v" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || die "couldn't find Oomm release '${OOMM_VERSION:-latest}' at $repo"
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/oomm.XXXXXX")
+  a="oomm-$v.tar.gz" verified="" rc=1
   echo "Downloading Oomm $v from $repo"
-  if curl -fsSL --max-time 300 "$repo/archive/refs/tags/$v.tar.gz" | tar -xzf - -C "$tmp" 2>/dev/null &&
-     inst=$(ls "$tmp"/*/install.sh 2>/dev/null) && [ -f "$inst" ]; then
-    bash "$inst" "$@" </dev/null; rc=$?
+  if curl -fsSL --max-time 300 -o "$tmp/$a" "$repo/releases/download/$v/$a" &&
+     curl -fsSL --max-time 60 -o "$tmp/SHA256SUMS" "$repo/releases/download/$v/SHA256SUMS"; then
+    want=$(awk -v a="$a" '$2 == a || $2 == "*" a { print $1; exit }' "$tmp/SHA256SUMS")
+    got=$(sha256_of "$tmp/$a")
+    if [ -z "$got" ]; then
+      echo "install: sha256sum or shasum is needed to check the download; not installing it" >&2
+    elif [ -z "$want" ] || [ "$want" != "$got" ]; then
+      echo "install: $a doesn't match the SHA-256 in the release's SHA256SUMS; not installing it" >&2
+    else
+      verified="its SHA-256 matches the release's SHA256SUMS"
+    fi
+  elif [ "${OOMM_ALLOW_UNVERIFIED:-}" = 1 ]; then
+    echo "install: WARNING: $v has no checksums; installing GitHub's source archive unchecked (OOMM_ALLOW_UNVERIFIED=1)" >&2
+    curl -fsSL --max-time 300 -o "$tmp/$a" "$repo/archive/refs/tags/$v.tar.gz" && verified="not checked (OOMM_ALLOW_UNVERIFIED=1)"
   else
-    echo "install: couldn't download Oomm $v from $repo" >&2; rc=1
+    echo "install: couldn't download $a and its SHA256SUMS from $repo/releases/tag/$v." >&2
+    echo "install: releases from before checksums were published (v1.1.1 and older) install only with OOMM_ALLOW_UNVERIFIED=1." >&2
+  fi
+  if [ -n "$verified" ] && [ "${OOMM_REQUIRE_ATTESTATION:-}" = 1 ]; then
+    if command -v gh >/dev/null && gh attestation verify "$tmp/$a" --repo "${repo#https://github.com/}" >/dev/null 2>&1; then
+      verified="$verified, and its attestation shows it was built by ${repo#https://github.com/}'s release workflow"
+    else
+      echo "install: couldn't verify the attestation of $a (OOMM_REQUIRE_ATTESTATION=1 needs gh, logged in); not installing it" >&2
+      verified=""
+    fi
+  fi
+  if [ -n "$verified" ]; then
+    if tar -xzf "$tmp/$a" -C "$tmp" 2>/dev/null && inst=$(ls "$tmp"/*/install.sh 2>/dev/null) && [ -f "$inst" ]; then
+      echo "Checked $a: $verified."
+      bash "$inst" "$@" </dev/null; rc=$?
+    else
+      echo "install: couldn't unpack $a" >&2
+    fi
   fi
   rm -rf "$tmp"; exit $rc
 fi

@@ -18,7 +18,14 @@ review the diff and commit it. A release that needs you to do something says so 
   `/oomm confirm-expedite` on the pull request, and a confirmation counts only with that comment. Before,
   anyone at a keyboard could expedite and merge with no approval at all.
 
-**Upgrade notes:** nothing to do. A work item whose tier was already changed by hand on an open pull request
+- **Downloads are checked.** Each release now publishes its archive with a `SHA256SUMS` file and a GitHub
+  build attestation. The one-line install and `oomm.sh upgrade` install a release only if its archive matches
+  `SHA256SUMS`; `OOMM_REQUIRE_ATTESTATION=1` also checks the attestation with `gh`. The archive is saved to a
+  file and checked before anything is unpacked, so a broken download can't leave a half-unpacked release.
+  [Installing with verification](SETUP.md#installing-with-verification) shows how to check everything by hand.
+
+**Upgrade notes:** nothing to do. Releases from before checksums were published (v1.1.1 and older) now
+install only with `OOMM_ALLOW_UNVERIFIED=1`. A work item whose tier was already changed by hand on an open pull request
 now fails the check: run `oomm.sh retier` with an approver, or put the tier back.
 
 ## v1.1.1 (2026-12-04)

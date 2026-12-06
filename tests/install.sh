@@ -70,7 +70,24 @@ GH=$W/gh; R9=$W/rel/oomm-9.9.9; mkdir -p "$GH/archive/refs/tags" "$R9"
 cp -R "$N/install.sh" "$N/template" "$R9/"; echo 9.9.9 >"$R9/template/.oomm/VERSION"
 { printf '# Changelog\n\n## v9.9.9 (2030-01-01)\n\n- Something new.\n\n'; sed -n '/^## /,$p' "$N/CHANGELOG.md"; } >"$R9/CHANGELOG.md"
 (cd "$W/rel" && tar -czf "$GH/archive/refs/tags/v9.9.9.tar.gz" oomm-9.9.9)
+# A release as the release workflow publishes it: the archive and its SHA256SUMS
+D=$GH/releases/download/v9.9.9; mkdir -p "$D"; cp "$GH/archive/refs/tags/v9.9.9.tar.gz" "$D/oomm-v9.9.9.tar.gz"
+(cd "$D" && if command -v sha256sum >/dev/null; then sha256sum oomm-v9.9.9.tar.gz; else shasum -a 256 oomm-v9.9.9.tar.gz; fi) >"$D/SHA256SUMS"
+# integrity: a tampered archive, a release without checksums, and the explicit escape hatch for old releases
+cp "$D/oomm-v9.9.9.tar.gz" "$W/good.tgz"; printf 'x' >>"$D/oomm-v9.9.9.tar.gz"
 out=$(OOMM_REPO="file://$GH" $B .oomm/oomm.sh upgrade v9.9.9 2>&1); rc=$?
+t "integrity: a tampered archive is refused" "1 1 $V" "$rc $(echo "$out" | grep -c "doesn't match the SHA-256") $(cat .oomm/VERSION)"
+cp "$W/good.tgz" "$D/oomm-v9.9.9.tar.gz"; mv "$D/SHA256SUMS" "$W/sums"
+out=$(OOMM_REPO="file://$GH" $B .oomm/oomm.sh upgrade v9.9.9 2>&1); rc=$?
+t "integrity: a release without checksums is refused" "1 1 $V" "$rc $(echo "$out" | grep -c 'install only with OOMM_ALLOW_UNVERIFIED=1') $(cat .oomm/VERSION)"
+mv "$D" "$W/dl"
+out=$(OOMM_ALLOW_UNVERIFIED=1 OOMM_REPO="file://$GH" $B .oomm/oomm.sh upgrade v9.9.9 2>&1); rc=$?
+t "integrity: OOMM_ALLOW_UNVERIFIED installs an old release, with a warning" "0 1 9.9.9" "$rc $(echo "$out" | grep -c 'WARNING: v9.9.9 has no checksums') $(cat .oomm/VERSION)"
+t "integrity: OOMM_REQUIRE_ATTESTATION refuses what gh can't verify" 1 "$(OOMM_REQUIRE_ATTESTATION=1 OOMM_ALLOW_UNVERIFIED=1 OOMM_REPO="file://$GH" $B .oomm/oomm.sh upgrade v9.9.9 2>&1 | grep -c "couldn't verify the attestation")"
+mv "$W/dl" "$D"; mv "$W/sums" "$D/SHA256SUMS"
+jq '.oomm_version = 1' .oomm/config.json >c && mv c .oomm/config.json; echo "$V" >.oomm/VERSION
+out=$(OOMM_REPO="file://$GH" $B .oomm/oomm.sh upgrade v9.9.9 2>&1); rc=$?
+t "integrity: a matching archive is checked and installed" 1 "$(echo "$out" | grep -c "Checked oomm-v9.9.9.tar.gz: its SHA-256 matches")"
 t "upgrade command exit 0" 0 "$rc"
 t "upgrade: release installed" "9.9.9 0" "$(cat .oomm/VERSION) $(cmp -s "$R9/install.sh" .oomm/install.sh; echo $?)"
 t "upgrade: changelog since the installed version" "1 0" "$(echo "$out" | grep -c 'Something new') $(echo "$out" | grep -c 'The first release')"

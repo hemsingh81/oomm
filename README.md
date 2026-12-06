@@ -46,9 +46,10 @@ curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | b
 
 Or, with Node.js: `npx oomm-ai-kit` (add `--tools claude` to pick tools; `npx oomm-ai-kit@<version>` pins one).
 
-This downloads the latest [release](https://github.com/hemsingh81/oomm/releases) and installs it. To pin a
-release, put `OOMM_VERSION=v1.0.0` before `bash`. If you'd rather read the script before running it, clone
-this repository and run `./install.sh /path/to/your-repo [--tools …]` instead.
+This downloads the latest [release](https://github.com/hemsingh81/oomm/releases) and installs it only if it
+matches the release's published SHA-256 checksum. To pin a release, put `OOMM_VERSION=v1.2.0` before `bash`.
+If you'd rather read and verify everything before running it, see
+[Installing with verification](SETUP.md#installing-with-verification).
 
 The installer never overwrites your files. An existing `AGENTS.md`, `CLAUDE.md` or tool settings file is
 merged, and anything else that already exists is left alone. Commit what it adds in one commit; each teammate

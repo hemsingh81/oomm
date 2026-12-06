@@ -49,8 +49,10 @@ is what users get; `main` between releases isn't.
    git tag vX.Y.Z && git push origin vX.Y.Z
    ```
    The `release` workflow checks that the tag matches `VERSION` and `package.json` and has a changelog
-   section, runs every suite, publishes the GitHub release with that section as its notes, and publishes
-   the npm package (`npx oomm-ai-kit`).
+   section, runs every suite, builds the release archive (`oomm-vX.Y.Z.tar.gz`) with its `SHA256SUMS` and a
+   build attestation, publishes the GitHub release with those files and that section as its notes, and
+   publishes the npm package (`npx oomm-ai-kit`). The installer refuses a release without `SHA256SUMS`, so
+   never publish one by hand.
 
 **npm, once:** the first version is published by hand (`npm login`, then `npm publish --access public`
 from a clean checkout of the release tag). Then, on npmjs.com, open the package's *Settings*, add a
