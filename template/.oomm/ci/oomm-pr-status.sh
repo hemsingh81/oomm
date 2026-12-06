@@ -131,6 +131,37 @@ relay_check() {
     appr+="- $label: names '$who' as the approver, but $an <$ae> recorded it without saying where $who gave it. Record an approval given elsewhere with oomm.sh approve --by \"<name>\" --via \"<where>\"."$'\n'
   fi
 }
+# process.require_signed_approvals: git authorship can be typed by anyone, a signature can't. Each new approval
+# must then come from the approver themself: their /oomm comment on this pull request, or the commit that
+# recorded it signed with their own key. On GitHub, GitHub checks the signature (verified, made by the
+# committer's account, whose login is the approver's github handle in the roster); elsewhere, or when the
+# default branch has one, .oomm/allowed_signers (SSH keys, git's format) decides. A relayed approval
+# (--via Slack, a call) can't be signed by the approver, so it needs their comment here instead.
+sign_req=$(cfg '.process.require_signed_approvals // false')
+signers=""
+if [ "$sign_req" = true ] && [ "$via_pr" != true ]; then
+  signers=$(mktemp "${TMPDIR:-/tmp}/oomm-signers.XXXXXX")
+  git show "origin/$BASE_REF:.oomm/allowed_signers" >"$signers" 2>/dev/null && [ -s "$signers" ] || { rm -f "$signers"; signers=""; }
+fi
+# signed_check LABEL WHO KEY_REGEX VERB [ARG]   (needs $rel and $id)
+signed_check() {
+  local label=$1 who=$2 key=$3 verb=$4 arg=${5:-} sha st signer v login
+  [ "$sign_req" = true ] && [ "$via_pr" != true ] || return 0
+  commented "$who" "$id" "$verb" ${arg:+"$arg"} && return 0
+  sha=$(git log --format=%H -G "$key" -- "$rel" 2>/dev/null | head -n 1)
+  [ -n "$sha" ] || return 0
+  if [ -n "$signers" ]; then
+    IFS=$'\t' read -r st signer < <(git -c gpg.ssh.allowedSignersFile="$signers" log -1 --format='%G?%x09%GS' "$sha" 2>/dev/null)
+    [ "$st" = G ] && same_person "$who" "$signer" && return 0
+  elif [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+    IFS=$'\t' read -r v login < <(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '[.commit.verification.verified, (.committer.login // "")] | @tsv' 2>/dev/null)
+    [ "$v" = true ] && [ -n "$login" ] && same_person "$who" "$(gh_approver "$login")" && return 0
+  else
+    appr+="- $label: signatures can't be checked here (no GitHub access, and no .oomm/allowed_signers on $BASE_REF), so this approval isn't accepted (process.require_signed_approvals)."$'\n'
+    return 0
+  fi
+  appr+="- $label: commit ${sha:0:7} isn't signed by $who. With process.require_signed_approvals, $who records it in a commit signed with their own key, or comments \`/oomm $verb${arg:+ $arg}\` on this pull request."$'\n'
+}
 # by_who / by_via FIELD: "Name <email> via where on YYYY-MM-DD[, from tier]" -> the person / the where
 by_who() { printf '%s' "$1" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}.*$//; s/ via .*$//'; }
 by_via() { printf '%s' "$1" | sed -E 's/ on [0-9]{4}-[0-9]{2}-[0-9]{2}.*$//' | sed -n 's/^.* via //p'; }
@@ -157,6 +188,7 @@ if [ -n "$items" ]; then
       else
         p=$(approver_problem "$who" "${dropped%% *}"); [ -z "$p" ] || appr+="- $id, retier from $orig to $tier: $p"$'\n'
         relay_check "$id, retier to $tier" "$who" "$(by_via "$rb")" '^retiered_by:' retier "$tier"
+        signed_check "$id, retier to $tier" "$who" '^retiered_by:' retier "$tier"
         if [ "$via_pr" = true ] && ! commented "$who" "$id" retier "$tier"; then
           appr+="- $id: '$who' hasn't commented \`/oomm retier $tier\` on this pull request (this project requires that to skip approvals)."$'\n'
         fi
@@ -181,6 +213,7 @@ if [ -n "$items" ]; then
         p=$(approver_problem "$who" "$ph"); [ -z "$p" ] || appr+="- $id, $ph: $p"$'\n'
         p=$(distinct_problem "$who" "$ph" "$f"); [ -z "$p" ] || appr+="- $id, $ph: $p"$'\n'
         relay_check "$id, $ph" "$who" "$(by_via "$by")" "^${g}:[[:space:]]*true" approve "$ph"
+        signed_check "$id, $ph" "$who" "^${g}:[[:space:]]*true" approve "$ph"
       fi
       if [ "$via_pr" = true ] && [ -n "$who" ] && ! commented "$who" "$id" approve "$ph"; then
         appr+="- $id, $ph: '$who' hasn't commented \`/oomm approve $ph\` on this pull request (this project requires that)."$'\n'
@@ -192,6 +225,7 @@ if [ -n "$items" ]; then
       who=$(by_who "$c")
       if [ -n "$first" ]; then p=$(approver_problem "$who" "$first"); [ -z "$p" ] || appr+="- $id, expedite confirmation: $p"$'\n'; fi
       relay_check "$id, expedite confirmation" "$who" "$(by_via "$c")" '^expedite_confirmed_by:[[:space:]]*[^[:space:]]' confirm-expedite
+      signed_check "$id, expedite confirmation" "$who" '^expedite_confirmed_by:[[:space:]]*[^[:space:]]' confirm-expedite
       if [ "$via_pr" = true ] && ! commented "$who" "$id" confirm-expedite; then
         appr+="- $id: '$who' hasn't commented \`/oomm confirm-expedite\` on this pull request (this project requires that)."$'\n'
       fi
@@ -204,6 +238,7 @@ if [ -n "$items" ]; then
   done <<<"$items"
   rm -f "$basef"
 fi
+[ -z "$signers" ] || rm -f "$signers"
 if [ -n "$appr" ]; then
   fail=1; body+=$'\n'"#### ❌ Approvals that can't be accepted"$'\n'"$appr"
 fi

@@ -532,6 +532,13 @@ cmd_doctor() {
   if grep -q $'\r' "$OOMM_DIR/oomm.sh" "$OOMM_DIR/lib.sh" "$OOMM_DIR/hooks/run.sh" 2>/dev/null; then
     echo "  ✘ scripts have Windows line endings: run 'git config core.autocrlf input' then 'git rm --cached -r .oomm && git reset --hard'"; ok=false
   else echo "  ✔ scripts have Unix line endings"; fi
+  if [ "$(cfg '.process.require_signed_approvals // false')" = true ]; then
+    if [ "$(git -C "$ROOT" config --get commit.gpgsign)" = true ] && [ -n "$(git -C "$ROOT" config --get user.signingkey)" ]; then
+      echo "  ✔ commits are signed in this clone (approvals must be: process.require_signed_approvals)"
+    else
+      echo "  ⚠ approvals must be in signed commits, and this clone doesn't sign: approvers see SETUP.md, Signed approvals"
+    fi
+  fi
   if git_hooks_installed; then echo "  ✔ git hooks installed in this clone"; else echo "  ⚠ git hooks not installed in this clone: run 'bash .oomm/oomm.sh setup' (once per clone)"; fi
   if cmd_tools check >/dev/null 2>&1; then echo "  ✔ AI tool files up to date"; else echo "  ✘ AI tool files out of date: run 'bash .oomm/oomm.sh tools sync'"; ok=false; fi
   if tracker_configured; then

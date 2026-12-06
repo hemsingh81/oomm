@@ -104,6 +104,7 @@
     ],
     "approvals_via_pr": false,
     "require_distinct_approver": false,
+    "require_signed_approvals": false,
     "trivial_max_lines": 50
   },
   "team": {
