@@ -36,6 +36,9 @@ Oomm moves that context into the repository:
 **Will it suit your project?** [USE-CASES.md](USE-CASES.md) covers web apps, ecommerce, banking and other
 regulated work, mobile, desktop, games and embedded: how well each one fits and which preset to use.
 
+**See it working first:** [`demo/`](demo/) builds a small to-do API whose team uses Oomm, with work waiting
+for review, in QA and waiting for a go / no-go, and its team dashboard.
+
 ## Quick start
 
 Requirements: `git`, `bash` 3.2 or later, and `jq`. On Windows, use Git Bash or WSL.
@@ -113,6 +116,7 @@ one needs.
 | [`tests/`](tests/) | The test suites. They aren't installed into projects |
 | [`SETUP.md`](SETUP.md) | The user guide |
 | [`USE-CASES.md`](USE-CASES.md) | Which projects Oomm fits: web, ecommerce, banking, mobile, desktop, games and more |
+| [`demo/`](demo/) | Builds a demo project whose team uses Oomm, with work at different stages |
 | [`guide/`](guide/) | *The PG Story*: how a team works with Oomm, told as a story in 14 chapters, with one page per role and a flow cheat sheet |
 
 ## Contributing
