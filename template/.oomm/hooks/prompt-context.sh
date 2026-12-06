@@ -94,8 +94,8 @@ fi
 # .oomm/evals/routing.tsv: add a row there before changing a pattern here.
 # A negated verb ("don't approve it yet", "no need to test") is removed first, so it doesn't count.
 act=$(printf '%s' " $low " | sed -E "s/(don.?t|do not|dont|never|no need to|not yet|hold off( on)?|wait (to|before)) +(approv|test|review|deploy|implement|fix|build|ship|merg|releas)[a-z]*/ /g")
-has() { printf '%s' "$act" | grep -Eq "$1"; }
-starts() { printf '%s' "$act" | sed -E 's/^[[:space:][:punct:]]+//' | grep -Eq "^($1)"; }
+has() { grep -Eq "$1" <<<"$act"; }
+starts() { grep -Eq "^($1)" <<<"$(sed -E 's/^[[:space:][:punct:]]+//' <<<"$act")"; }
 P_STATUS='(what.?s|what is) (blocking|holding up)|any (update|news|progress) (on|for|about|with)|(what.?s|what is) left( |[[:punct:]]|$)|is blocked on|blocker|coming along|progress (on|of|with) |what (needs|is waiting for|.?s waiting for|is waiting on|.?s waiting on) (me|my)|waiting (for|on) (me|my) |needs (me|my (approval|review))|needs attention|overdue|status (of|on|for) |where (are|do) we (stand|with|at)|how far along|next step|team board|(what.?s|what is) the team|who.?s working on|who is working on|(what.?s|what is) left (for|on|in) '
 P_KNOWLEDGE='(log|add|record|file|create|write|open|raise|update|document)( (a|an|the|this|that|it|new|our))? (known[ -]issue|improvement|tech(nical)? debt|adr|decision|runbook|glossary)|record (it|this|that|the decision)( |[[:punct:]])|(to|in) the glossary'
 P_QSTART='(how|what|what.?s|why|where|which|who|when)( |$)|(can|could|would) you (explain|describe|tell me)|explain|walk me through|tell me about|describe '
