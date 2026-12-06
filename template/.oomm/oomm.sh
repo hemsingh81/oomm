@@ -365,6 +365,149 @@ cmd_confirm_expedite() {
   tracker_notify "$f" "expedite confirmed after the fact by $(printf '%s' "$by" | sed 's/ *<.*//')."
 }
 
+# ---------------------------------------------------------------- migrating from other frameworks
+# Spec Kit, Kiro and BMAD work becomes work items; Cursor, Windsurf, Cline, Kiro, Spec Kit and Aider rules
+# are copied into docs/engineering/imported/. Approvals are never carried over: each item starts at its
+# tier's first phase with the imported documents in place, and people approve them the usual way.
+mig_title() {   # FILE FALLBACK -> the first heading, without a "Feature Specification:"-style prefix
+  local t=""
+  [ -f "$1" ] && t=$(awk '/^# /{sub(/^# +/, ""); print; exit}' "$1" | sed -E 's/^[^:]{1,40}: +//')
+  case "$(lower "$t")" in "" | requirements | "requirements document" | "bugfix requirements"* | "feature specification" | prd | "product requirements document")
+    t=$(tr '_-' '  ' <<<"$2") ;;
+  esac
+  clean "$t"
+}
+mig_id() {   # NAME -> a valid work item id
+  if grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' <<<"$1"; then printf '%s' "$1"; else slugify "$1"; fi
+}
+# Sources, one per line: item|<framework>|<tier>|<id>|<title>|<parent>|<file:phase>,…   rule|<src>|<dest name>
+mig_scan() {
+  local d f n prd="" tier
+  for d in "$ROOT"/specs/*/; do
+    [ -f "$d/spec.md" ] || continue
+    n=$(basename "$d")
+    printf 'item|Spec Kit|feature|%s|%s||%s\n' "$(mig_id "$n")" "$(mig_title "$d/spec.md" "$n")" \
+      "$(for f in spec.md:spec plan.md:plan research.md:plan data-model.md:plan quickstart.md:plan tasks.md:impl-plan; do
+           [ -f "$d/${f%%:*}" ] && printf '%s%s,' "$(relpath "$d")" "$f"; done)"
+  done
+  for d in "$ROOT"/.kiro/specs/*/; do
+    [ -f "$d/requirements.md" ] || [ -f "$d/bugfix.md" ] || continue
+    n=$(basename "$d"); tier=feature; [ -f "$d/bugfix.md" ] && tier=bug
+    printf 'item|Kiro|%s|%s|%s||%s\n' "$tier" "$(mig_id "$n")" "$(mig_title "$d/requirements.md" "$n")" \
+      "$(for f in requirements.md:requirement bugfix.md:requirement design.md:plan tasks.md:impl-plan; do
+           [ -f "$d/${f%%:*}" ] && printf '%s%s,' "$(relpath "$d")" "$f"; done)"
+  done
+  if [ -f "$ROOT/docs/prd.md" ]; then
+    prd=$(mig_id "$(slugify "$(mig_title "$ROOT/docs/prd.md" product)")"); [ -n "$prd" ] || prd=product
+    printf 'item|BMAD|initiative|%s|%s||%s\n' "$prd" "$(mig_title "$ROOT/docs/prd.md" Product)" \
+      "$(for f in brief.md:discovery project-brief.md:discovery prd.md:requirement architecture.md:plan; do
+           [ -f "$ROOT/docs/${f%%:*}" ] && printf 'docs/%s,' "$f"; done)"
+  fi
+  for f in "$ROOT"/docs/stories/*.md; do
+    [ -f "$f" ] || continue
+    n=$(basename "$f" .md); n=${n%.story}
+    printf 'item|BMAD|feature|story-%s|%s|%s|%s:requirement,\n' "$(mig_id "$n")" "$(mig_title "$f" "Story $n")" "$prd" "$(relpath "$f")"
+  done
+  for f in "$ROOT"/.cursorrules "$ROOT"/.windsurfrules "$ROOT"/CONVENTIONS.md "$ROOT"/.specify/memory/constitution.md; do
+    [ -f "$f" ] || continue
+    case "$f" in
+      */.cursorrules) n=cursor-rules ;; */.windsurfrules) n=windsurf-rules ;;
+      */CONVENTIONS.md) n=aider-conventions ;; *) n=speckit-constitution ;;
+    esac
+    printf 'rule|%s|%s\n' "$(relpath "$f")" "$n"
+  done
+  [ -f "$ROOT/.clinerules" ] && printf 'rule|.clinerules|cline-rules\n'
+  for f in "$ROOT"/.cursor/rules/*.md* "$ROOT"/.windsurf/rules/*.md "$ROOT"/.clinerules/*.md "$ROOT"/.kiro/steering/*.md "$ROOT"/memory-bank/*.md; do
+    [ -f "$f" ] || continue
+    case "$f" in
+      */.cursor/*) n=cursor ;; */.windsurf/*) n=windsurf ;; */.clinerules/*) n=cline ;;
+      */.kiro/*) n=kiro ;; *) n=cline-memory ;;
+    esac
+    n="$n-$(basename "$f" | sed -E 's/\.mdc?$//')"
+    printf 'rule|%s|%s\n' "$(relpath "$f")" "$(slugify "$n")"
+  done
+}
+
+mig_doc() {   # SRC WORKDIR OUTFILE -> add SRC to OUTFILE with a note saying where it came from
+  local d="$2/$3"
+  [ -f "$d" ] && printf '\n---\n\n' >>"$d"
+  printf '> Imported from `%s` by `oomm.sh migrate` on %s. Check it against `docs/work/_templates/%s` before it is approved.\n\n' \
+    "$1" "$(today)" "$3" >>"$d"
+  cat "$ROOT/$1" >>"$d"
+}
+
+cmd_migrate() {
+  local write=false tier_opt="" plan line kind fw tier id title parent files src ph out phases rel dest
+  local items=0 rules=0 skipped=0 dir f std
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --write) write=true; shift ;;
+      --tier) tier_opt=${2:-}; shift 2 ;;
+      *) die "usage: migrate [--write] [--tier <tier>]" ;;
+    esac
+  done
+  [ -z "$tier_opt" ] || in_list "$tier_opt" "$TIERS" || die "tier '$tier_opt' isn't enabled. Enabled tiers: $TIERS"
+  plan=$(mig_scan)
+  if [ -z "$plan" ]; then
+    echo "Nothing to migrate: no Spec Kit, Kiro or BMAD work, and no Cursor, Windsurf, Cline, Kiro, Spec Kit or Aider rules found."
+    return 0
+  fi
+  $write || echo "Found (nothing is changed without --write):"
+  while IFS='|' read -r kind fw tier id title parent files; do
+    if [ "$kind" = rule ]; then
+      src=$fw; dest="docs/engineering/imported/$tier.md"
+      if [ -e "$ROOT/$dest" ]; then echo "  = $src: already at $dest"; skipped=$((skipped + 1)); continue; fi
+      echo "  rules  $src → $dest"
+      if $write; then
+        mkdir -p "$ROOT/docs/engineering/imported"
+        { printf '> Imported from `%s` by `oomm.sh migrate` on %s. The original is unchanged.\n\n' "$src" "$(today)"; cat "$ROOT/$src"; } >"$ROOT/$dest"
+        std="$ROOT/docs/engineering/standards.md"
+        if [ -f "$std" ]; then
+          grep -q '^## Imported rules' "$std" || printf '\n## Imported rules\nRules this project followed before Oomm (`oomm.sh migrate`). Fold what still applies into the sections above.\n' >>"$std"
+          printf -- '- [%s](imported/%s.md) from `%s`\n' "$tier" "$tier" "$src" >>"$std"
+        fi
+      fi
+      rules=$((rules + 1)); continue
+    fi
+    [ -n "$tier_opt" ] && [ "$tier" != initiative ] && tier=$tier_opt
+    if ! in_list "$tier" "$TIERS"; then echo "  ✘ $id ($fw): tier '$tier' isn't enabled; use --tier"; skipped=$((skipped + 1)); continue; fi
+    if [ -e "$ROOT/docs/work/$id" ]; then echo "  = $id: docs/work/$id already exists"; skipped=$((skipped + 1)); continue; fi
+    phases=$(tier_phases "$tier")
+    echo "  $tier  $id \"$title\" from $fw${parent:+ (part of $parent)}"
+    for rel in $(tr ',' ' ' <<<"$files"); do
+      src=${rel%:*}; ph=${rel##*:}
+      in_list "$ph" "$phases" || ph=$(awk '{print $1}' <<<"$phases")
+      out=$(output_of "$ph"); [ -n "$out" ] || out=requirement.md
+      echo "           $src → docs/work/$id/$out"
+    done
+    items=$((items + 1))
+    $write || continue
+    if [ -n "$parent" ] && [ -e "$ROOT/docs/work/$parent" ]; then
+      ( cmd_new "$id" "$tier" "$title" --parent "$parent" ) >/dev/null || { echo "  ✘ $id: couldn't create it"; continue; }
+    else
+      ( cmd_new "$id" "$tier" "$title" ) >/dev/null || { echo "  ✘ $id: couldn't create it"; continue; }
+    fi
+    dir="$ROOT/docs/work/$id"; f="$dir/work.md"
+    for rel in $(tr ',' ' ' <<<"$files"); do
+      src=${rel%:*}; ph=${rel##*:}
+      in_list "$ph" "$phases" || ph=$(awk '{print $1}' <<<"$phases")
+      out=$(output_of "$ph"); [ -n "$out" ] || out=requirement.md
+      mig_doc "$src" "$dir" "$out"
+    done
+    log_row "$f" "$(fm "$f" phase)" "Imported from $fw ($(tr ',' ' ' <<<"${files%,}" | sed -E 's/:[a-z-]+//g')). No approvals carried over."
+    handoff_set "$f" "Imported from $fw; phase $(fm "$f" phase), no approvals yet." \
+      "Check the imported documents with skill $(skill_of "$(fm "$f" phase)"), then advance; each gate needs an approval (approve --by … --via \"migrated from $fw\" when given elsewhere)."
+  done <<<"$plan"
+  if ! $write; then
+    echo "$items work item(s) and $rules rule file(s) to import, $skipped skipped. Run again with --write to do it; the originals are kept."
+    return 0
+  fi
+  bash "$OOMM_DIR/oomm.sh" items --refresh --quiet >/dev/null 2>&1 || true
+  echo "Imported $items work item(s) and $rules rule file(s); $skipped skipped. The originals are unchanged."
+  [ "$items" -gt 0 ] && echo "Each item is at its first phase with no approvals: review its documents, then 'advance' and get each gate approved."
+  return 0
+}
+
 # ---------------------------------------------------------------- finding work across branches
 # collect_items [--fetch] [--all] -> $OOMM_TMP/items: "id|priority|source|base" (base.md = work.md, base.log = log.md)
 collect_items() {
@@ -993,6 +1136,8 @@ Finding work
 Moving work along
   new <id> <tier> "<title>" [--parent <id>] [--ticket <key>]
                                                create docs/work/<id>/ on the current branch
+  migrate [--write] [--tier <t>]               bring in work and rules from Spec Kit, Kiro, BMAD, Cursor,
+                                               Windsurf, Cline and Aider (no approvals carried over)
   import <ticket> [--tier <t>] [--id <id>] [--parent <id>]
                                                create a work item from a Jira, GitHub or Azure Boards ticket
   advance <id> ["<note>"] [--to <phase>]       finish the current phase (or catch up to <phase>)
@@ -1045,6 +1190,7 @@ cmd=${1:-help}; shift || true
 case "$cmd" in
   new) cmd_new "$@" ;;
   import) cmd_import "$@" ;;
+  migrate) cmd_migrate "$@" ;;
   tracker) cmd_tracker "$@" ;;
   advance) cmd_advance "$@" ;;
   approve) cmd_approve "$@" ;;

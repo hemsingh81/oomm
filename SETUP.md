@@ -71,6 +71,24 @@ files of their own: they read `AGENTS.md` and `.agents/skills/`. Change the list
 each tool needs (trusting the folder, for example): `template/.oomm/TOOLS.md`.**
 
 Without the installer, copy `template/` into the repository root and run `bash .oomm/oomm.sh setup`.
+
+### Coming from another framework
+
+If the project already used Spec Kit, Kiro, BMAD, or rule files for Cursor, Windsurf, Cline or Aider,
+`bash .oomm/oomm.sh migrate` lists what it would bring in, and `migrate --write` does it:
+
+| Found | Becomes |
+|-------|---------|
+| Spec Kit `specs/<feature>/` | a feature: `spec.md` → `spec.md`; `plan.md`, `research.md`, `data-model.md`, `quickstart.md` → `plan.md`; `tasks.md` → `implementation-plan.md` |
+| Kiro `.kiro/specs/<feature>/` | a feature (a bug if it has `bugfix.md`): `requirements.md` → `requirement.md`; `design.md` → `plan.md`; `tasks.md` → `implementation-plan.md` |
+| BMAD `docs/prd.md`, `docs/stories/*.md` | an initiative (brief → `discovery.md`, PRD → `requirement.md`, architecture → `plan.md`) and a feature per story under it |
+| `.cursorrules`, `.cursor/rules/`, `.windsurfrules`, `.windsurf/rules/`, `.clinerules`, `memory-bank/`, `.kiro/steering/`, `.specify/memory/constitution.md`, `CONVENTIONS.md` | a copy in `docs/engineering/imported/`, linked from `docs/engineering/standards.md` |
+
+`--tier <tier>` imports the features as another kind of work. **Approvals aren't carried over:** each item
+starts at its tier's first phase with the imported documents in place, and moves on only as people approve
+each gate (`approve --by … --via "migrated from Spec Kit"` when the approval was given before). The
+originals stay where they are; delete them once the team has moved over. Running it again skips what was
+already imported. `oomm-init` offers this when it finds such files.
 **Upgrading.** `oomm.sh doctor` and the daily *work needing attention* issue mention a newer release when
 there is one (`"updates": {"check": false}` in `.oomm/config.json` turns that off; `updates.source` points
 at a fork). `bash .oomm/oomm.sh upgrade [<version>]` downloads it, shows the changelog since your version,

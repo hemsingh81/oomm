@@ -141,6 +141,15 @@ Oomm works for these, but the approval gates add little. Most changes are the tr
 This means tools such as Webflow, Bubble, or configuration done by clicking in Salesforce. There is nothing in
 git for Oomm to work with or enforce.
 
+## Starting points
+
+- **No AI framework yet:** install into any git repository (`npx oomm-ai-kit`), then type `oomm-init` or
+  just start working. Even without an AI assistant, the `oomm.sh` commands, the git pre-commit hook and the
+  pull request check apply the same rules.
+- **Already using Spec Kit, Kiro, BMAD or rule files** (Cursor, Windsurf, Cline, Aider): `oomm.sh migrate`
+  turns their specs into work items and keeps their rules. See
+  [Coming from another framework](SETUP.md#coming-from-another-framework).
+
 ## Team size and AI tools
 
 Oomm fits a team of about 2 to 30 people best, with one repository per product or service. Everyone can use
