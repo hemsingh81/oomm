@@ -3,7 +3,7 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
-## Unreleased
+## v1.2.5 (2026-12-07)
 
 - **Set up the process in a terminal.** `oomm.sh init` asks the setup questions without an AI tool: it shows
   what it found in the repository and offers the recommended setup (a description, solo or team, the team's
