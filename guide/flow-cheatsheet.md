@@ -147,3 +147,8 @@ flowchart LR
 | `tracker sync <id>` | Caught Jira up after an outage | 12 |
 | `tools sync` | Regenerated each AI tool's files after editing `AGENTS.md` | 12 |
 | `check` | What the stop hook runs; refuses an unwritten handoff | 6, 12 |
+| `metrics` | Showed the retro where work waited and what was reopened | 14 |
+
+Not in the story, but there for any team: `init` (set up the process in a terminal), `status --html`
+(the board as a web page), `audit` (who approved what, for compliance) and `notify` (Slack or Teams
+messages about what waits on whom). See SETUP.md, *Daily use*.

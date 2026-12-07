@@ -29,6 +29,10 @@ bash demo/make-demo.sh ../oomm-demo --approver <your-github-handle>
 with `/oomm approve` comments. It needs bash, git, jq and perl; node 18 or newer runs the app's tests
 (`npm test`). The script also writes `dashboard.html`, the team dashboard; open it in a browser.
 
+Then, in the demo, try the reports: `bash .oomm/oomm.sh metrics` (delivery metrics), `bash .oomm/oomm.sh audit`
+(every approval, with who gave it and their words) and `bash .oomm/oomm.sh notify digest --dry-run` (the
+Slack or Teams message, printed instead of posted).
+
 ## Put it on GitHub
 
 1. Create an empty repository, then push every branch:

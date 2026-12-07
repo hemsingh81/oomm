@@ -22,6 +22,9 @@ setup, with names.
 - "We want office admins to order lunch for their whole team."
 - "Approve the spec for PG-101: …", always with your reasons. Your words are recorded exactly.
 - "What needs me?" · "Where is PG-103?" · "Did Team Lunch hit its goals?"
+- "How long do approvals take?" · "Who approved what this quarter?" (delivery metrics and the approvals
+  audit). Without an assistant: the team dashboard page and the Slack or Teams messages, if your team set
+  them up.
 - "Add the top-up slice; it goes after PG-101." (A scope change to an initiative.)
 
 **Your week**
@@ -75,13 +78,15 @@ setup, with names.
 |---|---|
 | **You own** | plan (technical design, target architecture, root cause), release, retro |
 | **You approve** | plan ⛔, breakdown ⛔, impl-plan ⛔, release ⛔; an **expedite** in an emergency; **confirm-expedite** after it |
-| **You set up** | the process (`oomm-init`), the roster, the GitHub workflow, protected branches, CODEOWNERS if needed |
+| **You set up** | the process (`oomm-init`, or `oomm.sh init` in a terminal), the roster, the GitHub workflow, protected branches, CODEOWNERS if needed; optionally the dashboard on GitHub Pages and the Slack or Teams webhook secret |
 
 **What you say**
 - `oomm-init` (or `oomm-init team`, `oomm-init stages`, …) to set up or change the process.
 - "Pick up PG-101, the plan." · "Approve the plan for PG-101: …"
 - "Review PR 42." (an ad-hoc review if it's not at review)
 - "Is PG-101 ready to ship?" · "Run the retro for PG-101."
+- "Where does our work wait?" (`oomm.sh metrics`) · "Export the approvals for the auditors"
+  (`oomm.sh audit --csv`).
 - `oomm-sync` once a month.
 
 **Your week**

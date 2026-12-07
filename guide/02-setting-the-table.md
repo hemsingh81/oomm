@@ -18,6 +18,10 @@ The installer copies in the engine (`.oomm/`), the skills (`.agents/skills/`), t
 `CLAUDE.md`. Oomm merges its section into both, between markers, and leaves the team's own text where it
 was. Nothing is overwritten.
 
+> At a terminal, the installer also offers to set up the process there and then (`oomm.sh init`), asking
+> the same questions as `oomm-init` without an AI tool. Vikram says no: he wants Claude to draft the
+> project description from the README.
+
 He opens the repository in VS Code, starts Claude Code in its panel, and types the one word he needs.
 
 **Vikram:** `oomm-init`
