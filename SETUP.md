@@ -97,7 +97,26 @@ skills, `docs/work/_templates/` and `.github/workflows/oomm.yml`), and keeps you
 instructions. New settings are added with their defaults. Review the diff, commit it, and teammates get it
 with their next pull. From a clone of Oomm, `./install.sh /path/to/your-repo --upgrade` does the same.
 
-Then open the repository in your AI tool and either type **`oomm-init`**, or just start working.
+Then set up the process, in a terminal or in your AI tool, or just start working.
+
+**In a terminal:** a first install at a terminal asks *Set up the process now?* and, on a yes, runs
+`bash .oomm/oomm.sh init`. It needs no AI tool. It shows what it found in the repository and offers the
+recommended setup, asking only for a one-line description, solo or team (a team then gives its roles and
+members) and the AI tools you use; *Walk me through each part* also asks about the project, the process
+preset, commits, releases and approvals, models and the tracker. Every question has a recommended answer
+that Enter takes. It saves nothing until the settings validate and you say yes. Run it again to change a
+part (`init --section team`); the sections are `project`, `process`, `team`, `delivery` and `integrations`.
+
+The installer only offers it for a project that isn't set up yet, and never without a terminal (CI, a pipe,
+`--upgrade`): the settings belong to the repository, so teammates get them with `git pull` and only run
+`oomm.sh setup`. `--no-init` skips the offer. For scripts, `init --defaults` takes every recommended answer,
+`--set <question>=<answer>` answers one (for example `--set preset=strict`), and the installer's `--init`
+runs it with answers from standard input. The questions are in `.oomm/init-questions.json`, which
+`oomm-init` uses too, so both end up with the same settings.
+
+**In your AI tool:** type **`oomm-init`**. It asks the same questions and can do what a terminal can't:
+draft the description from the README, turn single stages on or off, change approvers and commands, set
+up code owners and the knowledge base.
 
 **Zero setup:** on the first prompt in a repository, Oomm runs `oomm.sh detect --write`: it finds
 the build, test, lint, coverage and security commands (package.json, Makefile, pyproject, go.mod,
