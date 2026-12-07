@@ -88,7 +88,7 @@ notify_send() {
 }
 
 cmd_notify() {
-  local sub=${1:-} dry=false a args=() lines id prio src base why heading name f
+  local sub=${1:-} dry=false a args=() lines id base why heading name f
   shift || true
   for a in "$@"; do if [ "$a" = --dry-run ]; then dry=true; else args+=("$a"); fi; done
   set -- "${args[@]+"${args[@]}"}"
@@ -98,7 +98,7 @@ cmd_notify() {
       [ "$(cfg '.notify.digest != false')" = false ] && { echo "notify: the daily message is off (notify.digest in config.json)."; return 0; }
       collect_items "$@"
       lines='[]'
-      while IFS='|' read -r id prio src base; do
+      while IFS='|' read -r id _ _ base; do
         [ -n "$id" ] || continue
         [ "$(fm "$base.md" phase)" = done ] && continue
         why=$(due_reason "$base")

@@ -57,10 +57,10 @@ item_events() {
 
 # all_events [--fetch] [--all] -> $OOMM_TMP/events: every item's events (collect_items picks each item's copy)
 all_events() {
-  local id prio src base
+  local id base
   collect_items "$@"
   : >"$OOMM_TMP/events"
-  while IFS='|' read -r id prio src base; do
+  while IFS='|' read -r id _ _ base; do
     [ -n "$id" ] && item_events "$base" >>"$OOMM_TMP/events"
   done <"$OOMM_TMP/items"
 }
