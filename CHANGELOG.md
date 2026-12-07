@@ -3,6 +3,24 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **Delivery metrics.** `oomm.sh metrics` reports cycle time per kind of work, how long each stage waits for
+  its approval (and what waits now), time in each stage, and rework (reopened items and the reopen rate,
+  kinds of work changed, hotfixes expedited), from every work item's history on every branch. See
+  [Delivery metrics](SETUP.md#delivery-metrics).
+- **Approvals audit.** `oomm.sh audit` lists every approval, expedite, reopening and change of kind with
+  who, when, their exact words, where they said it and who recorded it, as Markdown, CSV or JSON, for a
+  period or for chosen items. See [Approvals audit](SETUP.md#approvals-audit).
+- **Slack and Teams messages.** With a webhook in the repository secrets `OOMM_SLACK_WEBHOOK` or
+  `OOMM_TEAMS_WEBHOOK`, the GitHub workflow posts the work waiting on someone every weekday morning, and on
+  each push to a pull request posts who its work now waits on and what was approved. Team members can
+  have a Slack member ID so they're mentioned. `oomm.sh notify` posts from a terminal. See
+  [Slack and Teams messages](SETUP.md#slack-and-teams-messages).
+
+**Upgrade notes:** the upgrade adds the message steps to `.github/workflows/oomm.yml`; nothing is posted
+until you add a webhook secret. `config.json` gets `"notify": {"digest": true, "changes": true}`.
+
 ## v1.2.5 (2026-12-07)
 
 - **Set up the process in a terminal.** `oomm.sh init` asks the setup questions without an AI tool: it shows

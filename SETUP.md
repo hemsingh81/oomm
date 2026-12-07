@@ -360,6 +360,58 @@ publish it as a web page, set `"dashboard": {"pages": true}` in `.oomm/config.js
 **GitHub Actions** as the source under Settings, Pages. On most GitHub plans a Pages site is public even
 for a private repository, so do this only if anyone may see your work items' titles.
 
+### Slack and Teams messages
+
+Oomm can tell the team in Slack or Microsoft Teams what's waiting on whom:
+
+- **Every weekday morning:** one message listing every work item that waits on someone or is overdue, with
+  who it waits on.
+- **On each push to a pull request:** what the push changed, such as "DUE-1 now waits on tech-lead: review
+  (Ben Okafor)" or "plan approved by Ben Okafor".
+
+To turn it on, create an incoming webhook and add its address as a repository secret:
+- **Slack:** a Slack app with *Incoming Webhooks*, as the secret `OOMM_SLACK_WEBHOOK`.
+- **Teams:** a Teams *Workflows* webhook ("Post to a channel when a webhook request is received"), as the
+  secret `OOMM_TEAMS_WEBHOOK`.
+
+Without a secret nothing is posted. A failed post is a warning and never fails the check. Each person in
+`team.members` can have a `"slack": "<member ID>"` (in Slack: their profile, ⋮, *Copy member ID*), so the
+message mentions them. Messages show names, never email addresses. `"notify": {"digest": false}` or
+`{"changes": false}` in `.oomm/config.json` turns either message off.
+
+From a terminal, with the variables set in your own environment: `oomm.sh notify test` checks the
+webhook, `notify item <id>` posts one item, `notify digest` the daily list, and `--dry-run` prints the
+message instead of posting it. Webhook addresses are secrets: never put them in a file in the repository.
+
+### Delivery metrics
+
+`bash .oomm/oomm.sh metrics` reports the last 90 days (`--days N`, `--since YYYY-MM-DD`; `--json` for
+other tools) from every work item's history, on every branch:
+
+| Measure | What it is |
+|---------|------------|
+| Cycle time | days from a work item's creation to done, for each kind of work: median, average, longest |
+| Waiting for approval | days from a stage's first "waiting on" (or from entering it) to its approval, per stage; and what waits now |
+| Time in each stage | how long work stays in each stage |
+| Rework | items reopened (and the reopen rate), kinds of work changed, hotfixes expedited |
+
+Days are calendar days from the dates in `log.md`. Use the numbers to see where work waits, not to compare
+people.
+
+### Approvals audit
+
+`bash .oomm/oomm.sh audit` lists every approval, expedite, confirmation, reopening and change of kind of
+work. For each one it shows the date, the work item and stage, who approved, where they said it if someone
+else recorded it, their exact words, and who recorded it. Options:
+- `--since` and `--until` limit the dates;
+- item ids limit it to those items;
+- `--csv` writes it for a spreadsheet, and `--json` for other tools.
+
+For example, `oomm.sh audit --since 2026-01-01 --csv > approvals.csv` gives an auditor the year's
+approvals. It reads `log.md`, which only `oomm.sh` writes. Who committed each record is in git history.
+With `approvals_via_pr` or signed approvals, the pull request check has also proven who gave each new
+approval.
+
 ## What's inside
 
 | Layer | Files | Role |
