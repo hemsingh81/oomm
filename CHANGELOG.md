@@ -3,7 +3,7 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
-## Unreleased
+## v1.2.4 (2026-12-07)
 
 - **A team dashboard.** `oomm.sh status --html <file>` writes the board as one web page, for people
   without a terminal: each item's stage and progress, who it's waiting on, its approvals and what's overdue,
@@ -17,6 +17,10 @@ review the diff and commit it. A release that needs you to do something says so 
   request. A typed git name or email no longer counts as proof. `oomm-init` asks about it, `oomm.sh doctor`
   says whether a clone signs, and the pre-commit hook warns before an unsigned approval is committed.
   See [Signed approvals](SETUP.md#signed-approvals).
+
+- **A demo.** `demo/make-demo.sh` builds a small to-do API whose fictional team uses Oomm, with work
+  items left at different stages on their own branches. A live copy is at
+  [hemsingh81/oomm-demo](https://github.com/hemsingh81/oomm-demo). See [demo/README.md](demo/README.md).
 
 **Upgrade notes:** the upgrade adds the dashboard jobs to `.github/workflows/oomm.yml`. If you changed
 that file, check the diff keeps your changes. Publishing to Pages stays off until you turn it on.
