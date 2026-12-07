@@ -383,5 +383,9 @@
   },
   "dashboard": {
     "pages": false
+  },
+  "notify": {
+    "digest": true,
+    "changes": true
   }
 }
