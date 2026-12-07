@@ -1183,6 +1183,9 @@ Finding work
   notify digest|changed <ref>|item <id>|test [--dry-run]
                                                post what waits on whom to Slack / Teams (OOMM_SLACK_WEBHOOK,
                                                OOMM_TEAMS_WEBHOOK); GitHub runs it daily and on each push
+  related <id> [--files <path>…] [--limit N] [--json]
+                                               docs pages (ADRs, known issues…) and past work items that
+                                               share code with this item: read these first
   items --refresh                              rebuild the cache the prompt hook uses to recognise names
   whoami                                       who git says you are, and your roles
 
@@ -1271,6 +1274,8 @@ case "$cmd" in
   setup) cmd_setup "$@" ;;
   metrics | audit) # shellcheck source=reports.sh
     . "$(dirname "$0")/reports.sh"; "cmd_$cmd" "$@" ;;
+  related) # shellcheck source=related.sh
+    . "$(dirname "$0")/related.sh"; cmd_related "$@" ;;
   notify) # shellcheck source=notify.sh
     . "$(dirname "$0")/notify.sh"; cmd_notify "$@" ;;
   init) # shellcheck source=init.sh

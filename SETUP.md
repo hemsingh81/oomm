@@ -247,6 +247,7 @@ take?" or "who approved what this quarter?"):
 | Command | For |
 |---------|-----|
 | `oomm.sh status --html <file>` | [The team dashboard](#the-team-dashboard): the board as one web page |
+| `oomm.sh related <id>` | [Related context](#related-context): docs pages and past work items that share an item's code |
 | `oomm.sh metrics` | [Delivery metrics](#delivery-metrics): cycle time, waiting for approval, time per stage, rework |
 | `oomm.sh audit` | [Approvals audit](#approvals-audit): who approved what, when and in what words (Markdown, CSV, JSON) |
 | `oomm.sh notify` | [Slack and Teams messages](#slack-and-teams-messages): what waits on whom |
@@ -395,6 +396,22 @@ From a terminal, with the variables set in your own environment: `oomm.sh notify
 webhook, `notify item <id>` posts one item, `notify digest` the daily list, and `--dry-run` prints the
 message instead of posting it. Webhook addresses are secrets: never put them in a file in the repository.
 
+### Related context
+
+`bash .oomm/oomm.sh related <id>` lists what the knowledge base and past work already say about the code a
+work item touches, so the assistant reads a few pages instead of browsing `docs/`:
+
+- **Docs pages** (ADRs, known issues, improvements, architecture, ...) whose `sources:` cover the item's
+  files, the same link `drift` uses.
+- **Past work items** whose commits changed the same files, with whether they have a retro or plan to read.
+
+The item's files are its branch's changes (when you're on its branch), otherwise the commits that changed
+its `docs/work/<id>/` folder, plus existing paths named in back-ticks in its `plan.md` and
+`implementation-plan.md`, plus any `--files <path>...`. Most shared files come first, five of each by
+default (`--limit N`); `--json` for scripts. The intake, plan, implement and review skills and the
+reviewer run it; it changes nothing. It matches files, not meaning: a page without `sources:` or a renamed
+file isn't found. A merged branch counts as a whole, through its merge commit.
+
 ### Delivery metrics
 
 `bash .oomm/oomm.sh metrics` reports the last 90 days (`--days N`, `--since YYYY-MM-DD`; `--json` for
@@ -431,7 +448,7 @@ approval.
 |-------|-------|------|
 | Instructions | `AGENTS.md` | Read by every AI tool: reserved commands, how to work in any tool, quick start per role, process, team and knowledge-base rules. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it. |
 | Configuration | `.oomm/config.json`, `presets/` | The whole process in one file: project, stages and gates per tier, team roster (several roles per person allowed), approvers, phase owners, document types and folders, commands, release, integrations, AI tools. Written by `oomm-init`; `oomm.sh process` prints it on one page. |
-| Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh`, `init.sh`, `reports.sh`, `notify.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `retier`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due] [--html]`, `metrics`, `audit`, `notify`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`, `process`; for any tool `route`, `check`, `pack`; setup `init`, `setup`, `doctor`, `tools`, `upgrade`, `migrate`. Deterministic, so the rules apply the same way every time. |
+| Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh`, `init.sh`, `reports.sh`, `notify.sh`, `related.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `retier`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due] [--html]`, `metrics`, `audit`, `notify`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`, `process`; for any tool `route`, `check`, `pack`; setup `init`, `setup`, `doctor`, `tools`, `upgrade`, `migrate`. Deterministic, so the rules apply the same way every time. |
 | Skills | `.agents/skills/oomm-*` (21) | `oomm-init`, `oomm-status`, `oomm-sync`, `oomm-knowledge`, `oomm-intake`, and one per stage. Agent Skills standard; copied to `.claude/skills/` for Claude Code. |
 | Subagents | `.oomm/agents/` | `reviewer`, `security-reviewer`, `qa`, run in fresh context for independent verification; `author` (drafts specs and plans), `investigator` (root causes) and `runner` (test and build runs). Generated into each tool's format. |
 | Models | `models` in `.oomm/config.json` | Deep work (specs, plans, hard debugging, reviews) on the strongest model, code on a standard one, mechanical runs on a light one, through subagents and skills in each tool's format. `oomm.sh models` shows it; `.oomm/TOOLS.md` lists what each tool supports. |
