@@ -61,8 +61,10 @@ The installer never overwrites your files. An existing `AGENTS.md`, `CLAUDE.md` 
 merged, and anything else that already exists is left alone. Commit what it adds in one commit; each teammate
 then runs `bash .oomm/oomm.sh setup` once in their own clone.
 
-Then open the repository in your AI tool. Either type **`oomm-init`** (a setup wizard with a one-question fast
-path) or just start asking for work: Oomm detects your build, test and lint commands on first use.
+Installed at a terminal, the installer offers to set up the process there and then: a few questions, each
+with a recommended answer (`bash .oomm/oomm.sh init` runs it later). Or open the repository in your AI tool
+and type **`oomm-init`**, the same wizard with a one-question fast path, or just start asking for work: Oomm
+detects your build, test and lint commands on first use.
 
 ### One feature, start to finish
 

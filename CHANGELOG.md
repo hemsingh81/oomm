@@ -3,6 +3,18 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **Set up the process in a terminal.** `oomm.sh init` asks the setup questions without an AI tool: it shows
+  what it found in the repository and offers the recommended setup (a description, solo or team, the team's
+  roles and members, the AI tools), or walks through the project, process, team, delivery and integration
+  questions. Every question has a recommended answer, and nothing is saved until the settings validate.
+  A first install at a terminal offers it; it's never offered in CI, a pipe or an upgrade, and `--no-init`
+  skips it. The questions live in `.oomm/init-questions.json`, which `oomm-init` uses too.
+  See [In a terminal](SETUP.md#install-2-minutes).
+
+**Upgrade notes:** nothing to do. `bash .oomm/oomm.sh init` changes an existing setup one section at a time.
+
 ## v1.2.4 (2026-12-07)
 
 - **A team dashboard.** `oomm.sh status --html <file>` writes the board as one web page, for people
