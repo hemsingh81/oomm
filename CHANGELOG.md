@@ -5,6 +5,10 @@ review the diff and commit it. A release that needs you to do something says so 
 
 ## Unreleased
 
+- **Times in the work log.** New `log.md` rows are stamped in UTC to the minute (`2026-12-07T10:15Z`), so
+  delivery metrics measure approvals and stages in minutes and hours instead of whole days; `--json`
+  gives hours. The approvals audit shows the time too. Older rows keep their dates and still count.
+- **Wording.** The hook message says "an initiative", not "a initiative".
 - **The assistants know the new reports.** `AGENTS.md` lists `metrics`, `audit`, `status --html` and
   `notify`, and `oomm-init` offers Slack or Teams messages for a team. The guides cover the terminal setup,
   the dashboard, delivery metrics, the approvals audit and the messages.

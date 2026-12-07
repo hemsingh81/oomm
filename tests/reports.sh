@@ -40,14 +40,14 @@ git add -A && git commit -qm "two items"
 m=$($B .oomm/oomm.sh metrics --since 2026-01-01 --json)
 t "metrics: active items" 2 "$(jq .items_active <<<"$m")"
 t "metrics: finished" 1 "$(jq .items_finished <<<"$m")"
-t "metrics: cycle time" "feature 1 9" "$(jq -r '.cycle_time[] | "\(.tier) \(.count) \(.median)"' <<<"$m")"
-t "metrics: approval wait (asked, then re-entered after reopen)" "spec 2 2 3" "$(jq -r '.approval_wait[] | "\(.stage) \(.count) \(.median) \(.longest)"' <<<"$m")"
+t "metrics: cycle time" "feature 1 216" "$(jq -r '.cycle_time[] | "\(.tier) \(.count) \(.median)"' <<<"$m")"
+t "metrics: approval wait (asked, then re-entered after reopen)" "spec 2 48 72" "$(jq -r '.approval_wait[] | "\(.stage) \(.count) \(.median) \(.longest)"' <<<"$m")"
 t "metrics: waiting now" "B-1 plan" "$(jq -r '.waiting_now[] | "\(.id) \(.stage)"' <<<"$m")"
 t "metrics: requirement stage time (a retier starts it again)" "3 0" "$(jq -r '.stage_time[] | select(.stage == "requirement") | "\(.count) \(.median)"' <<<"$m")"
 t "metrics: reopened" "1 50 A-1" "$(jq -r '"\(.reopened.count) \(.reopen_rate) \(.reopened.items | join(","))"' <<<"$m")"
 t "metrics: retiered" 1 "$(jq .retiered <<<"$m")"
 md=$($B .oomm/oomm.sh metrics --since 2026-01-01)
-t "metrics: markdown cycle row" 1 "$(grep -c '^| feature | 1 | 9 | 9 | 9 |$' <<<"$md")"
+t "metrics: markdown cycle row" 1 "$(grep -c '^| feature | 1 | 9 d | 9 d | 9 d |$' <<<"$md")"
 t "metrics: markdown reopen line" 1 "$(grep -c '^- Reopened: 1 of 2 item(s) (50%): A-1; at spec 1$' <<<"$md")"
 t "metrics: period filter" 0 "$($B .oomm/oomm.sh metrics --since 2026-02-01 --json | jq .items_finished)"
 t "metrics: bad date refused" 1 "$($B .oomm/oomm.sh metrics --since yesterday >/dev/null 2>&1; echo $?)"
@@ -104,4 +104,17 @@ WF="$TEMPLATE/.github/workflows/oomm.yml"
 t "workflow: daily message" 1 "$(grep -c 'bash .oomm/oomm.sh notify digest' "$WF")"
 t "workflow: message on push" 1 "$(grep -c 'bash base/.oomm/oomm.sh notify changed "$ref"' "$WF")"
 t "workflow: webhooks from secrets" 2 "$(grep -c 'OOMM_SLACK_WEBHOOK: ${{ secrets.OOMM_SLACK_WEBHOOK }}' "$WF")"
+# Timestamps: new log rows are UTC to the minute, and metrics measure them in hours and minutes.
+item C-1 feature done 2026-03-01 "" Gamma <<'EOT'
+| 2026-03-01T09:00Z | requirement | Work item created (feature). | Dev One <dev@x.io> |
+| 2026-03-01T09:30Z | spec | Waiting on: product-owner: approve spec | Dev One <dev@x.io> |
+| 2026-03-01T10:15Z | spec | Approved by Po One <po@x.io>: "fine". Next: plan. | Po One <po@x.io> |
+| 2026-03-01T15:00Z | plan | Shipped. Next: done. | Dev One <dev@x.io> |
+EOT
+m=$($B .oomm/oomm.sh metrics --since 2026-03-01 --json)
+t "metrics: unit" hours "$(jq -r .unit <<<"$m")"
+t "metrics: cycle time from timestamps" "feature 1 6" "$(jq -r '.cycle_time[] | "\(.tier) \(.count) \(.median)"' <<<"$m")"
+t "metrics: approval wait in minutes" 1 "$($B .oomm/oomm.sh metrics --since 2026-03-01 | grep -c '^| spec | 1 | 45 min | 45 min | 45 min |$')"
+t "audit: time shown" 1 "$($B .oomm/oomm.sh audit C-1 --md | grep -c '2026-03-01 10:15')"
+t "log row: UTC timestamp" 1 "$($B .oomm/oomm.sh waiting C-1 "qa: check" >/dev/null 2>&1; tail -1 docs/work/C-1/log.md | grep -cE '^\| [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z \|')"
 finish reports
