@@ -402,13 +402,14 @@ other tools) from every work item's history, on every branch:
 
 | Measure | What it is |
 |---------|------------|
-| Cycle time | days from a work item's creation to done, for each kind of work: median, average, longest |
-| Waiting for approval | days from a stage's first "waiting on" (or from entering it) to its approval, per stage; and what waits now |
+| Cycle time | time from a work item's creation to done, for each kind of work: median, average, longest |
+| Waiting for approval | time from a stage's first "waiting on" (or from entering it) to its approval, per stage; and what waits now |
 | Time in each stage | how long work stays in each stage |
 | Rework | items reopened (and the reopen rate), kinds of work changed, hotfixes expedited |
 
-Days are calendar days from the dates in `log.md`. Use the numbers to see where work waits, not to compare
-people.
+Times come from `log.md`, where each row is stamped in UTC to the minute, and are shown in minutes, hours or
+days (`--json` gives hours). Rows written before 1.2.7 have only a date and count from midnight UTC. Use the
+numbers to see where work waits, not to compare people.
 
 ### Approvals audit
 
@@ -499,8 +500,8 @@ shellcheck a failure, for CI).
   request with who recorded it, but git authorship can be set to anything. Only pull request comments tie
   an approval to the approver's own GitHub account.
 - **Teammates' work is visible once pushed.** Unpushed branches can't be seen by anyone else.
-- **Metrics count calendar days.** `log.md` records dates, not times, so a stage finished on the day it
-  started counts as 0 days, and weekends count. An item's history is read from its newest copy on any
+- **Metrics count clock time.** Nights and weekends count, and rows written before 1.2.7 have only a date,
+  so their times are to the day. An item's history is read from its newest copy on any
   branch; rows only on an unpushed branch aren't counted.
 - **Slack and Teams messages are sent from GitHub.** The daily message and the message on each push come
   from the workflow; on GitLab, Azure DevOps or Bitbucket, run `oomm.sh notify digest` on a schedule in

@@ -141,6 +141,7 @@ t "spike may edit" 0 "$(guard src/a.js)"
 git add -A; git commit -qm s1
 git switch -qc initiative/i1; O new I-1 initiative "Billing v2" >/dev/null; ho I-1
 t "initiative blocked" 2 "$(guard src/a.js)"
+t "initiative: message says an initiative" 1 "$(echo "{\"tool_input\":{\"file_path\":\"$R/src/a.js\"}}" | $B $H/guard-edit.sh 2>&1 | grep -c "is an initiative:")"
 git add -A; git commit -qm i1
 git switch -qc chore/t1; O new T-1 trivial "Typo" >/dev/null; ho T-1
 t "trivial allowed" 0 "$(guard src/a.js)"
@@ -332,7 +333,7 @@ t "hook approve intent" 1 "$(hook 'approve the plan for F-2' | grep -c 'Looks li
 t "take" 0 "$(O take F-2 >/dev/null; echo $?)"
 
 # ---------- due items and union merge
-sedi 's/^| 20[0-9-]* |/| 2020-01-01 |/' docs/work/F-1/log.md
+sedi 's/^| 20[0-9TZ:-]* |/| 2020-01-01 |/' docs/work/F-1/log.md
 t "status --due finds stale" 1 "$(O status --due | grep -c 'F-1.*no activity')"
 git checkout -q -- docs/work/F-1/log.md
 git switch -qc tmp-a; t "branch mismatch note" 1 "$(O wait F-1 "lead: A" 2>&1 >/dev/null | grep -c 'belongs to branch')"; ho F-1; git add -A; git commit -qm a
