@@ -19,8 +19,8 @@ OOMM_TEST_BASH=/bin/bash bash tests/run-all.sh   # the same, on macOS's bash 3.2
 ```
 
 `run-all.sh` runs shellcheck over every script (when it's installed; set `OOMM_REQUIRE_SHELLCHECK=1` to make
-a missing shellcheck fail), then the end-to-end, tools, CI, install and tracker suites, and finally the
-routing evals.
+a missing shellcheck fail), then the end-to-end, tools, CI, install, setup wizard (`init`), reports and
+messages (`reports`), tracker and demo suites, and finally the routing evals.
 
 - **Edit only the sources:** `template/AGENTS.md`, `template/.agents/skills/` and `template/.oomm/agents/`.
   Then run `bash .oomm/oomm.sh tools sync` from `template/` to regenerate each tool's copies.

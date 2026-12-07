@@ -102,6 +102,17 @@ STOP: 'retro' is usually done by tech-lead (Vikram Malhotra). Update the Handoff
 Vikram runs the retro for the whole initiative. The retro skill reads **everything**: `log.md` (412 rows),
 the decision tables of all six children, the retros of PG-101 and PG-130 and the PG-131 postmortem, and
 `docs/process-changes.md`.
+Before asking the team anything, it runs `bash .oomm/oomm.sh metrics --since 2027-01-05` and puts the
+rework line on the screen:
+
+```
+- Reopened: 1 of 10 item(s) (10%): PG-101; at implement 1, review 1, spec 1
+```
+
+"All three were PG-101," says Vikram. "A customer changing their mind, a security finding, a QA failure.
+Each one was the process working." The table above it, *Waiting for approval*, shows release approvals
+waiting longest. Kavita looks at it and says nothing, which everyone understands.
+
 Then it asks the team.
 
 **What went well**

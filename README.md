@@ -27,7 +27,11 @@ Oomm moves that context into the repository:
   are recorded. A git pre-commit hook and a pull request check apply the same rules to every commit, whichever
   tool or person made it.
 - **The team can see everything.** `oomm-status` shows every work item on every branch: its stage, owner,
-  who it's waiting on, and what's overdue.
+  who it's waiting on, and what's overdue. People without a terminal get the same board as a web page, and
+  Slack or Teams says each morning, and on each push, what waits on whom.
+- **Managers and auditors get the numbers.** `oomm.sh metrics` shows cycle time, how long approvals take,
+  where work waits and how often it's reopened. `oomm.sh audit` exports every approval, with who gave it,
+  when and their exact words, for compliance.
 - **The docs keep up with the code.** Each knowledge-base page lists the code it describes. Drift is detected,
   and docs change in the same pull request as the code.
 - **It connects to your tracker.** Work items can be created from Jira, GitHub Issues or Azure Boards tickets,
@@ -105,6 +109,9 @@ page.
 
 Everything else is plain language. [SETUP.md](SETUP.md) is the full guide: the kinds of work and their stages,
 how requests are routed, how the team stays in sync, the tracker integration, and the known limitations.
+Reports for anyone, from a terminal or by asking the assistant: `oomm.sh status --html <file>` (the team
+dashboard), `oomm.sh metrics` (delivery metrics), `oomm.sh audit` (who approved what) and `oomm.sh notify`
+(Slack and Teams messages); see [SETUP.md](SETUP.md#daily-use).
 [template/.oomm/TOOLS.md](template/.oomm/TOOLS.md) lists what works in each AI tool and the one-time step each
 one needs.
 

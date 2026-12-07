@@ -79,12 +79,14 @@ approval. Decisions (ADRs), postmortems and the history of each work item stay i
 
 Add GitHub branch protection, make the Oomm check required and turn on CODEOWNERS for `docs/work/`. A typed
 git name or email proves nothing, so approvals should come either from pull request comments (Strict) or
-from commits each approver signs with their own key (`process.require_signed_approvals`). Oomm gives you an
-audit trail; it isn't a compliance certification such as SOX or PCI DSS.
+from commits each approver signs with their own key (`process.require_signed_approvals`). For an audit,
+`oomm.sh audit --since <date> --csv` exports every approval with who gave it, when, in what words and who
+recorded it. Oomm gives you an audit trail; it isn't a compliance certification such as SOX or PCI DSS.
 
 ### Healthcare, government and other regulated work
 These use Strict for the same reasons as banking. Requirement, spec, plan, review and QA evidence are linked
-in one work item. That gives traceability from a requirement to the release that shipped it.
+in one work item. That gives traceability from a requirement to the release that shipped it, and
+`oomm.sh audit` exports the approvals behind it.
 
 ### Back-end APIs and microservices
 - **Knowledge base:** API pages under `docs/api/`, and runbooks for alerts.
@@ -144,8 +146,9 @@ git for Oomm to work with or enforce.
 
 ## Starting points
 
-- **No AI framework yet:** install into any git repository (`npx oomm-ai-kit`), then type `oomm-init` or
-  just start working. Even without an AI assistant, the `oomm.sh` commands, the git pre-commit hook and the
+- **No AI framework yet:** install into any git repository (`npx oomm-ai-kit`). At a terminal it offers to
+  set up the process there and then (`oomm.sh init`); or type `oomm-init` in your AI tool, or just start
+  working. Even without an AI assistant, the `oomm.sh` commands, the git pre-commit hook and the
   pull request check apply the same rules.
 - **Already using Spec Kit, Kiro, BMAD or rule files** (Cursor, Windsurf, Cline, Aider): `oomm.sh migrate`
   turns their specs into work items and keeps their rules. See
@@ -157,3 +160,7 @@ Oomm fits a team of about 2 to 30 people best, with one repository per product o
 a different AI assistant: Claude Code, GitHub Copilot, Cursor, OpenAI Codex, Gemini, Antigravity,
 Devin/Windsurf, Kiro and others. [template/.oomm/TOOLS.md](template/.oomm/TOOLS.md) shows what works in each
 one. For setting up a project, see [SETUP.md](SETUP.md).
+
+For a team, the [dashboard](SETUP.md#the-team-dashboard) and the [Slack or Teams
+messages](SETUP.md#slack-and-teams-messages) keep people who never open an AI tool (product owners,
+managers) up to date, and [`oomm.sh metrics`](SETUP.md#delivery-metrics) shows where work waits.

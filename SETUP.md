@@ -151,11 +151,12 @@ so the whole team gets the same process.
 | Section | What it decides |
 |---------|-----------------|
 | `process` | The stages of each kind of work (`tiers`), which stages wait for approval (`gates`), which tiers may be expedited, whether approvals must come from pull request comments (`approvals_via_pr`), from someone who didn't change the document (`require_distinct_approver`) and in commits the approver signed (`require_signed_approvals`), and the size above which a trivial change gets a warning (`trivial_max_lines`) |
-| `team` | `roles`, the `members` (name, email, GitHub handle, and one **or several** roles each), who may approve each gate (`approvers`) and who usually does each stage (`phase_owners`) |
+| `team` | `roles`, the `members` (name, email, GitHub handle, optional Slack member ID, and one **or several** roles each), who may approve each gate (`approvers`) and who usually does each stage (`phase_owners`) |
 | `knowledge` | The **document types** (`types`): for each, its folder under `docs/`, whether file names are dated, the columns of its index, and what it's for. Also when a page counts as stale |
 | `commands` | Build, test, lint, coverage and security-scan commands |
 | `source_control`, `release` | Branch names, commit rules, what the AI may commit or deploy, environments, the watch window |
 | `tracker`, `tools`, `models`, `observability`, `updates` | The ticket tracker, the AI tools, the model for each kind of work, dashboards, update checks |
+| `dashboard`, `notify` | Whether the team dashboard is published to GitHub Pages; whether the daily and per-push Slack / Teams messages are sent (`digest`, `changes`) |
 
 A person with several roles holds all of them. For example, a QA engineer who also writes code can have
 `"roles": ["qa", "developer"]`: they may approve whatever either role may approve, and the handoff
@@ -239,6 +240,17 @@ the two differ; every prompt names the skills that have additions, and `oomm.sh 
 | `oomm-init` | Set up or change the process |
 | `oomm-status` | Team board: every work item on every branch, what's waiting on whom, what needs you |
 | `oomm-sync` | Bring the docs back in line with the code; `oomm-sync bootstrap` documents an existing system |
+
+Reports and messages, for anyone (in the AI tool, ask in your own words, such as "how long do approvals
+take?" or "who approved what this quarter?"):
+
+| Command | For |
+|---------|-----|
+| `oomm.sh status --html <file>` | [The team dashboard](#the-team-dashboard): the board as one web page |
+| `oomm.sh metrics` | [Delivery metrics](#delivery-metrics): cycle time, waiting for approval, time per stage, rework |
+| `oomm.sh audit` | [Approvals audit](#approvals-audit): who approved what, when and in what words (Markdown, CSV, JSON) |
+| `oomm.sh notify` | [Slack and Teams messages](#slack-and-teams-messages): what waits on whom |
+| `oomm.sh init` | [Set up or change the process in a terminal](#install-2-minutes), without an AI tool |
 
 These words are reserved: they are routed before the assistant reads anything else. Everything else is
 plain language, for example "we want customers to export invoices", "let's test the invoice export",
@@ -418,7 +430,7 @@ approval.
 |-------|-------|------|
 | Instructions | `AGENTS.md` | Read by every AI tool: reserved commands, how to work in any tool, quick start per role, process, team and knowledge-base rules. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it. |
 | Configuration | `.oomm/config.json`, `presets/` | The whole process in one file: project, stages and gates per tier, team roster (several roles per person allowed), approvers, phase owners, document types and folders, commands, release, integrations, AI tools. Written by `oomm-init`; `oomm.sh process` prints it on one page. |
-| Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `retier`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due]`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`, `process`; for any tool `route`, `check`, `pack`; setup `setup`, `doctor`, `tools`. Deterministic, so the rules apply the same way every time. |
+| Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh`, `init.sh`, `reports.sh`, `notify.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `retier`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due] [--html]`, `metrics`, `audit`, `notify`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`, `process`; for any tool `route`, `check`, `pack`; setup `init`, `setup`, `doctor`, `tools`, `upgrade`, `migrate`. Deterministic, so the rules apply the same way every time. |
 | Skills | `.agents/skills/oomm-*` (21) | `oomm-init`, `oomm-status`, `oomm-sync`, `oomm-knowledge`, `oomm-intake`, and one per stage. Agent Skills standard; copied to `.claude/skills/` for Claude Code. |
 | Subagents | `.oomm/agents/` | `reviewer`, `security-reviewer`, `qa`, run in fresh context for independent verification; `author` (drafts specs and plans), `investigator` (root causes) and `runner` (test and build runs). Generated into each tool's format. |
 | Models | `models` in `.oomm/config.json` | Deep work (specs, plans, hard debugging, reviews) on the strongest model, code on a standard one, mechanical runs on a light one, through subagents and skills in each tool's format. `oomm.sh models` shows it; `.oomm/TOOLS.md` lists what each tool supports. |
@@ -487,6 +499,12 @@ shellcheck a failure, for CI).
   request with who recorded it, but git authorship can be set to anything. Only pull request comments tie
   an approval to the approver's own GitHub account.
 - **Teammates' work is visible once pushed.** Unpushed branches can't be seen by anyone else.
+- **Metrics count calendar days.** `log.md` records dates, not times, so a stage finished on the day it
+  started counts as 0 days, and weekends count. An item's history is read from its newest copy on any
+  branch; rows only on an unpushed branch aren't counted.
+- **Slack and Teams messages are sent from GitHub.** The daily message and the message on each push come
+  from the workflow; on GitLab, Azure DevOps or Bitbucket, run `oomm.sh notify digest` on a schedule in
+  your CI. A branch with no pull request gets no message on push, but is in the daily one once pushed.
 - **Evidence from outside systems** (deployments, monitoring, analytics) needs access or the user's help;
   the assistant never invents numbers.
 - **Chat assistants without the repository** (ChatGPT, Gemini, Claude.ai) get a brief from `oomm.sh pack`;

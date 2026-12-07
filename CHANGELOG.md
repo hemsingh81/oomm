@@ -3,6 +3,14 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **The assistants know the new reports.** `AGENTS.md` lists `metrics`, `audit`, `status --html` and
+  `notify`, and `oomm-init` offers Slack or Teams messages for a team. The guides cover the terminal setup,
+  the dashboard, delivery metrics, the approvals audit and the messages.
+
+**Upgrade notes:** nothing to do.
+
 ## v1.2.6 (2026-12-07)
 
 - **Delivery metrics.** `oomm.sh metrics` reports cycle time per kind of work, how long each stage waits for
