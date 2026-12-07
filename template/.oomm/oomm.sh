@@ -45,10 +45,10 @@ log_row() {   # WORKFILE PHASE NOTE
   lf=$(log_file "$1")
   if [ ! -f "$lf" ]; then
     if [ -f "$ROOT/docs/work/_templates/log.md" ]; then sed "s/<id>/$(fm "$1" id)/" "$ROOT/docs/work/_templates/log.md" >"$lf"
-    else printf '| Date | Phase | Note | Who |\n|------|-------|------|-----|\n' >"$lf"; fi
+    else printf '| When (UTC) | Phase | Note | Who |\n|------------|-------|------|-----|\n' >"$lf"; fi
   fi
   [ -n "$(tail -c 1 "$lf")" ] && echo >>"$lf"
-  printf '| %s | %s | %s | %s |\n' "$(today)" "$2" "$(clean "$3")" "$(clean "$(me)")" >>"$lf"
+  printf '| %s | %s | %s | %s |\n' "$(now_utc)" "$2" "$(clean "$3")" "$(clean "$(me)")" >>"$lf"
 }
 
 set_heading() {   # FILE TEXT -> replaces "<title>" in the first "# " heading
