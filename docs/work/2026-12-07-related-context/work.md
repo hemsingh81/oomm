@@ -3,7 +3,7 @@ id: 2026-12-07-related-context
 title: Related context for a work item (oomm.sh related)
 tier: feature   # one of the tiers enabled in .oomm/config.json
 branch: feature/2026-12-07-related-context
-phase: retro   # one of the tier's phases, or done
+phase: done   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -43,8 +43,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Reopened at retro on 2026-12-08: Closed before merge; the PR check treats a done item's branch as having no work item (known issue pr-check-done-items). Close again after merge..
-- **Next step:** Retro is written. Merge PR #17 once CI is green, then on main: `oomm.sh advance 2026-12-07-related-context "Merged"` to close it.
+- **State:** Phase done since 2026-12-08. Last: Merged in 17.
+- **Next step:** None: done.
 - **Open questions:** none
 - **Watch out for:** the root .oomm is v1.2.6 (date-only log rows); edit template/, not the root copy.
 
