@@ -1,6 +1,6 @@
 {
   "name": "oomm-ai-kit",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "One engineering process for every AI coding assistant: stages, approvals in people's own words, enforcement in hooks, git and CI, and a shared knowledge base, all in your git repository.",
   "license": "MIT",
   "homepage": "https://github.com/hemsingh81/oomm#readme",
