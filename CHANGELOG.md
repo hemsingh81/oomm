@@ -5,6 +5,9 @@ review the diff and commit it. A release that needs you to do something says so 
 
 ## Unreleased
 
+- **Fix: closing a work item before merging failed the pull request check.** Once the retro moved an item
+  to done, the check said the branch had no work item. A branch whose items are all done with an
+  approved release now passes (the release check still holds the code to what was approved).
 - **Related context.** `oomm.sh related <id>` lists the docs pages (ADRs, known issues, improvements,
   architecture) and past work items that share code with a work item, most shared first. The intake,
   plan, implement and review skills and the reviewer run it, so assistants read the few pages that

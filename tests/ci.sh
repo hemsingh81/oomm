@@ -138,6 +138,10 @@ t "trivial: a large change is warned about" 1 "$(echo "$st" | grep -c 'A trivial
 t "trivial: the warning doesn't fail the check" 0 "$(echo "$st" | grep -c '❌')"
 seq 1 5 > src/b.js; git commit -qam small
 t "trivial: a small change isn't" 0 "$(HEAD_REF=chore/t1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'A trivial item')"
+sedi 's/^phase: [a-z]*/phase: done/' docs/work/T-1/work.md; git commit -qam "t1 closed" --no-verify
+jq '.process.gates -= ["release"]' "$R-base/.oomm/config.json" >"$W/norel.json"
+t "done item without a release gate: code still needs an active item" 1 "$(HEAD_REF=chore/t1 PR_AUTHOR=devone OOMM_CONFIG="$W/norel.json" $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'Code changed without')"
+git reset -q --hard HEAD~1
 
 # The release approval is the approval to merge: code can't merge before it, or change after it.
 git switch -q main; git switch -qc feature/g1
@@ -155,11 +159,23 @@ for d in review security qa release; do touch docs/work/G-1/$d.md; done
 $B .oomm/oomm.sh advance G-1 --to release >/dev/null 2>&1
 $B .oomm/oomm.sh approve G-1 release --by "Lee Lead <lead@x.io>" --via standup --quote "ship it" >/dev/null
 sedi 's/<fill in before stopping>/next/' docs/work/G-1/work.md; git add -A; git commit -qm "release approved"
+echo g2 > src/g.js; git commit -qam "late change" --no-verify
+t "release gate: code changed after the approval can't merge (at release)" 1 "$(gstatus | grep -c 'G-1: code changed after its release was approved (src/g.js)')"
+git reset -q --hard HEAD~1
 st=$(gstatus); rc=$?
 t "release gate: approved and unchanged merges" "0 0" "$rc $(echo "$st" | grep -c 'Not approved for release')"
+# Closed before merging (retro done): the release approval still covers the code.
+for d in deploy monitor retro; do touch docs/work/G-1/$d.md; done; sedi 's/^phase: [a-z-]*/phase: done/' docs/work/G-1/work.md; git add -A; git commit -qm closed --no-verify
+st=$(gstatus); rc=$?
+t "release gate: a done item with an approved release merges" "0 0" "$rc $(echo "$st" | grep -c 'Code changed without')"
+jq '.process.path_rules.feature = "^lib/"' "$R-base/.oomm/config.json" >"$W/pathrule.json"
+t "release gate: a done item keeps its tier's path rule" 1 "$(OOMM_CONFIG="$W/pathrule.json" gstatus | grep -c 'Code changed without')"
+$B .oomm/oomm.sh new G-2 feature "Still open" >/dev/null
+t "release gate: a done item beside an active one: the active one is checked" 1 "$(gstatus | grep -c 'Code changed without')"
+rm -rf docs/work/G-2
 echo g2 > src/g.js; git commit -qam "late change" --no-verify
 t "release gate: code changed after the approval can't merge" 1 "$(gstatus | grep -c 'G-1: code changed after its release was approved (src/g.js)')"
-git reset -q --hard HEAD~1
+git reset -q --hard HEAD~2
 git switch -q main; echo m > src/m.js; git add -A; git commit -qm "main moves on"; git push -q origin main; git fetch -q origin
 git switch -q feature/g1; git merge -q --no-edit main
 t "release gate: merging the default branch in isn't a change" 0 "$(gstatus | grep -c 'Not approved for release')"
