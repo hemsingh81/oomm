@@ -91,6 +91,6 @@ t "invalid: no copy left behind" 0 "$(find .oomm -name 'config.json.init.*' | wc
 # Tools: the answer decides which tools get files.
 $B .oomm/oomm.sh init --section integrations --set 'tools=["cursor"]' </dev/null >/dev/null 2>&1
 t "tools: enabled" '["cursor"]' "$(jq -c .tools.enabled .oomm/config.json)"
-t "tools: cursor files written" 0 "$([ -d .cursor ]; echo $?)"
-t "tools: claude files removed" 1 "$([ -d .claude/skills/oomm-intake ]; echo $?)"
+t "tools: cursor files written" yes "$(if [ -d .cursor ]; then echo yes; else echo no; fi)"
+t "tools: claude files removed" no "$(if [ -d .claude/skills/oomm-intake ]; then echo yes; else echo no; fi)"
 finish init
