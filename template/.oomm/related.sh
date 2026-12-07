@@ -75,7 +75,7 @@ related_pages() {
 
 # related_items ID FILES MAP -> one JSON object per other work item (in this checkout) whose commits changed any of FILES
 related_items() {
-  local id=$1 files=$2 map=$3 other n t shared w d has x
+  local id=$1 files=$2 map=$3 other t shared w d has x
   [ -n "$files" ] || return 0
   printf '%s\n' "$files" | awk -F'\t' -v id="$id" '
     FNR == NR { if ($0 != "") want[$0] = 1; next }
@@ -84,7 +84,7 @@ related_items() {
       if ($3 > tmax[$1]) tmax[$1] = $3
     }
     END { for (i in n) { gsub(/\n/, ",", list[i]); print i "\t" n[i] "\t" tmax[i] "\t" list[i] } }' - "$map" |
-  while IFS=$'\t' read -r other n t shared; do
+  while IFS=$'\t' read -r other _ t shared; do
     w="$ROOT/docs/work/$other/work.md"; [ -f "$w" ] || continue
     d=$(dirname "$w"); has=""
     for x in retro plan; do [ -f "$d/$x.md" ] && has="$has $x"; done
