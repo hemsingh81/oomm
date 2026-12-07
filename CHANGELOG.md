@@ -5,6 +5,10 @@ review the diff and commit it. A release that needs you to do something says so 
 
 ## Unreleased
 
+- **Related context.** `oomm.sh related <id>` lists the docs pages (ADRs, known issues, improvements,
+  architecture) and past work items that share code with a work item, most shared first. The intake,
+  plan, implement and review skills and the reviewer run it, so assistants read the few pages that
+  matter instead of browsing `docs/`. See [Related context](SETUP.md#related-context).
 - **Times in the work log.** New `log.md` rows are stamped in UTC to the minute (`2026-12-07T10:15Z`), so
   delivery metrics measure approvals and stages in minutes and hours instead of whole days; `--json`
   gives hours. The approvals audit shows the time too. Older rows keep their dates and still count.

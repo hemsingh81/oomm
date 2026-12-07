@@ -116,5 +116,5 @@ t "metrics: unit" hours "$(jq -r .unit <<<"$m")"
 t "metrics: cycle time from timestamps" "feature 1 6" "$(jq -r '.cycle_time[] | "\(.tier) \(.count) \(.median)"' <<<"$m")"
 t "metrics: approval wait in minutes" 1 "$($B .oomm/oomm.sh metrics --since 2026-03-01 | grep -c '^| spec | 1 | 45 min | 45 min | 45 min |$')"
 t "audit: time shown" 1 "$($B .oomm/oomm.sh audit C-1 --md | grep -c '2026-03-01 10:15')"
-t "log row: UTC timestamp" 1 "$($B .oomm/oomm.sh waiting C-1 "qa: check" >/dev/null 2>&1; tail -1 docs/work/C-1/log.md | grep -cE '^\| [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z \|')"
+t "log row: UTC timestamp" 1 "$($B .oomm/oomm.sh wait C-1 "qa: check" >/dev/null 2>&1; tail -1 docs/work/C-1/log.md | grep -cE '^\| [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z \| [a-z-]+ \| Waiting on: qa: check \|')"
 finish reports
