@@ -8,7 +8,7 @@ parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
 owner: Hem Singh <hemsingh81@gmail.com>   # who is driving it now
-waiting_on:    # who or what it is blocked on, e.g. "product-owner: approve spec"
+waiting_on: tech-lead: approve release (again, after the commit)   # who or what it is blocked on, e.g. "product-owner: approve spec"
 created: 2026-12-08   # last activity = last row of log.md
 # Approvals. Recorded by .oomm/oomm.sh approve, which checks the approver's role.
 discovery_approved: false
@@ -45,7 +45,7 @@ expedite_confirmed_by:
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
 - **State:** Reopened at release on 2026-12-08: Reopened to commit: the root 1.2.6 pre-commit hook blocks code on a branch whose item is done..
-- **Next step:** <fill in before stopping>
+- **Next step:** Tech lead approves the release again (code committed in 55ebb1d, unchanged since the first approval); commit that record, then merge once the required test jobs pass.
 - **Open questions:** none
 - **Watch out for:** this repository's PR check runs the root .oomm (1.2.6): approving the release closes the item and that old check fails a done item (fixed in template/, not yet in the root copy).
 
