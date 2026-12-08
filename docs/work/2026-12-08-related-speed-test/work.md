@@ -3,7 +3,7 @@ id: 2026-12-08-related-speed-test
 title: Steady timing for the related speed test
 tier: test   # one of the tiers enabled in .oomm/config.json
 branch: test/2026-12-08-related-speed-test
-phase: qa   # one of the tier's phases, or done
+phase: done   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -42,8 +42,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase qa since 2026-12-08. Last: Reviewer approved; findings fixed.
-- **Next step:** QA (qa.md), then commit, PR and merge; the item closes when QA advances.
+- **State:** Phase done since 2026-12-08. Last: QA passed (qa.md).
+- **Next step:** None: done.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
