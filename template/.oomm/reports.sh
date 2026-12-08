@@ -77,8 +77,8 @@ cmd_metrics() {
   while [ $# -gt 0 ]; do
     a=$1
     case "$a" in
-      --days) days=${2:-}; shift 2; case "$days" in '' | *[!0-9]*) die "--days takes a number" ;; esac ;;
-      --since) since=${2:-}; shift 2; case "$since" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) die "--since takes a date, YYYY-MM-DD" ;; esac ;;
+      --days) days=${2:-}; shift 2 || shift; case "$days" in '' | *[!0-9]*) die "--days takes a number" ;; esac ;;
+      --since) since=${2:-}; shift 2 || shift; case "$since" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) die "--since takes a date, YYYY-MM-DD" ;; esac ;;
       --json) json=true; shift ;;
       --fetch | --all) pass+=("$a"); shift ;;
       *) die "usage: metrics [--days N | --since YYYY-MM-DD] [--json] [--fetch] [--all]" ;;
@@ -151,7 +151,7 @@ cmd_audit() {
     case "$a" in
       --since | --until)
         case "${2:-}" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) die "$a takes a date, YYYY-MM-DD" ;; esac
-        if [ "$a" = --since ]; then since=$2; else until=$2; fi; shift 2 ;;
+        if [ "$a" = --since ]; then since=$2; else until=$2; fi; shift 2 || die "'$1' needs a value" ;;
       --md) fmt=md; shift ;; --csv) fmt=csv; shift ;; --json) fmt=json; shift ;;
       --fetch | --all) pass+=("$a"); shift ;;
       -*) die "usage: audit [<id>...] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--md | --csv | --json] [--fetch] [--all]" ;;

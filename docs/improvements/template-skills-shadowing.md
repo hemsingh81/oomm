@@ -3,10 +3,10 @@ id: template-skills-shadowing
 title: Skills listed twice when working on the Oomm repository
 type: ux
 priority: low
-status: proposed
+status: done
 owner: Hem Singh
 created: 2026-12-08
-work_item: docs/work/2026-12-07-related-context/
+work_item: docs/work/2026-12-08-dogfooding-fixes/
 sources: template/.claude/skills/
 ---
 
@@ -23,3 +23,8 @@ CONTRIBUTING that the root (unscoped) skills are the ones that govern work here.
 
 ## Value and cost
 Small; saves context on every session in this repository.
+
+## Outcome (2026-12-08, docs/work/2026-12-08-dogfooding-fixes/)
+No supported setting stops Claude Code from loading nested `.claude/skills/` folders, and moving
+`template/.claude` would break the installer. So the duplicates stay, and the root `CLAUDE.md` (its
+Claude-only part) explains that the root skills govern work here and the `template:` ones are the product.

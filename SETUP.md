@@ -263,7 +263,7 @@ checkout work?", "log a known issue: …", "pick up ABC-9", "prod is down".
    assistant run first) adds facts to every prompt: who is at the keyboard and their roles, the work item
    the prompt may be about (matched by id or title words against a cache of every branch's items), what
    kind of request it looks like (question, start work, continue, test, review, approve, deploy,
-   incident), and the state of the current branch.
+   incident, or a report relayed from another agent, which is never taken as an approval), and the state of the current branch.
 2. **`AGENTS.md`** maps each kind of request to a skill, and has an *out-of-phase rule*: asked to test
    something still in implement, the assistant says where it is and offers an ad-hoc test now rather than
    skipping stages or refusing.

@@ -3,10 +3,10 @@ id: engine-small-slips
 title: Small engine slips seen while dogfooding
 type: tech-debt
 priority: low
-status: proposed
+status: done
 owner: Hem Singh
 created: 2026-12-08
-work_item:
+work_item: docs/work/2026-12-08-dogfooding-fixes/
 sources: template/.oomm/oomm.sh, template/.oomm/lib.sh
 ---
 
