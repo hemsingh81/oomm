@@ -3,10 +3,10 @@ id: engine-flags-as-notes
 title: Engine commands take an unknown --flag as the note
 type: tech-debt
 priority: medium
-status: proposed
+status: done
 owner: Hem Singh
 created: 2026-12-07
-work_item:
+work_item: docs/work/2026-12-08-dogfooding-fixes/
 sources: template/.oomm/oomm.sh
 ---
 
@@ -22,3 +22,9 @@ an argument that starts with `--` and isn't a known option, and support `--help`
 
 ## Value and cost
 Small change in `template/.oomm/oomm.sh` plus tests; prevents wrong permanent log rows.
+
+## Outcome (2026-12-08, docs/work/2026-12-08-dogfooding-fixes/)
+`advance`, `reset` and `wait` refuse a note or value that starts with `--`; `--help` after any command
+(except `route`, which takes the person's words as they are) prints that command's usage and changes
+nothing; an option given without its value (`advance X --to`) is refused instead of looping. Not done:
+refusing unknown options on every other command, `approve --quote`-style named notes, and `new X bug --parent` (a missing title takes the option as the title; found in QA).

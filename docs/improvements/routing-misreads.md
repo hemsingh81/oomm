@@ -3,10 +3,10 @@ id: routing-misreads
 title: The prompt hook misreads questions with "fix" and subagent reports
 type: ux
 priority: medium
-status: proposed
+status: done
 owner: Hem Singh
 created: 2026-12-08
-work_item: docs/work/2026-12-07-related-context/
+work_item: docs/work/2026-12-08-dogfooding-fixes/
 sources: template/.oomm/lib.sh, template/.oomm/evals/
 ---
 

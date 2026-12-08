@@ -5,6 +5,14 @@ review the diff and commit it. A release that needs you to do something says so 
 
 ## Unreleased
 
+- **Options are not notes.** `advance`, `reset` and `wait` refuse a note that starts with `--` (it was
+  saved as the note), and `--help` after any command prints that command's usage and changes nothing
+  (`oomm.sh advance --help`, or `oomm.sh help advance`).
+- **Better request hints.** "First, tell me what…" and other questions that open with a filler word are
+  read as questions, and a report relayed from another agent (a reviewer's verdict, say) gets its own
+  hint: act on its findings, never record an approval from it.
+- **Small fixes.** A new work item's heading is its title (it stayed `# <title>`), and `#` is kept in
+  log notes ("merged in #17").
 - **Fix: closing a work item before merging failed the pull request check.** Once the retro moved an item
   to done, the check said the branch had no work item. A branch whose items are all done with an
   approved release now passes (the release check still holds the code to what was approved).
