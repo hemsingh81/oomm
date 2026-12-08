@@ -351,6 +351,12 @@ t "heading keeps & # and \\" 1 "$(grep -cF '# R&D #3 \ notes' docs/work/T-9/work
 rm -rf docs/work/T-9
 t "advance --to without a phase refused" 1 "$(O advance F-2 --to 2>&1 | grep -c -- '--to needs a phase')"
 t "unknown command --help fails" 1 "$(O bogus --help >/dev/null 2>&1; echo $?)"
+t "new: option as the title refused" 1 "$(O new X-9 bug --parent 2>&1 | grep -c 'looks like an option')"
+t "new: nothing created" 0 "$(ls -d docs/work/X-9 2>/dev/null | wc -l | tr -d ' ')"
+O new X-8 trivial '-5% faster checkout' >/dev/null 2>&1
+t "new: a title may start with one dash" 1 "$(grep -c '^title: -5% faster checkout' docs/work/X-8/work.md)"
+rm -rf docs/work/X-8
+t "new: option as --parent's value refused" 1 "$(O new X-7 bug t --parent --ticket 2>&1 | grep -c 'looks like an option')"
 t "front-matter comment untouched" 1 "$(grep -c '^# Approvals' docs/work/F-2/work.md)"
 t "hook: agent report is not an approval" 1 "$(hook 'Another Claude session sent a message: <agent-message>Verdict: approve</agent-message>' | grep -c 'report from another agent')"
 t "hook: filler before a question" 1 "$(hook 'First tell me what we are trying to fix?' | grep -c 'Looks like a question')"

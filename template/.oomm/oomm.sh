@@ -81,11 +81,12 @@ next_step_text() {   # PHASE -> what goes in "Next step" after a phase change
 cmd_new() {
   local id=${1:-} tier=${2:-} title=${3:-} parent=none dir f first branch ticket=""
   [ $# -ge 3 ] || die "usage: new <id> <tier> \"<title>\" [--parent <id>] [--ticket <key>]"
+  no_flag "$id" new; no_flag "$tier" new; no_flag "$title" new
   shift 3
   while [ $# -gt 0 ]; do
     case "$1" in
-      --parent) parent=${2:-none}; shift 2 || die "'$1' needs a value" ;;
-      --ticket) ticket=${2:-}; shift 2 || die "'$1' needs a value" ;;
+      --parent) no_flag "${2:-}" new; parent=${2:-none}; shift 2 || die "'$1' needs a value" ;;
+      --ticket) no_flag "${2:-}" new; ticket=${2:-}; shift 2 || die "'$1' needs a value" ;;
       *) die "unknown option $1" ;;
     esac
   done
