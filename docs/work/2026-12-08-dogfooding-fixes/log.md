@@ -16,3 +16,4 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-08 | release | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the release". Next: done. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-08 | release | Reopened at 'release': Reopened to commit: the root 1.2.6 pre-commit hook blocks code on a branch whose item is done.. Approvals from here on were cleared. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-08 | release | Waiting on: tech-lead: approve release (again, after the commit) | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-08 | release | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the release". Next: done. | Hem Singh <hemsingh81@gmail.com> |
