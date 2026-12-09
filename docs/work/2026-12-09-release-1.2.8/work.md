@@ -3,7 +3,7 @@ id: 2026-12-09-release-1.2.8
 title: Release 1.2.8
 tier: trivial   # one of the tiers enabled in .oomm/config.json
 branch: chore/2026-12-09-release-1.2.8
-phase: review   # one of the tier's phases, or done
+phase: done   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -42,8 +42,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase review since 2026-12-09. Last: Version bumped to 1.2.8 (CHANGELOG, package.json, template and root VERSION); install 62/0, e2e 217/0.
-- **Next step:** Reviewer subagent reviews; record review.md; close the item; open the PR; merge with Hem's yes.
+- **State:** Phase done since 2026-12-09. Last: Review approved (review.md); both nits fixed.
+- **Next step:** None: done.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
