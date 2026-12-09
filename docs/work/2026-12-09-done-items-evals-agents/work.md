@@ -3,12 +3,12 @@ id: 2026-12-09-done-items-evals-agents
 title: Done items in the commit hook, evals independent of tiers, shorter AGENTS.md
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: fix/2026-12-09-done-items-evals-agents
-phase: qa   # one of the tier's phases, or done
+phase: release   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
 owner: Hem Singh <hemsingh81@gmail.com>   # who is driving it now
-waiting_on:    # who or what it is blocked on, e.g. "product-owner: approve spec"
+waiting_on: tech-lead: approve release   # who or what it is blocked on, e.g. "product-owner: approve spec"
 created: 2026-12-09   # last activity = last row of log.md
 # Approvals. Recorded by .oomm/oomm.sh approve, which checks the approver's role.
 discovery_approved: false
@@ -43,8 +43,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase qa since 2026-12-09. Last: Review approved (review.md), 11 findings fixed; full suite green (e2e 217, tools 120, ci 106, install 62, init 42, reports 43, related 37, tracker 89, demo 13, evals 165+165).
-- **Next step:** QA subagent verifies the requirement against the code; record qa.md; then release.md, commit everything, and ask for the release approval.
+- **State:** Phase release since 2026-12-09. Last: QA passed (qa.md): 10 criteria with evidence, no defects.
+- **Next step:** Tech lead approves the release (release.md, PR 25); merge with Hem's yes once the required tests pass; then the 1.2.8 version PR (no tag).
 - **Open questions:** none (the reversal in plan part 1.3 was approved with the plan).
 - **Watch out for:** nothing yet
 
