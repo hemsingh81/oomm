@@ -1,11 +1,11 @@
 # Review: Shell guard and cd
 
 Reviewer: `reviewer` subagent (independent; each round started fresh, given only the work item and
-`main`), on 2026-12-09. Eleven rounds.
+`main`), on 2026-12-09. Twelve rounds.
 
-**Final verdict:** round 11 below. The plan's history: revision 1 (follow each `cd`) went through
+**Final verdict:** round 12 below. The plan's history: revision 1 (follow each `cd`) went through
 rounds 1–4. Each round found new ways past the guard, so Hem chose revision 2 ("never follow cd"), which
-rounds 5–11 cover.
+rounds 5–12 cover.
 
 ## Rounds on revision 1 (follow the cd)
 | Round | Main findings | Resolution |
@@ -70,11 +70,21 @@ rounds 5–11 cover.
 | 5 | nit | e2e left branches `src` and `docs` in the shared fixture | Deleted after use |
 | – | outside | `cp`/`mv` into a work item folder and `git checkout -- docs/work/<id>` can replace `work.md` (on main too) | Added to the open guard known issue |
 
-## Round 11
-Final check of the round 10 fixes; see the end of this file.
+## Round 11 (revision 2): approve
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | should-fix | Known issue item 6 said "while code may change"; it works in every phase, and the page's summary lines were stale | Reworded; items 6 and 7 listed as ways past the guard; reproduce section covers all items |
+| 2 | nit | The `work.md`-after-a-cd message gave no way out for a non-item `work.md` | Message adds "write it as an absolute path" |
+| 3 | nit | No e2e case for a bare `work.md` after a cd | `cd docs/work/F-1 && echo x >> work.md` → 2 |
+| 4 | nit | The Context row called the change "stricter only", but the `-s`/`--source` value skip is looser (writes no file) | Row amended |
+| 5 | nit | Long CHANGELOG line | Rewrapped |
+| – | outside | `WORK.md` and `work.m*` reach `work.md` on macOS (on main too) | Known issue item 7 |
+
+## Round 12
+Final check of the round 11 fixes; see the end of this file.
 
 ## Evidence
-- e2e 274/0 on `/bin/bash` 3.2 (the only bash on this machine; earlier "bash 5" notes in this file were wrong: both runs used 3.2). Bash 5 runs in CI on the pull request (ubuntu).
+- e2e 275/0 on `/bin/bash` 3.2 (the only bash on this machine; earlier "bash 5" notes in this file were wrong: both runs used 3.2). Bash 5 runs in CI on the pull request (ubuntu).
 - Every probe from the review rounds (225 commands: `probe*.sh`, `rv*.sh`, `r7*.sh`, `r8*.sh`; round 9's `rv9*.sh` use an item at implement and branches named like folders), run with main's guard and this
   branch's: the only commands main blocks that are now allowed are `git checkout -B src/a.js`,
   `git checkout -s src/a.js` and `git restore -s src/a.js`; none of them writes a file.

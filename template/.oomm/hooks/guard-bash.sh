@@ -149,7 +149,7 @@ while IFS= read -r t; do
     continue
   fi
   if [ "$t" = "__WORKMD_CD__" ]; then
-    reasons+="- a work.md after a cd: change a work item's phase and approvals with .oomm/oomm.sh, and its other parts with the file edit tool, not the shell."$'\n'
+    reasons+="- a work.md after a cd: change a work item's phase and approvals with .oomm/oomm.sh, and its other parts with the file edit tool, not the shell (if it isn't a work item's, write it as an absolute path)."$'\n'
     continue
   fi
   if [ "$t" = "__ANY_CD__" ]; then

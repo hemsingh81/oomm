@@ -41,14 +41,14 @@ expedite_confirmed_by:
 | 2026-12-09 | After four review rounds each found new bypasses in following `cd`, chose "Never follow cd": any cd makes relative write targets "could be any file". Plan revised (revision 2) and needs approval again. | Hem Singh | chat |
 | 2026-12-09 | The `related` speed-test failures (`could not parse HEAD`) also happen on main (2 of 6 back-to-back runs): pre-existing, not caused by this item; logged as a known issue. | Claude (AI) | test runs |
 | 2026-12-09 | Round 8 showed the round 7 "cd to the folder it runs in doesn't count" exception was bypassable. Hem chose "Drop the exception (Recommended)", keeping the clearer block message. Plan items 7–9 had been added after approval, so the plan is reopened for approval. | Hem Singh | chat |
-| 2026-12-10 | Review rounds 9–10 made the guard stricter than plan item 3 says: after a `cd`, only `git checkout`'s first operand may be skipped as a branch (and only if no file or folder has that name); `git restore` operands always count; a `work.md` target is still refused in every phase. Kept in the plan's spirit (stricter only), recorded here instead of editing the approved plan; to be confirmed by Hem with the release approval. | Claude (AI) | review rounds 9–10 |
+| 2026-12-10 | Review rounds 9–10 made the guard stricter than plan item 3 says: after a `cd`, only `git checkout`'s first operand may be skipped as a branch (and only if no file or folder has that name); `git restore` operands always count; a `work.md` target is still refused in every phase. One looser detail: the value after `-s`/`--source` is skipped (with or without a `cd`), so `git checkout -s x` and `git restore -s x` are newly allowed; neither writes a file. Kept in the plan's spirit, recorded here instead of editing the approved plan; to be confirmed by Hem with the release approval. | Claude (AI) | review rounds 9–10 |
 | 2026-12-10 | Correction: earlier records said e2e passed "on bash 5 and 3.2". This machine has only `/bin/bash` 3.2, so both runs were 3.2; bash 5 is covered by CI on the pull request. | Claude (AI) | round 10 review |
 
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** In review. Round 10 approved; its fixes are done (`work.md` pattern exact, CHANGELOG, evidence, fixture clean-up, known issue item 6). e2e 274/0 on bash 3.2 (bash 5 only in CI). Full suite passed on the round 9 commit. review.md records rounds 1–10.
-- **Next step:** Round 11 reviewer pass on the round 10 fixes, then QA (qa subagent; qa.md records e2e 274, cited by test-strategy.md), then release approval (raise the stricter-than-plan-item-3 row with Hem).
+- **State:** In review. Rounds 10 and 11 approved; round 11's fixes are done (known issue items 6–7, message, bare work.md test, Context row, CHANGELOG wrap). e2e 275/0 on bash 3.2 (bash 5 only in CI). review.md records rounds 1–11.
+- **Next step:** Round 12 (short check of the round 11 delta), then QA (qa subagent; qa.md records e2e 275, cited by test-strategy.md), then release approval (raise the plan-item-3 Context row with Hem).
 - **Open questions:** none
 - **Watch out for:** nothing yet
 

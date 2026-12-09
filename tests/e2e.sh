@@ -174,6 +174,7 @@ t "bash guard open" 0 "$(gbash 'echo y > src/a.js')"
 t "bash: cd, then a relative write allowed once code may change" 0 "$(gbash 'cd docs && echo y > ../src/a.js')"
 t "bash: cd, then work.md still refused once code may change" 2 "$(gbash "cd $R && echo 'phase: done' >> docs/work/F-1/work.md")"
 t "bash: cd, then sed -i on work.md still refused" 2 "$(gbash "cd $R; sed -i '' 's/a/b/' docs/work/F-1/work.md")"
+t "bash: cd into the item, then work.md refused" 2 "$(gbash "cd docs/work/F-1 && echo x >> work.md")"
 t "bash: cd, then a name ending in work.md is just a file" 0 "$(gbash "cd docs && echo x >> architecture/network.md")"
 ho F-1; t "stop ok" 0 "$(stopc)"
 for d in review security qa release; do touch docs/work/F-1/$d.md; done
