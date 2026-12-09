@@ -46,5 +46,10 @@ Revert the upgrade commit(s) on main; the root returns to 1.2.6. No data involve
 
 ## CI
 ```
-(pasted after the PR is open)
+pr-status	pass
+test (macos-latest, /bin/bash)	pass
+test (ubuntu-latest, 1)	pass
 ```
+`pr-status` passed even on main's 1.2.6 script: this PR changes only always-editable files (`.oomm/`,
+`.agents/`, `.claude/`, `AGENTS.md`, `docs/`), so its per-file check has nothing to refuse. The 1.2.7
+done-items fix is still to be seen on the next PR that changes code.
