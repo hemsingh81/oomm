@@ -3,7 +3,7 @@ id: 2026-12-09-cleanup
 title: Clean-up: demo heading, oomm-init parts, version examples, closed register entries
 tier: trivial   # one of the tiers enabled in .oomm/config.json
 branch: chore/2026-12-09-cleanup
-phase: review   # one of the tier's phases, or done
+phase: done   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -44,8 +44,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase review since 2026-12-09. Last: Fixes made; demo 14/0, install 62/0, tools 120/0.
-- **Next step:** Reviewer subagent reviews; record review.md; close; PR; merge with Hem's yes.
+- **State:** Phase done since 2026-12-09. Last: Review approved (review.md); should-fix and nits fixed.
+- **Next step:** None: done.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
