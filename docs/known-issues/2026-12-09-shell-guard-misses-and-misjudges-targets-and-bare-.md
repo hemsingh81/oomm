@@ -25,8 +25,9 @@ Found during the review of `docs/work/2026-12-09-guard-cd-paths/`. All three are
 4. **`git checkout -- .` at the repository root is let through.** `.` normalises to the root itself,
    which fails the "inside the repository" match in the main loop, so every uncommitted code change can
    be discarded where code is blocked.
-5. **A `cd` the guard can't see.** `eval 'cd docs'`, a backtick that prints `cd`, or a shell function that
-   changes folder (such as zoxide's `z`) aren't recognised as a `cd`, so later relative writes are judged
+5. **A `cd` the guard can't see.** `eval 'cd docs'`, a backtick that prints `cd`, a shell function that
+   changes folder (such as zoxide's `z`), or a `cd` built at run time from a variable or an expansion
+   (`x=c; $x"d" docs`, `$(printf c)d docs`, `${1}d docs`) aren't recognised as a `cd`, so later relative writes are judged
    in the starting folder. Writes inside `eval` strings aren't seen either. Parsing these is out of reach
    for a guard rail.
 

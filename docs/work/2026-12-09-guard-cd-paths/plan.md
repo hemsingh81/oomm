@@ -27,8 +27,15 @@ wrong folder. Reproduced: see `requirement.md`.
    - Every target goes through the one `emit` function.
 5. **Removed:** following the folder (`cwd` joins, `lead`, `unsure`, the `[ -d ]` check).
 6. **The word check is deliberately broad.** `echo cd >> docs/x.md` also counts, and is blocked where
-   code is blocked. That is rare and costs one retry. Quoted text is already masked, so a commit message
-   that mentions cd doesn't count.
+   code is blocked. That is rare and costs one retry. Quoted text with spaces is masked, so a commit
+   message like `-m "cd fix"` doesn't count, but a one-word quoted `"cd"` does.
+7. **One exception (added in review round 7):** a `cd` or `pushd` to the absolute path of the folder the
+   command already runs in (`cd /path/of/repo && …`, the usual start of an assistant's command) doesn't
+   count. It can't move the shell whether it runs or not, so it isn't "following" a `cd`.
+8. **Message.** A relative path after a `cd` is blocked with its own reason ("a relative path after a cd
+   … Write it as an absolute path"), not the generic "this command can change code".
+9. **Not covered** (recorded in the open guard known issue): a `cd` inside `eval`, a backtick or a shell
+   function, or built by expansion (`$x"d"`, `$(printf c)d`, `${1}d`).
 
 ## Tests (`tests/e2e.sh`; the fixture has no work item, so code is blocked)
 - **Still blocked:** `cd docs && echo x > ../src/a.js`, `cd docs && sed -i … ../src/a.js`,
@@ -43,8 +50,9 @@ wrong folder. Reproduced: see `requirement.md`.
   is allowed.
 
 ## Risks and rollout
-- **Wrong blocks after a `cd`** while code may not change: the same as main today. The block message
-  is the usual one, and an absolute path avoids it.
+- **More blocks after a `cd`** while code may not change: relative writes to `docs/` or to git-ignored
+  files after a `cd` elsewhere were allowed on main and are now blocked. The message says to use an
+  absolute path, which avoids it. A `cd` to the folder the command already runs in doesn't count.
 - Ships in the next release; projects get it with `oomm.sh upgrade`. Rollback: revert the commit.
 
 ## Security

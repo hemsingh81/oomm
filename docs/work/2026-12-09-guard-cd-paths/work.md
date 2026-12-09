@@ -44,8 +44,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** In review. Round 6 approved revision 2; its should-fixes and nits are fixed (more cd spellings, known-issue wording). e2e 257/0 on bash 5 and 3.2; no probe that main blocks is allowed. review.md records rounds 1–6.
-- **Next step:** Round 7 (a final check of the round 6 fixes), then QA (qa subagent; it writes qa.md with the e2e count test-strategy.md cites), then release approval.
+- **State:** In review. Rounds 6 and 7 approved revision 2; round 7's should-fixes are done (a cd to the folder the command runs in doesn't count; own block message; plan items 6–9). e2e 263/0 on bash 5 and 3.2. review.md records rounds 1–7.
+- **Next step:** Round 8 (final check of the round 7 changes), then QA (qa subagent; it writes qa.md with the e2e count test-strategy.md cites), then release approval. Tell Hem about plan item 7 (the no-op cd exception) at the release approval.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
