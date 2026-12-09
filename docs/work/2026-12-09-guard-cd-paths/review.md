@@ -3,7 +3,7 @@
 Reviewer: `reviewer` subagent (independent; each round started fresh, given only the work item and
 `main`), on 2026-12-09. Twelve rounds.
 
-**Final verdict:** round 12 below. The plan's history: revision 1 (follow each `cd`) went through
+**Final verdict:** approve (round 12). The plan's history: revision 1 (follow each `cd`) went through
 rounds 1–4. Each round found new ways past the guard, so Hem chose revision 2 ("never follow cd"), which
 rounds 5–12 cover.
 
@@ -80,8 +80,9 @@ rounds 5–12 cover.
 | 5 | nit | Long CHANGELOG line | Rewrapped |
 | – | outside | `WORK.md` and `work.m*` reach `work.md` on macOS (on main too) | Known issue item 7 |
 
-## Round 12
-Final check of the round 11 fixes; see the end of this file.
+## Round 12: approve
+Checked the round 11 delta (message, bare `work.md` test, known issue items 6–7, Context row): correct.
+Two formatting nits (a short CHANGELOG line, a 170-character known-issue line) were reflowed; docs only.
 
 ## Evidence
 - e2e 275/0 on `/bin/bash` 3.2 (the only bash on this machine; earlier "bash 5" notes in this file were wrong: both runs used 3.2). Bash 5 runs in CI on the pull request (ubuntu).
