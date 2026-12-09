@@ -85,6 +85,10 @@ list_targets() {
     set -- $part
     while [ $# -gt 0 ]; do case "$1" in sudo | command | builtin | env | *=* | if | then | else | elif | do | while | until | "{" | "!" | time) shift ;; *) break ;; esac; done
     verb=${1:-}; [ $# -gt 0 ] && shift
+    # redirections: > file and >> file (not >&2). Judged in the folder before this part runs: bash opens
+    # them before the command, so `cd docs > a.js` writes ./a.js, not docs/a.js.
+    printf '%s\n' "$part" | grep -oE '[0-9]?>>?[[:space:]]*[^[:space:]&>|;<]+' | sed -E 's/^[0-9]?>>?[[:space:]]*//' \
+      | while IFS= read -r t; do emit "$t" "$cwd"; done
     case "$verb" in
       cd | pushd | popd)
         d=""; [ "$verb" = popd ] && d="-"
@@ -104,8 +108,6 @@ list_targets() {
       *) lead=false ;;
     esac
     {
-    # redirections: > file and >> file (not >&2)
-    printf '%s\n' "$part" | grep -oE '[0-9]?>>?[[:space:]]*[^[:space:]&>|;<]+' | sed -E 's/^[0-9]?>>?[[:space:]]*//'
     case "$verb" in
       sed | perl)
         case " $* " in

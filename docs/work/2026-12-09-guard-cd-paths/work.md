@@ -42,8 +42,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase review since 2026-12-09. Last: Implemented; all suites pass (e2e 226, tools 120, ci 106, install 62, init 42, reports 43, related 37, tracker 89, demo 14, evals 165x2); e2e 226/0 on /bin/bash 3.2.
-- **Next step:** Reviewer subagent reviews; record review.md; then QA (qa subagent), then release approval.
+- **State:** In review, round 4. Rounds 1–3 found gaps (keyword blocks, ||/&/pipes, cds after other commands, git checkout, redirects on the cd itself); all fixed. e2e 252/0 on bash 5 and 3.2. Pre-existing guard gaps logged as a known issue.
+- **Next step:** Fourth review; record review.md (all rounds); then QA (qa subagent, records the e2e count test-strategy.md cites), then release approval.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
