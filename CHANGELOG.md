@@ -23,7 +23,8 @@ review the diff and commit it. A release that needs you to do something says so 
 - **Routing evals work in any project.** The eval runner gives its fixtures Oomm's default tiers, so a
   project that turned the initiative tier off no longer sees 9 false failures.
 
-**Upgrade notes:** commit the code before approving a release or closing a work item (`approve` and `advance` now ask for it).
+**Upgrade notes:** commit the code before approving a release or closing a work item
+(`approve` and `advance` now ask for it).
 Project-specific instructions stay in `AGENTS.md` outside the Oomm markers, as before.
 
 ## v1.2.7 (2026-12-09)
