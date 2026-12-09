@@ -8,8 +8,9 @@ review the diff and commit it. A release that needs you to do something says so 
 - **Fix: the shell guard follows `cd`.** A file written after a `cd` in the same command (for example
   `cd docs && echo x > ../src/a.js`) was judged as if the command had not moved: a code file could slip
   through, and harmless writes elsewhere were blocked. Relative paths are now resolved in the folder the
-  command moved to. Where that can't be told (`cd $X`, `cd -`, a folder that doesn't exist, or a `cd`
-  in a subshell, an `if`/`for`/`while` block, `{ }`, before `||` or into a pipe), the file is treated
+  command moved to. Where that can't be told (`cd $X`, `cd -`, a folder that doesn't exist, a `cd`
+  after any other command, or a `cd` in a subshell, an `if`/`for`/`while` block, `{ }`, before `||`
+  or `&`, or into a pipe), the file is treated
   as "could be any file", as for names the guard can't read. `git checkout` and `git restore` follow
   `cd` too.
 

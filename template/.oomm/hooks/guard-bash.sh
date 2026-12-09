@@ -64,9 +64,10 @@ grep -Eq '(>|(^|[;&|[:space:]])(sed|perl)[[:space:]].*-[a-z]*i|(^|[;&|[:space:](
 
 # A relative target is judged in the folder the command has cd'd to by then. That folder (cwd) is empty
 # while it is still the starting one, and "?" once it can't be told: a cd to a variable, cd -, popd, a
-# folder that doesn't exist (the cd fails), or any cd in a command whose parts don't show whether the cd
-# applies (a subshell, if/for/while blocks, { }, ||, or a cd piped into something). Then a relative
-# target could be any file (__ANY__).
+# folder that doesn't exist (the cd fails), a cd after any other command (it may not run: `false && cd x`,
+# `true | cd x`, a case branch), or any cd in a command whose parts don't show whether it applies (a
+# subshell, if/for/while blocks, { }, ||, &, or a cd piped into something). Then a relative target could
+# be any file (__ANY__).
 emit() {   # emit TARGET CWD
   [ -n "$1" ] || return 0
   case "$1" in
@@ -76,9 +77,9 @@ emit() {   # emit TARGET CWD
   esac
 }
 list_targets() {
-  local cwd="" unsure=false
+  local cwd="" unsure=false lead=true   # lead: every part so far was a cd
   case "$scan" in *"("*) unsure=true ;; esac
-  grep -Eq '\|\||(^|[;&|[:space:]])(if|then|else|elif|do|while|until|\{)([[:space:]]|$)|(^|[;&|[:space:]])(cd|pushd|popd)([[:space:]][^;&|]*)?\|' <<<"$scan" && unsure=true
+  grep -Eq '\|\||(^|[;&|[:space:]])(if|then|else|elif|do|while|until|\{)([[:space:]]|$)|(^|[;&|[:space:]])(cd|pushd|popd)([[:space:]][^;&|]*)?\||(^|[^&>])&([^&>]|$)' <<<"$scan" && unsure=true
   printf '%s\n' "$scan" | tr ';&|()' '\n\n\n\n\n' | while IFS= read -r part; do
     set -f   # never expand globs in the command being parsed (this loop runs in a subshell)
     set -- $part
@@ -88,7 +89,7 @@ list_targets() {
       cd | pushd | popd)
         d=""; [ "$verb" = popd ] && d="-"
         for a in "$@"; do case "$a" in -P | -L | -e | -@ | --) ;; *) d=$a; break ;; esac; done
-        if $unsure; then cwd="?"; else
+        if $unsure || ! $lead; then cwd="?"; else
           case "$d" in
             "") if [ "$verb" = cd ] && [ -n "${HOME:-}" ]; then cwd=$HOME; else cwd="?"; fi ;;
             "~") if [ -n "${HOME:-}" ]; then cwd=$HOME; else cwd="?"; fi ;;
@@ -99,6 +100,8 @@ list_targets() {
           esac
           case "$cwd" in "" | "?") ;; *) [ -d "$cwd" ] || cwd="?" ;; esac   # relative: from where the command started ($PWD)
         fi ;;
+      "") ;;
+      *) lead=false ;;
     esac
     {
     # redirections: > file and >> file (not >&2)
@@ -132,10 +135,18 @@ list_targets() {
           apply | am) echo "__ANY__" ;;
           stash) case "${2:-}" in pop | apply) echo "__ANY__" ;; esac ;;
           checkout | restore)
-            shift
+            shift; dd=false; skipb=false
             for a in "$@"; do
-              case "$a" in -*) continue ;; esac
-              p=$a; case "$cwd" in "") ;; "?") echo "$a"; continue ;; *) case "$a" in /*) ;; *) p="$cwd/$a" ;; esac ;; esac
+              if $skipb; then skipb=false; continue; fi
+              case "$a" in --) dd=true; continue ;; -b | -B | --orphan) $dd || skipb=true; continue ;; -*) $dd || continue ;; esac
+              p=$a
+              case "$cwd" in
+                "") ;;
+                "?")   # folder unknown: a branch or commit name isn't a file; anything else could be one
+                  if ! $dd && git -C "$ROOT" rev-parse --verify -q "$a^{commit}" >/dev/null 2>&1; then continue; fi
+                  echo "$a"; continue ;;
+                *) case "$a" in /*) ;; *) p="$cwd/$a" ;; esac ;;
+              esac
               if [ -f "$ROOT/$p" ] || [ -f "$p" ] || [ -d "$p" ]; then echo "$a"; fi
             done ;;
         esac ;;
