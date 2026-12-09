@@ -62,31 +62,33 @@ done < <(printf '%s\n' "$scan" | grep -oE '(^|[;&|[:space:]])[A-Za-z_][A-Za-z0-9
 # Fast path: nothing here can write a file.
 grep -Eq '(>|(^|[;&|[:space:]])(sed|perl)[[:space:]].*-[a-z]*i|(^|[;&|[:space:](])(tee|cp|mv|rm|touch|truncate|patch|install|ln)[[:space:]]|git[[:space:]]+(apply|am|checkout|restore|stash))' <<<"$scan" || exit 0
 
-# A relative target is judged in the folder the command has cd'd to by then. cwd is that folder: empty
-# while it is still the starting one, "?" once it can't be told (cd to a variable, cd -, popd, or any cd
-# in a command with a subshell, whose end the parts below don't show); then a relative target could be
-# any file (__ANY__).
-emit() {
+# A relative target is judged in the folder the command has cd'd to by then. That folder (cwd) is empty
+# while it is still the starting one, and "?" once it can't be told: a cd to a variable, cd -, popd, a
+# folder that doesn't exist (the cd fails), or any cd in a command whose parts don't show whether the cd
+# applies (a subshell, if/for/while blocks, { }, ||, or a cd piped into something). Then a relative
+# target could be any file (__ANY__).
+emit() {   # emit TARGET CWD
   [ -n "$1" ] || return 0
   case "$1" in
     __ANY__ | /* | "~"*) echo "$1" ;;
     "'_Q_'" | '"_Q_"') echo "__ANY__" ;;
-    *) case "$cwd" in "") echo "$1" ;; "?") echo "__ANY__" ;; *) echo "$cwd/$1" ;; esac ;;
+    *) case "$2" in "") echo "$1" ;; "?") echo "__ANY__" ;; *) echo "$2/$1" ;; esac ;;
   esac
 }
 list_targets() {
-  local cwd="" sub=false
-  case "$scan" in *"("*) sub=true ;; esac
+  local cwd="" unsure=false
+  case "$scan" in *"("*) unsure=true ;; esac
+  grep -Eq '\|\||(^|[;&|[:space:]])(if|then|else|elif|do|while|until|\{)([[:space:]]|$)|(^|[;&|[:space:]])(cd|pushd|popd)([[:space:]][^;&|]*)?\|' <<<"$scan" && unsure=true
   printf '%s\n' "$scan" | tr ';&|()' '\n\n\n\n\n' | while IFS= read -r part; do
     set -f   # never expand globs in the command being parsed (this loop runs in a subshell)
     set -- $part
-    while [ $# -gt 0 ]; do case "$1" in sudo | command | builtin | env | *=*) shift ;; *) break ;; esac; done
+    while [ $# -gt 0 ]; do case "$1" in sudo | command | builtin | env | *=* | if | then | else | elif | do | while | until | "{" | "!" | time) shift ;; *) break ;; esac; done
     verb=${1:-}; [ $# -gt 0 ] && shift
     case "$verb" in
       cd | pushd | popd)
         d=""; [ "$verb" = popd ] && d="-"
-        for a in "$@"; do case "$a" in -P | -L | -e | -@) ;; *) d=$a; break ;; esac; done
-        if $sub; then cwd="?"; else
+        for a in "$@"; do case "$a" in -P | -L | -e | -@ | --) ;; *) d=$a; break ;; esac; done
+        if $unsure; then cwd="?"; else
           case "$d" in
             "") if [ "$verb" = cd ] && [ -n "${HOME:-}" ]; then cwd=$HOME; else cwd="?"; fi ;;
             "~") if [ -n "${HOME:-}" ]; then cwd=$HOME; else cwd="?"; fi ;;
@@ -95,6 +97,7 @@ list_targets() {
             /*) cwd=$d ;;
             *) case "$cwd" in "?") ;; "") cwd=$d ;; *) cwd="$cwd/$d" ;; esac ;;
           esac
+          case "$cwd" in "" | "?") ;; *) [ -d "$cwd" ] || cwd="?" ;; esac   # relative: from where the command started ($PWD)
         fi ;;
     esac
     {
@@ -130,11 +133,15 @@ list_targets() {
           stash) case "${2:-}" in pop | apply) echo "__ANY__" ;; esac ;;
           checkout | restore)
             shift
-            for a in "$@"; do case "$a" in -*) ;; *) [ -f "$ROOT/$a" ] || [ -f "$a" ] || [ -d "$a" ] && echo "$a" ;; esac; done ;;
+            for a in "$@"; do
+              case "$a" in -*) continue ;; esac
+              p=$a; case "$cwd" in "") ;; "?") echo "$a"; continue ;; *) case "$a" in /*) ;; *) p="$cwd/$a" ;; esac ;; esac
+              if [ -f "$ROOT/$p" ] || [ -f "$p" ] || [ -d "$p" ]; then echo "$a"; fi
+            done ;;
         esac ;;
     esac
-    } | while IFS= read -r t; do emit "$t"; done
-  done | grep -vE '^(/dev/|&|$)' | sed -E "s/^('_Q_'|\"_Q_\")$/__ANY__/" | sort -u
+    } | while IFS= read -r t; do emit "$t" "$cwd"; done
+  done | grep -vE '^(/dev/|&|$)' | sort -u
 }
 targets=$(list_targets)
 [ -n "$targets" ] || exit 0

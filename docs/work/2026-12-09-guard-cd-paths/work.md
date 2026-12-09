@@ -3,7 +3,7 @@ id: 2026-12-09-guard-cd-paths
 title: Shell guard ignores cd when resolving the files a command writes
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-09-guard-cd-paths
-phase: implement   # one of the tier's phases, or done
+phase: review   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -42,8 +42,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Implemented: `cwd` tracking + `emit` in `list_targets`; 9 new e2e cases; e2e 226/0 on bash 5 and /bin/bash 3.2. (Earlier: reopened at implement after an accidental advance past it.)
-- **Next step:** Full suite, commit, advance to review (reviewer subagent), then QA, then release approval.
+- **State:** Phase review since 2026-12-09. Last: Implemented; all suites pass (e2e 226, tools 120, ci 106, install 62, init 42, reports 43, related 37, tracker 89, demo 14, evals 165x2); e2e 226/0 on /bin/bash 3.2.
+- **Next step:** Reviewer subagent reviews; record review.md; then QA (qa subagent), then release approval.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
