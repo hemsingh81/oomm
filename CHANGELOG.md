@@ -7,7 +7,7 @@ review the diff and commit it. A release that needs you to do something says so 
 
 - **Options are not notes.** `advance`, `reset` and `wait` refuse a note that starts with `--` (it was
   saved as the note), and `--help` after any command prints that command's usage and changes nothing
-  (`oomm.sh advance --help`, or `oomm.sh help advance`).
+  (`oomm.sh advance --help`, or `oomm.sh help advance`). `new` refuses an option where the title goes.
 - **Better request hints.** "First, tell me what…" and other questions that open with a filler word are
   read as questions, and a report relayed from another agent (a reviewer's verdict, say) gets its own
   hint: act on its findings, never record an approval from it.
