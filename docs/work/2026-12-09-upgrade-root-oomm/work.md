@@ -3,7 +3,7 @@ id: 2026-12-09-upgrade-root-oomm
 title: Upgrade this repository's own Oomm to 1.2.7
 tier: tech   # one of the tiers enabled in .oomm/config.json
 branch: tech/2026-12-09-upgrade-root-oomm
-phase: implement   # one of the tier's phases, or done
+phase: review   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -42,8 +42,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase implement since 2026-12-09. Last: Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan".
-- **Next step:** Reviewer subagent reviews the upgrade; record review.md, then release.md and the release approval.
+- **State:** Phase review since 2026-12-09. Last: Upgraded with install.sh . --upgrade --no-init; root files match template/ (AGENTS.md differs only in the project heading); tools up to date; routing evals at the root 156/9, same 9 as on 1.2.6 (initiative tier off here; improvement logged).
+- **Next step:** Reviewer subagent reviews the upgrade (base: chore/2026-12-09-release-1.2.7 until PR 23 merges); record review.md, then release.md and the release approval.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
