@@ -1,0 +1,32 @@
+# Review: Shell guard and cd
+
+Reviewer: `reviewer` subagent (independent; each round started fresh, given only the work item and
+`main`), on 2026-12-09. Six rounds.
+
+**Final verdict:** round 6 re-review below. The plan's history: revision 1 (follow each `cd`) went through
+rounds 1–4. Each round found new ways past the guard, so Hem chose revision 2 ("never follow cd"), which
+rounds 5 and 6 cover.
+
+## Rounds on revision 1 (follow the cd)
+| Round | Main findings | Resolution |
+|-------|---------------|------------|
+| 1 | Tests that passed on the old code too; `git checkout`/`restore` didn't follow `cd`; a `cd` in `if`/`for`/`{ }` was missed; a failing, `\|\|` or piped `cd` was followed | Fixed, then superseded by revision 2 |
+| 2 | A `cd` after `&&` another command, in the background, after a pipe or in a `case` was followed (new bypasses); `git checkout main` blocked after an unknown `cd`; a table cell | Fixed, then superseded |
+| 3 | A redirect on the `cd` itself was judged in the new folder (it truncated a code file) | Fixed, then superseded |
+| 4 | `env`/`sudo cd`, extra operands, `\cd`, `CDPATH` | Led to revision 2 |
+
+## Round 5 (revision 2)
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | blocking | `~+`/`~-` paths after a `cd` passed through unchanged (`cd docs/sub && echo x > ~+/../../src/a.js` allowed) | Fixed: `~` paths are relative targets too; e2e cases for `>` and `cp` |
+| 2 | should-fix | `c\d`, `cd''` and `cd""` weren't recognised as `cd` | Fixed: the check reads a copy without backslashes or empty quote pairs; 3 e2e cases. A `cd` in `eval`, a backtick or a function is recorded in the open known issue as out of reach |
+| 3 | should-fix | Nothing tested that a write after a `cd` is allowed once code may change | Added next to "bash guard open" |
+| 4 | nit | Duplicate `/tmp/out` case that couldn't show absolute paths are judged as written | Replaced with `$R/docs/n.md` (0) and `$R/src/a.js` (2) |
+| 5 | nit | `cwd` name left over from revision 1 | Renamed `after_cd` (true/false) |
+| 6 | nit | `test-strategy.md` cites `qa.md`, which QA writes | QA records the count; checked at release |
+| 7 | nit | `drift` flags `docs/architecture/overview.md` | No change: it only names `guard-bash` in its diagram, which is still true |
+
+## Evidence
+- e2e 250/0 on bash 5 and `/bin/bash` 3.2.
+- Every probe from the six rounds (120 commands, `probe*.sh` and `rv1.sh`) run with main's guard and this
+  branch's: no command main blocks is allowed.

@@ -65,18 +65,21 @@ grep -Eq '(>|(^|[;&|[:space:]])(sed|perl)[[:space:]].*-[a-z]*i|(^|[;&|[:space:](
 # A cd (or pushd, popd) anywhere in the command means the shell may no longer be where the command
 # started, and the guard can't tell where it is: the cd may not run, may fail, may run in a child process
 # (env cd) or may go somewhere else (CDPATH). So every relative target is then judged as "could be any
-# file" (__ANY__); absolute ones are judged as written.
-emit() {   # emit TARGET CWD (CWD "?" after a cd)
+# file" (__ANY__), including ~ paths (~+ is the folder after the cd); absolute ones are judged as
+# written. Spellings the shell reads as cd (\cd, c\d, cd'') count too. Not covered: a cd inside eval,
+# a backtick or a shell function (writes inside eval strings aren't seen either).
+emit() {   # emit TARGET AFTER_CD
   [ -n "$1" ] || return 0
   case "$1" in
-    __ANY__ | /* | "~"*) echo "$1" ;;
+    __ANY__ | /*) echo "$1" ;;
     "'_Q_'" | '"_Q_"') echo "__ANY__" ;;
-    *) if [ "$2" = "?" ]; then echo "__ANY__"; else echo "$1"; fi ;;
+    *) if $2; then echo "__ANY__"; else echo "$1"; fi ;;
   esac
 }
 list_targets() {
-  local cwd=""
-  grep -Eq '(^|[^A-Za-z0-9_./-])\\?(cd|pushd|popd)([[:space:];&|)]|$)' <<<"$scan" && cwd="?"
+  local after_cd=false
+  printf '%s\n' "$scan" | sed -e 's/\\//g' -e "s/''//g" -e 's/""//g' \
+    | grep -Eq '(^|[^A-Za-z0-9_./-])(cd|pushd|popd)([[:space:];&|)]|$)' && after_cd=true
   printf '%s\n' "$scan" | tr ';&|()' '\n\n\n\n\n' | while IFS= read -r part; do
     set -f   # never expand globs in the command being parsed (this loop runs in a subshell)
     set -- $part
@@ -119,7 +122,7 @@ list_targets() {
             for a in "$@"; do
               if $skipb; then skipb=false; continue; fi
               case "$a" in --) dd=true; continue ;; -b | -B | --orphan) $dd || skipb=true; continue ;; -*) $dd || continue ;; esac
-              if [ "$cwd" = "?" ]; then   # after a cd: a branch or commit name isn't a file; anything else could be one
+              if $after_cd; then   # after a cd: a branch or commit name isn't a file; anything else could be one
                 if ! $dd && git -C "$ROOT" rev-parse --verify -q "$a^{commit}" >/dev/null 2>&1; then continue; fi
                 echo "$a"; continue
               fi
@@ -127,7 +130,7 @@ list_targets() {
             done ;;
         esac ;;
     esac
-    } | while IFS= read -r t; do emit "$t" "$cwd"; done
+    } | while IFS= read -r t; do emit "$t" "$after_cd"; done
   done | grep -vE '^(/dev/|&|$)' | sort -u
 }
 targets=$(list_targets)
