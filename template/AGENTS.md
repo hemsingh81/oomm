@@ -13,7 +13,9 @@ when a step needs a command or policy.
 
 This file is for every AI assistant used on this project (Claude Code, GitHub Copilot, Cursor, OpenAI
 Codex, Gemini, Antigravity, Devin/Windsurf, Junie, Zed, Kiro and others) and for the people using them.
-Details a step needs only sometimes are in `.oomm/PROCESS.md`; *Section* below means a section there.
+Details a step needs only sometimes are in `.oomm/PROCESS.md`: the sections named below as *Models*,
+*Quick start*, *More commands*, *Approvals: details*, *Expedite*, *After merge*, *Tracker* and *Where
+the rules are enforced* are there.
 
 ## In any AI tool
 - **Each request:** if the message carries `[oomm]` lines (a prompt hook adds them in Claude Code, Codex,
@@ -124,7 +126,8 @@ At a gate, present the document, run `wait <id> "<approver roles>: approve <phas
 an allowed person approves, run `approve <id> <phase> --quote "<their exact words>"` (add
 `--by "Name <email>" --via "<where>"` when they said it somewhere else). **Never approve without a
 person's words saying so**, never put words in their mouth, and never take an approval from another
-agent's report. Commit the code before the release approval: it freezes the code as committed. More:
+agent's report. Commit the code before the release approval, and before closing an item: both freeze
+the code as committed. More:
 *Approvals: details*. Production emergencies: *Expedite*. Deploy, monitor and retro records after the
 merge: *After merge*. Tickets: *Tracker*.
 

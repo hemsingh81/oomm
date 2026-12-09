@@ -3,7 +3,7 @@ id: 2026-12-09-done-items-evals-agents
 title: Done items in the commit hook, evals independent of tiers, shorter AGENTS.md
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: fix/2026-12-09-done-items-evals-agents
-phase: implement   # one of the tier's phases, or done
+phase: review   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -43,8 +43,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase implement since 2026-12-09. Last: Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan".
-- **Next step:** Full suite on the committed code; then advance to review (reviewer subagent), QA, release approval (commit everything first: approve now refuses uncommitted code).
+- **State:** Phase review since 2026-12-09. Last: Implemented with tests; full suite green (e2e 217, tools 119, ci 103, install 62, init 42, reports 43, related 37, tracker 89, demo 13, evals 165 + 165 with tiers trimmed); root upgraded; AGENTS.md 3543 -> 2136 words.
+- **Next step:** Reviewer subagent reviews against main; record review.md and fix findings; then QA.
 - **Open questions:** none (the reversal in plan part 1.3 was approved with the plan).
 - **Watch out for:** nothing yet
 

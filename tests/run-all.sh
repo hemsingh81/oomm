@@ -13,5 +13,11 @@ cp -R ../template/.oomm "$E/"; cp -R ../template/docs/work/_templates "$E/docs/w
 jq 'del(.process.tiers.initiative) | .process.tiers.feature = ["implement", "review"]' ../template/.oomm/config.json >"$E/.oomm/config.json"
 out=$(bash "$E/.oomm/evals/run-routing-evals.sh") || rc=1; echo "${out##*$'\n'} (initiative tier off, feature tier trimmed)"
 rm -rf "$E"
+# the runner's fixture tiers are Oomm's defaults: they must match the template config
+for tier in feature bug initiative; do
+  want=$(jq -c ".process.tiers.$tier" ../template/.oomm/config.json)
+  got=$(sed -n "s/.*\.process\.tiers\.$tier = \(\[.*\]\).*/\1/p" ../template/.oomm/evals/run-routing-evals.sh | jq -c .)
+  [ "$want" = "$got" ] || { echo "FAIL: run-routing-evals.sh fixture tier $tier ($got) differs from the default config ($want)"; rc=1; }
+done
 [ $rc = 0 ] && echo "All suites passed." || echo "Some suites failed."
 exit $rc

@@ -593,6 +593,12 @@ cmd_pack() {
   echo "## How the project works (AGENTS.md)"
   echo
   sed -e '/^<!-- oomm:/d' "$ROOT/AGENTS.md"
+  if [ -f "$ROOT/.oomm/PROCESS.md" ]; then   # AGENTS.md and the skills point to its sections
+    echo
+    echo "## Process reference (.oomm/PROCESS.md)"
+    echo
+    sed -e '1d' -e 's/^## /### /' "$ROOT/.oomm/PROCESS.md"
+  fi
   if [ -n "$phase" ] && [ "$phase" != done ]; then
     skill=$(skill_of "$phase"); out=$(output_of "$phase")
     echo

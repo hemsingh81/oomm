@@ -14,9 +14,12 @@ review the diff and commit it. A release that needs you to do something says so 
     the approval freezes the code as committed.
   - **Clear message after an item is done.** The commit hook and the editing hooks say an item is done
     (and its code frozen), with how to reopen it. They used to say "No active work item".
-  - **Trivial and test items close and merge cleanly.** A pull request whose items are done and have no
-    release gate passes the check while the code is unchanged since the item closed. Code changed after
-    that fails. A `test` item is still held to test files.
+  - **Items without a release gate close and merge cleanly** (a tier whose release stage was turned
+    off). Closing one needs the code committed; its pull request then passes the check while the code is
+    unchanged since the item closed, and fails if code changed after. A `test` item is still held to
+    test files.
+- **File names with accents** (`docs/café.md`) count as what they are. Git used to quote them, so a
+  docs page could be taken for code.
 - **Routing evals work in any project.** The eval runner gives its fixtures Oomm's default tiers, so a
   project that turned the initiative tier off no longer sees 9 false failures.
 
