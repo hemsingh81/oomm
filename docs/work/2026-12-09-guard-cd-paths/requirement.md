@@ -24,10 +24,14 @@ Confirmed on 2026-12-09 against this repository (item at plan, so code is blocke
 commands above gave 0, 2 and 2. `echo x > src.txt` alone gives 2, as it should.
 
 ## Expected
-A relative write target is resolved against the folder the command has `cd`'d to by that point.
-Where the guard can't tell the folder (a `cd` to a variable, a substitution or `-`, or a `cd` inside a
-subshell), it treats a relative target as "could be any file". That is what it already does for file
-names it can't read: blocked where code may not change, allowed where it may.
+(Revised on 2026-12-09, after four review rounds; see `plan.md`.) After a `cd`, the guard can't reliably
+tell which folder the shell is in: the `cd` may not run, may fail, may run in a child process (`env cd`),
+or may go somewhere else (`CDPATH`). So once a command contains a `cd`, `pushd` or `popd`, each
+**relative** write target is judged as "could be any file": blocked where code may not change, allowed
+where it may. Absolute targets are judged as they are, as before.
+
+The wrongly blocked cases (`cd /tmp && … > a.js`, `cd docs && … > notes.md`) stay blocked while code may
+not change, just as on `main` today. Use an absolute path. They aren't blocked once code may change.
 
 ## Out of scope
 Other ways of changing folder: `git -C`, `make -C`, `npm --prefix`, `env -C`. They're less common, and

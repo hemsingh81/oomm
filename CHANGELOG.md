@@ -5,14 +5,12 @@ review the diff and commit it. A release that needs you to do something says so 
 
 ## Unreleased
 
-- **Fix: the shell guard follows `cd`.** A file written after a `cd` in the same command (for example
-  `cd docs && echo x > ../src/a.js`) was judged as if the command had not moved: a code file could slip
-  through, and harmless writes elsewhere were blocked. Relative paths are now resolved in the folder the
-  command moved to. Where that can't be told (`cd $X`, `cd -`, a folder that doesn't exist, a `cd` after
-  any other command, or a `cd` in a subshell, an `if`/`for`/`while` block, `{ }`, before `||` or `&`, or
-  into a pipe), the file is treated as "could be any file", as for names the guard can't read.
-  `git checkout` and `git restore` follow `cd` too, and commands after `then`, `do`, `{`, `!` or `time`
-  are now checked.
+- **Fix: the shell guard and `cd`.** A file written after a `cd` in the same command (for example
+  `cd docs && echo x > ../src/a.js`) was judged as if the command hadn't moved, so a code file could slip
+  through. Now, once a command contains `cd`, `pushd` or `popd`, each relative file it writes counts as
+  "could be any file": blocked while code may not change, allowed once it may. Absolute paths are judged
+  as before. `git checkout <branch>` after a `cd` stays allowed, and commands after `then`, `do`, `{`,
+  `!` or `time` are now checked too.
 
 ## v1.2.8 (2026-12-09)
 

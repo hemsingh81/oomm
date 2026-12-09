@@ -3,7 +3,7 @@ id: 2026-12-09-guard-cd-paths
 title: Shell guard ignores cd when resolving the files a command writes
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-09-guard-cd-paths
-phase: review   # one of the tier's phases, or done
+phase: implement   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -38,12 +38,14 @@ expedite_confirmed_by:
 | Date | Decision or context | Who | Source |
 |------|---------------------|-----|--------|
 | 2026-12-09 | Fix the known issue "shell guard resolves relative paths without the command's earlier cd" next ("Yes, fix it"). | Hem Singh | chat |
+| 2026-12-09 | After four review rounds each found new bypasses in following `cd`, chose "Never follow cd": any cd makes relative write targets "could be any file". Plan revised (revision 2) and needs approval again. | Hem Singh | chat |
+| 2026-12-09 | The `related` speed-test failures (`could not parse HEAD`) also happen on main (2 of 6 back-to-back runs): pre-existing, not caused by this item; to be logged separately. | Claude (AI) | test runs |
 
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** In review, round 4. Rounds 1–3 found gaps (keyword blocks, ||/&/pipes, cds after other commands, git checkout, redirects on the cd itself); all fixed. e2e 252/0 on bash 5 and 3.2. Pre-existing guard gaps logged as a known issue.
-- **Next step:** Fourth review; record review.md (all rounds); then QA (qa subagent, records the e2e count test-strategy.md cites), then release approval.
+- **State:** Plan revision 2 approved and implemented: any cd → relative targets "any file". e2e 244/0; no review probe main blocks is allowed. Docs, changelog and known issues updated; the related test flake is logged as a known issue.
+- **Next step:** Full suite, commit, review (reviewer subagent; record all rounds in review.md), QA, release approval.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 

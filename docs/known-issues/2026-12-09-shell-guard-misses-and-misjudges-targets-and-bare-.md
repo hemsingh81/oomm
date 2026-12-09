@@ -1,6 +1,6 @@
 ---
 id: 2026-12-09-shell-guard-misses-and-misjudges-targets-and-bare-
-title: Shell guard misses >/ and misjudges ~ targets and bare-folder git checkout
+title: Shell guard misses the clobber redirect and misjudges home-folder targets and folder checkouts
 severity: low
 status: open              # open | workaround | fixed | wont-fix
 owner: Hem Singh <hemsingh81@gmail.com>
@@ -10,7 +10,7 @@ work_item:                # docs/work/<id>/ once someone picks it up
 sources: template/.oomm/hooks/guard-bash.sh
 ---
 
-# Known issue: Shell guard misses >/ and misjudges ~ targets and bare-folder git checkout
+# Known issue: Shell guard misses the clobber redirect and misjudges home-folder targets and folder checkouts
 
 ## What happens
 Found during the review of `docs/work/2026-12-09-guard-cd-paths/`. All three are already on `main` (v1.2.8):
@@ -20,14 +20,17 @@ Found during the review of `docs/work/2026-12-09-guard-cd-paths/`. All three are
    main loop then treats it as a relative path (`$PWD/~/x.js`), so a write to the home folder is blocked as
    if it were code here.
 3. **A bare folder in `git checkout -- docs` is blocked.** The folder name is judged as a code file.
+4. **`git checkout -- .` at the repository root is let through.** `.` normalises to the root itself,
+   which fails the "inside the repository" match in the main loop, so every uncommitted code change can
+   be discarded where code is blocked.
 
 ## Who is affected, and how badly
-Item 1 is a narrow way past the guard. The git pre-commit hook and the PR check still catch the change.
+Items 1 and 4 are narrow ways past the guard. The git pre-commit hook and the PR check still catch the change.
 Items 2 and 3 are wrong blocks; they cost a retry.
 
 ## How to reproduce
-Feed each command to `.oomm/hooks/guard-bash.sh` on a branch with no work item: 1 exits 0, and 2 and 3
-exit 2.
+Feed each command to `.oomm/hooks/guard-bash.sh` on a branch with no work item: 1 and 4 exit 0, and
+2 and 3 exit 2.
 
 ## Workaround
 For 2, write the absolute home path. For 3, name the files rather than the folder.
@@ -36,3 +39,4 @@ For 2, write the absolute home path. For 3, name the files rather than the folde
 1. The pattern `[0-9]?>>?` has no `|` alternative.
 2. Leading `~` is never expanded to `$HOME`.
 3. Folders aren't told apart from files before `edit_allowed`.
+4. The match `"$ROOT"/*` leaves out the root itself.

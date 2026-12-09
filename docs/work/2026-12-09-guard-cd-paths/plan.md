@@ -1,61 +1,67 @@
-# Plan: Shell guard follows cd when resolving write targets
+# Plan: Shell guard: a relative write after a cd is "could be any file"
+
+Revision 2, 2026-12-09. Revision 1 tried to follow each `cd`. Four review rounds each found more ways a
+`cd` might not move the shell the way the guard assumed: a `cd` in an `if`/`for`/`case` block, after `||`,
+`&` or another command, in a pipe, a failing `cd`, `env`/`sudo cd`, extra operands, `\cd`, `CDPATH`, and
+redirects on the `cd` itself. Every one was a new way past the guard. Hem chose to stop following `cd`.
 
 ## Root cause (proven)
-`list_targets` in `template/.oomm/hooks/guard-bash.sh` splits the command into parts at `; & | ( )` and
-prints each part's write targets as written. The main loop then resolves relative targets against
-`$PWD`, the folder the command started in (line 118). Nothing records a `cd`, so after one, every
-relative target is judged in the wrong folder. Reproduced: see `requirement.md`.
+`list_targets` in `template/.oomm/hooks/guard-bash.sh` prints each write target as written, and the main
+loop resolves relative ones against the folder the command started in (`$PWD`). After a `cd` that is the
+wrong folder. Reproduced: see `requirement.md`.
 
 ## Change
-All in `list_targets`, which already reads the parts in order inside one subshell, so it can carry
-state:
-1. **Track the folder.** Keep `cwd`: empty means where the command started; `?` means a folder the guard
-   can't tell. On a `cd` or `pushd` part:
-   - `cd dir`: relative names join the current `cwd`; absolute ones replace it.
-   - `cd`, `cd ~` and `cd ~/x` use `$HOME`.
-   - `cd -`, a target holding `$`, a backtick or a quoted name (`_Q_`), and `popd` set `?`.
-   - Leading options (`-P`, `-L`) are skipped.
-2. **Subshells.** Parts are split at `(`, so the guard can't see where a subshell ends. If the command
-   contains `(` (a subshell or `$(…)`), any `cd` sets `?` instead of a folder. That is conservative: a
-   `cd` in `(cd x && …)` no longer changes how the rest of the command is judged.
-3. **Resolve on output.** Every target goes through one `emit` function:
-   - `__ANY__`, absolute paths and `~` paths are printed as they are;
-   - with `cwd` empty, the target is printed as it is (today's behaviour);
-   - with `cwd` set to a folder, `cwd/target` is printed;
-   - with `cwd` set to `?`, `__ANY__` is printed, meaning "could be any file". The existing
-     `edit_allowed "__any_code_file__"` check then decides.
+1. **Any `cd` means "could be any file".** Before listing targets, the guard checks whether the command
+   has the word `cd`, `\cd`, `pushd` or `popd`, anywhere and in any form (with `env`, `sudo`, `command`,
+   inside blocks, pipes or subshells). If it does, every relative target goes through `emit` as
+   `__ANY__`. `__ANY__` is already used for names the guard can't read, and the existing
+   `edit_allowed "__any_code_file__"` check decides it: blocked where code may not change, allowed where
+   it may.
+2. **Absolute targets** (`/tmp/out`, `/abs/path/src/a.js`) and `__ANY__` are judged as they are.
+3. **`git checkout` and `git restore`** after a `cd`: a branch or commit name (`git rev-parse --verify`)
+   and the name after `-b`/`-B`/`--orphan` are not files, so `cd "$R" && git checkout main` stays
+   allowed. Other names are "could be any file".
+4. **Kept from the review rounds, because they only make the guard stricter:**
+   - Commands after `if`, `then`, `else`, `elif`, `do`, `while`, `until`, `{`, `!` or `time` are
+     checked. Before, `for f in src/a.js; do rm $f; done` and `time cp a src/b.js` were let through.
+   - Every target goes through the one `emit` function.
+5. **Removed:** following the folder (`cwd` joins, `lead`, `unsure`, the `[ -d ]` check).
+6. **The word check is deliberately broad.** `echo cd >> docs/x.md` also counts, and is blocked where
+   code is blocked. That is rare and costs one retry. Quoted text is already masked, so a commit message
+   that mentions cd doesn't count.
 
-   This covers redirections, `sed -i`/`perl -i`, `tee`/`touch`/`truncate`/`rm`, `cp`/`mv`/`install`/`ln`
-   and `git checkout|restore`.
-4. **Nothing else changes.** The main loop already turns `cwd/target` into an absolute path, normalises
-   `..` (`normpath`) and skips paths outside the repository and temporary paths. So `cd /tmp && … > a.js`
-   becomes `/tmp/a.js` and is allowed, and `cd docs && … > ../src.txt` becomes `<root>/src.txt` and is
-   judged as code.
-
-## Tests (`tests/e2e.sh`, next to the other `bash:` guard cases; no work item there, so code is blocked)
-- `cd docs && echo x > ../src/a.js` → 2 (today 0, the bug)
-- `cd docs && echo x > notes.md` → 0 (today 2)
-- `cd /tmp && echo x > a.js` → 0 (today 2)
-- `cd src && sed -i '' s/a/b/ a.js` → 2
-- `cd docs; cd ../src; echo x > a.js` → 2 (a chain of cds)
-- `cd $X && echo x > a.md` → 2 (unknown folder means any file)
-- `(cd docs && echo x > a.md); echo y > b.md` → 2 (subshell, conservative)
-- `cd docs && echo x > /tmp/out` → 0 (absolute target unaffected)
-- the existing cases unchanged.
+## Tests (`tests/e2e.sh`; the fixture has no work item, so code is blocked)
+- **Still blocked:** `cd docs && echo x > ../src/a.js`, `cd docs && sed -i … ../src/a.js`,
+  `cd src && git checkout -- a.js` and `git restore a.js`, `env cd docs; echo x > a.js`,
+  `\cd src; echo x > ../a.js`, `CDPATH=src cd docs; echo x > a.js`, `cd docs extra; echo x > notes.md`,
+  `cd docs > src/a.js`, `if/for/{}` forms, and `for f in src/a.js; do rm $f; done`, `time cp a src/b.js`.
+- **Now blocked, as on main:** `cd docs && echo x > notes.md`, `cd /tmp && echo x > a.js`,
+  `pushd docs >/dev/null && echo x > notes.md`.
+- **Allowed:** `cd docs && echo x > /tmp/out` (absolute), `cd $X && git checkout main`,
+  `cd $X && git checkout -b feat`. All the existing guard cases without a `cd` are unchanged.
+- **The difference from main, run over every review probe (`probe*.sh`):** no command main blocks
+  is allowed.
 
 ## Risks and rollout
-- **More blocks** where a `cd` can't be followed and code may not change. The message is the usual
-  one, and using an absolute path avoids it.
-- **Rollout:** ships in the next release; projects get it with `oomm.sh upgrade`. The root copy is
-  updated by the usual upgrade. Rollback: revert the commit.
+- **Wrong blocks after a `cd`** while code may not change: the same as main today. The block message
+  is the usual one, and an absolute path avoids it.
+- Ships in the next release; projects get it with `oomm.sh upgrade`. Rollback: revert the commit.
 
 ## Security
-This closes a way past the guard (a relative path after `cd`). The guard stays a guard rail; the git
-pre-commit hook and the PR check are unchanged and remain the real checks.
+This closes the way past the guard (a relative path after `cd`) without adding any new reasoning about
+folders, so the review rounds' bypass classes can't come back. The git pre-commit hook and the PR check
+are unchanged.
 
 ## Knowledge base impact
 | Page | Change |
 |------|--------|
-| `docs/known-issues/2026-12-09-shell-guard-resolves-relative-paths-without-the-co.md` | `status: fixed`, link this item |
-| `docs/architecture/flows/edit-guard-and-pr-check.md` | one line: the shell guard follows `cd` |
-| `CHANGELOG.md` | Unreleased: Fixed entry |
+| `docs/known-issues/2026-12-09-shell-guard-resolves-relative-paths-without-the-co.md` | `status: fixed`, link this item, describe the chosen rule |
+| `docs/known-issues/2026-12-09-shell-guard-misses-and-misjudges-targets-and-bare-.md` | title without `>/`; add `git checkout -- .` at the root and a redirect written before the command |
+| `docs/architecture/flows/edit-guard-and-pr-check.md` | row 4: a `cd` makes relative targets "any file" |
+| `docs/architecture/data-model.md` | line reference |
+| `CHANGELOG.md` | Unreleased: Fixed entry rewritten |
+| `docs/quality/test-strategy.md` | e2e count from this item's QA |
+
+Separately (not this item): the `related` speed test fails now and then on main too, with
+`fatal: could not parse HEAD` in its setup (main failed 2 of 6 runs, back to back with this branch).
+Log it as a known issue.

@@ -12,5 +12,6 @@ removed once released; git history and the work items that name them keep the re
 |-------|----|----|----|
 | [Slack and Teams webhook address is passed on the curl command line](2026-12-09-slack-and-teams-webhook-address-is-passed-on-the-c.md) | medium | open |  |
 | [Shell guard resolves relative paths without the command's earlier cd](2026-12-09-shell-guard-resolves-relative-paths-without-the-co.md) | medium | fixed | docs/work/2026-12-09-guard-cd-paths/ |
-| [Shell guard misses >/ and misjudges ~ targets and bare-folder git checkout](2026-12-09-shell-guard-misses-and-misjudges-targets-and-bare-.md) | low | open |  |
+| [Shell guard misses the clobber redirect and misjudges home-folder targets and folder checkouts](2026-12-09-shell-guard-misses-and-misjudges-targets-and-bare-.md) | low | open |  |
+| [related speed test fails now and then with could not parse HEAD](2026-12-09-related-speed-test-fails-now-and-then-with-could-n.md) | low | open |  |
 <!-- /oomm:index -->
