@@ -29,6 +29,8 @@ Project-specific instructions stay in `AGENTS.md` outside the Oomm markers, as b
 
 ## v1.2.7 (2026-12-09)
 
+Not tagged or published on its own: these changes ship in v1.2.8.
+
 - **Options are not notes.** `advance`, `reset` and `wait` refuse a note that starts with `--` (it was
   saved as the note), and `--help` after any command prints that command's usage and changes nothing
   (`oomm.sh advance --help`, or `oomm.sh help advance`). `new` refuses an option in place of the id,

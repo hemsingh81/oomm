@@ -42,7 +42,7 @@ the rules are enforced* are there.
 ## Reserved commands
 At the start of a message these words always mean only this, never a feature request:
 `oomm-init` (set up or change the process: project, stages, team and approvers, commands, release,
-knowledge base; `oomm-init team|stages|commands|docs` jumps to one part), `oomm-status` (the team board:
+knowledge base; `oomm-init team|stages|commands|tools|models|docs` jumps to one part), `oomm-status` (the team board:
 all work on every branch, who it waits on, what's overdue) and `oomm-sync` (check the knowledge base
 against the code; `oomm-sync bootstrap` documents an existing codebase). Nobody has to know anything
 else: people say what they want in their own words (examples: *Quick start*).

@@ -6,7 +6,7 @@
 # A first install at a terminal offers to set up the process (oomm.sh init). --init asks its questions
 # even without a terminal (answers from standard input), --no-init never asks.
 #
-# Without cloning, from inside your repository (OOMM_VERSION=v1.2.3 pins a release; default: the latest):
+# Without cloning, from inside your repository (OOMM_VERSION=vX.Y.Z pins a release; default: the latest):
 #   curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | bash -s -- . [--tools …]
 # The release it downloads must match the release's SHA256SUMS (see below).
 # Once installed, upgrade with:  bash .oomm/oomm.sh upgrade

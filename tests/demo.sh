@@ -15,6 +15,7 @@ t "demo: SHARE-1 waits for go / no-go" 1 "$(echo "$board" | grep -c '^| SHARE-1 
 t "demo: TRIV-1 is done on main" done "$(awk '/^phase:/{print $2; exit}' docs/work/TRIV-1/work.md)"
 t "demo: maintainer may approve" "product-owner tech-lead" "$(jq -r '.team.members[] | select(.github == "demo-maintainer") | .roles | join(" ")' .oomm/config.json)"
 t "demo: dashboard written" 1 "$(grep -c 'id="oomm-data"' dashboard.html)"
+t "demo: AGENTS.md names the project" "1 0" "$(grep -c '^# todo-api$' AGENTS.md) $(grep -c '<Project name>' AGENTS.md)"
 git init -q --bare "$W/remote.git"; git remote add origin "$W/remote.git"; git push -q --all origin; git fetch -q origin
 git clone -q -b main "$W/remote.git" "$W/base"
 for b in feature/due-dates bug/blank-titles initiative/shared-lists; do
