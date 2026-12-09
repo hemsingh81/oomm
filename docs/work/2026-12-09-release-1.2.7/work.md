@@ -3,7 +3,7 @@ id: 2026-12-09-release-1.2.7
 title: Release 1.2.7
 tier: trivial   # one of the tiers enabled in .oomm/config.json
 branch: chore/2026-12-09-release-1.2.7
-phase: implement   # one of the tier's phases, or done
+phase: review   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -42,8 +42,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Created as a trivial; phase implement.
-- **Next step:** Version bumped to 1.2.7; full suite running, then review and the PR. Tag and npm publish only when Hem asks.
+- **State:** Phase review since 2026-12-09. Last: Version bumped to 1.2.7 (CHANGELOG, package.json, template VERSION).
+- **Next step:** Reviewer subagent reviewing; record review.md, finish review, open the PR. Tag and npm publish only when Hem asks.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
