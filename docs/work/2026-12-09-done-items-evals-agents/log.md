@@ -13,3 +13,4 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-09T08:20Z | review | Review approved (review.md), 11 findings fixed; full suite green (e2e 217, tools 120, ci 106, install 62, init 42, reports 43, related 37, tracker 89, demo 13, evals 165+165). Next: qa. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-09T08:27Z | qa | QA passed (qa.md): 10 criteria with evidence, no defects. Next: release. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-09T08:27Z | release | Waiting on: tech-lead: approve release | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T08:33Z | release | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the release". Next: done. | Hem Singh <hemsingh81@gmail.com> |
