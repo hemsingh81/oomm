@@ -10,7 +10,7 @@ becomes a work item and its `work_item` is filled in.
 |-------|----|----|----|----|
 | [Skills listed twice when working on the Oomm repository](template-skills-shadowing.md) | ux | low | done | docs/work/2026-12-08-dogfooding-fixes/ |
 | [The prompt hook misreads questions with "fix" and subagent reports](routing-misreads.md) | ux | medium | done | docs/work/2026-12-08-dogfooding-fixes/ |
+| [Routing evals depend on the project's enabled tiers](routing-evals-enabled-tiers.md) | tech-debt | low | proposed |  |
 | [Small engine slips seen while dogfooding](engine-small-slips.md) | tech-debt | low | done | docs/work/2026-12-08-dogfooding-fixes/ |
 | [Engine commands take an unknown --flag as the note](engine-flags-as-notes.md) | tech-debt | medium | done | docs/work/2026-12-08-dogfooding-fixes/ |
-| [Routing evals depend on the project's enabled tiers](2026-12-09-routing-evals-depend-on-the-project-s-enabled-tier.md) | tech-debt | low | proposed |  |
 <!-- /oomm:index -->

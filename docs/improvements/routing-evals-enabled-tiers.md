@@ -1,5 +1,5 @@
 ---
-id: 2026-12-09-routing-evals-depend-on-the-project-s-enabled-tier
+id: routing-evals-enabled-tiers
 title: Routing evals depend on the project's enabled tiers
 type: tech-debt           # tech-debt | idea | performance | security | ux | process
 priority: low             # high | medium | low

@@ -28,8 +28,12 @@ release approval), merge, then `oomm.sh advance <id>` on the default branch.
 
 ## Fix
 Fixed in `template/.oomm/ci/oomm-pr-status.sh` (work item 2026-12-08-pr-check-done-items); ships in
-1.2.7. This repository's own copy was upgraded to 1.2.7 in work item 2026-12-09-upgrade-root-oomm,
-so its PR check and pre-commit hook no longer need the workaround.
+1.2.7. This repository's own copy was upgraded to 1.2.7 in work item 2026-12-09-upgrade-root-oomm: the
+PR check has the fix for pull requests opened after that merges (the workflow runs the default branch's
+script). The git pre-commit hook (`edit_allowed` in `.oomm/lib.sh`) still refuses code on a branch whose
+items are all done; that isn't changed in 1.2.7, so commit code before the approval that closes the item.
+The workaround above (`reset <id> retro`) only fits tiers with a retro phase; for others, reset to
+`release`.
 
 Original proposal:
 In `oomm-pr-status.sh`, skip the per-file check when the branch has no active item but has done items

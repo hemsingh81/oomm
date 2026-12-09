@@ -18,10 +18,11 @@ A dry run in a temporary worktree changed 24 files, all Oomm-owned:
 
 ## Verification
 - `diff -r` of each upgraded root file against `template/` shows no difference.
-- `bash .oomm/oomm.sh tools sync --check` (tool files up to date), `bash .oomm/oomm.sh check`,
+- `bash .oomm/oomm.sh tools check` (tool files up to date), `bash .oomm/oomm.sh check`,
   `bash .oomm/evals/run-routing-evals.sh` at the root, `oomm.sh related <this id>` works.
 - The full suite (`tests/run-all.sh`) still passes (it tests `template/`, unchanged here).
-- CI: required test jobs pass, and `pr-status` passes with the item done (the 1.2.7 fix).
+- CI: required test jobs pass. `pr-status` stays red on this PR: `.github/workflows/oomm.yml` runs the
+  default branch's (1.2.6) script, so the 1.2.7 fix shows on the first PR after this merges; check it there.
 
 ## Risks and rollback
 - The upgrade is mechanical and reviewable in the diff; rollback is reverting the commit.
@@ -29,5 +30,7 @@ A dry run in a temporary worktree changed 24 files, all Oomm-owned:
 
 ## Knowledge base impact
 - `docs/known-issues/pr-check-done-items.md` (already `status: fixed`): add that this repository's own
-  copy has the fix from this item, so the commit-before-approval workaround is no longer needed here.
-- No other pages change.
+  PR check has the fix for PRs opened after this item merges; the git pre-commit hook still refuses code
+  on a branch whose items are all done (not changed in 1.2.7), so commit code before the closing approval.
+- `oomm.sh kb new` regenerated the register indexes (`docs/*/README.md`), which were stale; and a new
+  improvement page for the routing evals. No other pages change.
