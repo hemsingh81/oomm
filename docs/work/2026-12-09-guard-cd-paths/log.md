@@ -20,3 +20,6 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-09T17:20Z | plan | Waiting on: tech-lead: approve plan (revision 2, items 1-9) | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-09T18:16Z | plan | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan". Next: implement. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-09T18:16Z | implement | Code matches plan revision 2 (items 1-9): exception dropped, attack cases tested; e2e 265/0 on bash 5 and 3.2. Next: review. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T18:52Z | review | Review approved in round 12 (rounds 1-12 in review.md); e2e 275/0 on bash 3.2. Next: qa. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T19:02Z | qa | QA passed (qa.md): e2e 275/0, all suites pass on bash 3.2; no defects. Next: release. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T19:03Z | release | Waiting on: tech-lead: approve release | Hem Singh <hemsingh81@gmail.com> |
