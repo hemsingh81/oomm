@@ -23,3 +23,4 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-09T18:52Z | review | Review approved in round 12 (rounds 1-12 in review.md); e2e 275/0 on bash 3.2. Next: qa. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-09T19:02Z | qa | QA passed (qa.md): e2e 275/0, all suites pass on bash 3.2; no defects. Next: release. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-09T19:03Z | release | Waiting on: tech-lead: approve release | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T19:08Z | release | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the release". Next: done. | Hem Singh <hemsingh81@gmail.com> |
