@@ -11,5 +11,5 @@ removed once released; git history and the work items that name them keep the re
 | Title | severity | status | work_item |
 |-------|----|----|----|
 | [Slack and Teams webhook address is passed on the curl command line](2026-12-09-slack-and-teams-webhook-address-is-passed-on-the-c.md) | medium | open |  |
-| [Shell guard resolves relative paths without the command's earlier cd](2026-12-09-shell-guard-resolves-relative-paths-without-the-co.md) | medium | open |  |
+| [Shell guard resolves relative paths without the command's earlier cd](2026-12-09-shell-guard-resolves-relative-paths-without-the-co.md) | medium | fixed | docs/work/2026-12-09-guard-cd-paths/ |
 <!-- /oomm:index -->

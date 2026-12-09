@@ -2,11 +2,11 @@
 id: 2026-12-09-shell-guard-resolves-relative-paths-without-the-co
 title: Shell guard resolves relative paths without the command's earlier cd
 severity: medium
-status: open              # open | workaround | fixed | wont-fix
+status: fixed
 owner: Hem Singh <hemsingh81@gmail.com>
 created: 2026-12-09
 found_in: v1.2.8
-work_item:                # docs/work/<id>/ once someone picks it up
+work_item: docs/work/2026-12-09-guard-cd-paths/
 sources: template/.oomm/hooks/guard-bash.sh
 ---
 

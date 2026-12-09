@@ -3,6 +3,14 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **Fix: the shell guard follows `cd`.** A file written after a `cd` in the same command (for example
+  `cd docs && echo x > ../src/a.js`) was judged as if the command had not moved: a code file could slip
+  through, and harmless writes elsewhere were blocked. Relative paths are now resolved in the folder the
+  command moved to. Where that can't be told (`cd $X`, `cd -`, a `cd` in a command with a subshell),
+  the file is treated as "could be any file", as for names the guard can't read.
+
 ## v1.2.8 (2026-12-09)
 
 - **Shorter AGENTS.md.** Every assistant reads `AGENTS.md` on every request, so it now holds only what

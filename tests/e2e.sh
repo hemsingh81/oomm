@@ -70,6 +70,16 @@ t "bash: arrow in quoted tee input" 0 "$(gbash "echo 'a > b' | tee docs/x.md")"
 # review finding 3: .. can't turn a docs path into a code path
 t "edit: docs/../src blocked" 2 "$(guard docs/../src/a.js)"
 t "bash: docs/../src blocked" 2 "$(gbash 'echo hi > docs/../src/a.js')"
+# cd earlier in the same command: relative targets are judged in the folder the command moved to
+t "bash: cd docs, then ../src blocked" 2 "$(gbash 'cd docs && echo x > ../src/a.js')"
+t "bash: cd docs, then a doc allowed" 0 "$(gbash 'cd docs && echo x > notes.md')"
+t "bash: cd /tmp, then a.js allowed" 0 "$(gbash 'cd /tmp && echo x > a.js')"
+t "bash: cd src, then sed -i blocked" 2 "$(gbash "cd src && sed -i '' 's/a/b/' a.js")"
+t "bash: chained cds followed" 2 "$(gbash 'cd docs; cd ../src; echo x > a.js')"
+t "bash: cd to a variable means any file" 2 "$(gbash 'cd $X && echo x > a.md')"
+t "bash: cd in a subshell means any file" 2 "$(gbash '(cd docs && echo x > a.md); echo y > b.md')"
+t "bash: cd, then an absolute target" 0 "$(gbash 'cd docs && echo x > /tmp/out')"
+t "bash: cd ~ then a relative target is outside" 0 "$(gbash 'cd ~ && echo x > notes.txt')"
 t "edit: outside via .. allowed" 0 "$(guard ../outside.js)"
 
 # ---------- reserved words and intent

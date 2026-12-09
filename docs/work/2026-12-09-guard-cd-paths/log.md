@@ -1,0 +1,13 @@
+# Log: 2026-12-09-guard-cd-paths
+
+Appended by `.oomm/oomm.sh`, never edited by hand. Git merges this file with the `union`
+driver (see `.gitattributes`), so rows added on different branches never conflict. Times are UTC.
+
+| When (UTC) | Phase | Note | Who |
+|------------|-------|------|-----|
+| 2026-12-09T12:05Z | requirement | Work item created (bug). | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T12:06Z | requirement | Requirement written: cd ignored when resolving write targets (wrong allows and wrong blocks). Next: plan. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T12:06Z | plan | Waiting on: tech-lead: approve plan | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T12:27Z | plan | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan". Next: implement. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T12:27Z | implement | Plan approved. Next: review. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T12:27Z | implement | Reopened at 'implement': Advanced to review by mistake right after the plan approval, before any code was written. Approvals from here on were cleared. | Hem Singh <hemsingh81@gmail.com> |
