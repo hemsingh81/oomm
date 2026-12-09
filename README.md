@@ -57,7 +57,7 @@ curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | b
 Or, with Node.js: `npx oomm-ai-kit` (add `--tools claude` to pick tools; `npx oomm-ai-kit@<version>` pins one).
 
 This downloads the latest [release](https://github.com/hemsingh81/oomm/releases) and installs it only if it
-matches the release's published SHA-256 checksum. To pin a release, put `OOMM_VERSION=v1.2.0` before `bash`.
+matches the release's published SHA-256 checksum. To pin a release, put `OOMM_VERSION=vX.Y.Z` before `bash`.
 If you'd rather read and verify everything before running it, see
 [Installing with verification](SETUP.md#installing-with-verification).
 
@@ -90,7 +90,7 @@ At any point, someone else can say "pick up ABC-12" and carry on from the handof
 with a team, is in [guide/](guide/).
 
 **Updates.** `bash .oomm/oomm.sh doctor` and the daily *work needing attention* issue say when a newer
-release exists. To upgrade, run `bash .oomm/oomm.sh upgrade` (or `upgrade v1.2.0` for a given release). It
+release exists. To upgrade, run `bash .oomm/oomm.sh upgrade` (or `upgrade vX.Y.Z` for a given release). It
 shows what changed, replaces the engine, skills and templates, and keeps your configuration, docs and
 instructions. Review the diff and commit it; teammates get it with their next pull. What changed in each
 release, and anything you need to do: [CHANGELOG.md](CHANGELOG.md).

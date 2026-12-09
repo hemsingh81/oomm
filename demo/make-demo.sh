@@ -198,6 +198,9 @@ jq --argjson m "$members" '
   | .commands.test = "npm test"
   | .dashboard.pages = true' .oomm/config.json >.oomm/config.json.new
 mv .oomm/config.json.new .oomm/config.json
+# AGENTS.md's project block, as oomm-init writes it
+awk '$0 == "<!-- oomm:project -->" { print; print "# todo-api"; print ""; print "A small HTTP API for to-do lists (the Oomm demo)."; skip = 1; next }
+  $0 == "<!-- /oomm:project -->" { skip = 0 } !skip' AGENTS.md >AGENTS.md.new && mv AGENTS.md.new AGENTS.md
 O validate
 commit "Adopt the Oomm development process"
 

@@ -33,7 +33,7 @@ curl -fsSL https://raw.githubusercontent.com/hemsingh81/oomm/main/install.sh | b
 Or, with Node.js: `npx oomm-ai-kit [--tools …]` installs into the current folder from the npm package
 (`npx oomm-ai-kit@<version>` pins one; `npx oomm-ai-kit --upgrade` upgrades). Either way you still need bash, git and jq.
 
-That downloads the latest release (`OOMM_VERSION=v1.2.0` before `bash` pins one) and installs it only if its
+That downloads the latest release (`OOMM_VERSION=vX.Y.Z` before `bash` pins one) and installs it only if its
 archive matches the release's `SHA256SUMS`. From a clone of Oomm instead: `./install.sh /path/to/your-repo
 [--tools …]`. `oomm.sh upgrade` downloads releases the same way, using the installer committed in your project.
 
@@ -44,7 +44,7 @@ a release, check its checksum and its [attestation](https://docs.github.com/en/a
 (proof that this repository's release workflow built it from the tag), then run its installer:
 
 ```bash
-v=v1.2.0
+v=vX.Y.Z   # the release you want (github.com/hemsingh81/oomm/releases)
 curl -fsSLO "https://github.com/hemsingh81/oomm/releases/download/$v/oomm-$v.tar.gz"
 curl -fsSLO "https://github.com/hemsingh81/oomm/releases/download/$v/SHA256SUMS"
 sha256sum -c SHA256SUMS            # macOS: shasum -a 256 -c SHA256SUMS
