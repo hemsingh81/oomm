@@ -16,3 +16,7 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-09T14:46Z | plan | Waiting on: tech-lead: approve plan (revision 2) | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-09T14:54Z | plan | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan". Next: implement. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-09T15:11Z | implement | Plan revision 2 implemented; all suites pass (e2e 244 on bash 5 and 3.2, tools 120, ci 106, install 62, init 42, reports 43, related 37, tracker 89, demo 14, evals). Next: review. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T17:20Z | plan | Reopened at 'plan': Plan changed after its approval: block message and documented limits added (items 8-9); the round 7 exception was dropped after round 8 showed it bypassable (Hem chose 'Drop the exception'). Approvals from here on were cleared. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T17:20Z | plan | Waiting on: tech-lead: approve plan (revision 2, items 1-9) | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T18:16Z | plan | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan". Next: implement. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-09T18:16Z | implement | Code matches plan revision 2 (items 1-9): exception dropped, attack cases tested; e2e 265/0 on bash 5 and 3.2. Next: review. | Hem Singh <hemsingh81@gmail.com> |

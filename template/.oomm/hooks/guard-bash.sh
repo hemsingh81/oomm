@@ -74,6 +74,7 @@ emit() {   # emit TARGET AFTER_CD
   case "$1" in
     __ANY__ | /*) echo "$1" ;;
     "'_Q_'" | '"_Q_"') echo "__ANY__" ;;
+    *work.md) if $2; then echo "__WORKMD_CD__"; else echo "$1"; fi ;;   # still refused in every phase
     *) if $2; then echo "__ANY_CD__"; else echo "$1"; fi ;;
   esac
 }
@@ -83,7 +84,7 @@ list_targets() {
   # to anything that isn't part of a name (cd${IFS}x, {cd,x}, ${x:-cd}, cd>/dev/null).
   printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }' \
     | sed -e 's/\\//g' -e "s/''//g" -e 's/""//g' \
-    | grep -Eq '(^|[^A-Za-z0-9_./])(cd|pushd|popd)([^A-Za-z0-9_./-]|$)' && after_cd=true
+    | grep -Eq '(^|[^A-Za-z0-9_./%])(cd|pushd|popd)([^A-Za-z0-9_./-]|$)' && after_cd=true
   printf '%s\n' "$scan" | tr ';&|()' '\n\n\n\n\n' | while IFS= read -r part; do
     set -f   # never expand globs in the command being parsed (this loop runs in a subshell)
     set -- $part
@@ -122,13 +123,13 @@ list_targets() {
           apply | am) echo "__ANY__" ;;
           stash) case "${2:-}" in pop | apply) echo "__ANY__" ;; esac ;;
           checkout | restore)
-            shift; dd=false; skipb=false
+            sub=$1; shift; dd=false; skipb=false; first=true
             for a in "$@"; do
               if $skipb; then skipb=false; continue; fi
-              case "$a" in --) dd=true; continue ;; -b | -B | --orphan) if $dd; then echo "$a"; else skipb=true; fi; continue ;; -*) $dd || continue ;; esac
-              if $after_cd; then   # after a cd: a branch or commit name isn't a file; anything else could be one
-                if ! $dd && git -C "$ROOT" rev-parse --verify -q "$a^{commit}" >/dev/null 2>&1; then continue; fi
-                echo "$a"; continue
+              case "$a" in --) dd=true; continue ;; -b | -B | --orphan | -s | --source) if $dd; then echo "$a"; else skipb=true; fi; continue ;; -*) $dd || continue ;; esac
+              if $after_cd; then   # after a cd: only checkout's first operand may be a branch or commit; anything else could be a file
+                if $first && ! $dd && [ "$sub" = checkout ] && [ ! -e "$ROOT/$a" ] && [ ! -e "$a" ] && git -C "$ROOT" rev-parse --verify -q "$a^{commit}" >/dev/null 2>&1; then first=false; continue; fi
+                first=false; echo "$a"; continue
               fi
               if [ -f "$ROOT/$a" ] || [ -f "$a" ] || [ -d "$a" ]; then echo "$a"; fi
             done ;;
@@ -145,6 +146,10 @@ while IFS= read -r t; do
   case "$t" in "" | "''" | '""' | "'_Q_'" | '"_Q_"') continue ;; esac
   if [ "$t" = "__ANY__" ]; then
     why=$(edit_allowed "__any_code_file__") || reasons+="- this command can change code:"$'\n'"$why"$'\n'
+    continue
+  fi
+  if [ "$t" = "__WORKMD_CD__" ]; then
+    reasons+="- a work.md after a cd: change a work item's phase and approvals with .oomm/oomm.sh, and its other parts with the file edit tool, not the shell."$'\n'
     continue
   fi
   if [ "$t" = "__ANY_CD__" ]; then

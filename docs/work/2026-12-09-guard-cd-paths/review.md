@@ -1,11 +1,11 @@
 # Review: Shell guard and cd
 
 Reviewer: `reviewer` subagent (independent; each round started fresh, given only the work item and
-`main`), on 2026-12-09. Nine rounds.
+`main`), on 2026-12-09. Ten rounds.
 
-**Final verdict:** round 9 below. The plan's history: revision 1 (follow each `cd`) went through
+**Final verdict:** round 10 below. The plan's history: revision 1 (follow each `cd`) went through
 rounds 1–4. Each round found new ways past the guard, so Hem chose revision 2 ("never follow cd"), which
-rounds 5–9 cover.
+rounds 5–10 cover.
 
 ## Rounds on revision 1 (follow the cd)
 | Round | Main findings | Resolution |
@@ -52,13 +52,22 @@ rounds 5–9 cover.
 | 4 | should-fix (process) | Plan items 7–9 were added after the plan approval; item 7 loosened the approved rule | Plan reopened and approved again (see `log.md`) |
 | 5 | nit | Long comment and CHANGELOG lines | Rewrapped |
 
-## Round 9
-Final check after the exception was dropped; see the end of this file.
+## Round 9 (revision 2): changes required
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | blocking | After a `cd`, a relative `work.md` target became "any file" and skipped the `work.md` refusal, so `cd $R && sed -i … docs/work/F-1/work.md` was allowed while code may change | A `work.md` target after a `cd` gets its own marker and is refused in every phase; 2 e2e cases at implement |
+| 2 | should-fix | After a `cd`, `git restore <name>` and `git checkout HEAD <name>` skipped any operand that is also a ref name | Only `checkout`'s first operand may be a ref, and only if no file or folder of that name exists; `restore` skips `-s`/`--source` values and treats the rest as files; 4 e2e cases |
+| 3 | nit | `%cd` (git's date format) counted as a `cd` | `%` before `cd` no longer counts; e2e case |
+| 4 | nit | ANSI-C quoting (`$'\x63d'`) hides a `cd` (already on main) | Added to the open guard known issue, item 5 |
+
+## Round 10
+Final check of the round 9 fixes; see the end of this file.
 
 ## Evidence
-- e2e 265/0 on bash 5 and `/bin/bash` 3.2.
-- Every probe from the review rounds (179 commands: `probe*.sh`, `rv*.sh`, `r7*.sh`), run with main's guard and this
+- e2e 273/0 on bash 5 and `/bin/bash` 3.2.
+- Every probe from the review rounds (225 commands: `probe*.sh`, `rv*.sh`, `r7*.sh`, `r8*.sh`; round 9's `rv9*.sh` use an item at implement and branches named like folders), run with main's guard and this
   branch's: the only command main blocks that is now allowed is `git checkout -B src/a.js`, which
   creates a branch and writes no file.
 - The only commands both main and this branch still allow are already recorded in the open guard known
   issue: `>|`, `~/..`, and a `cd` inside `eval`.
+- Against the round 6 guard, the only command now allowed that it blocked is `git log --format=%cd > docs/x.md`, which has no `cd`.

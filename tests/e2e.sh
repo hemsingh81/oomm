@@ -111,6 +111,13 @@ t "bash: cd to a variable reassigned with += counts" 2 "$(gbash "X=$R; X+=/docs;
 t "bash: cd to a variable reassigned counts" 2 "$(gbash "X=$R; X=\${X}/docs; cd \$X && echo x > ../src/a.js")"
 t "bash: cd to a longer name counts" 2 "$(gbash "cd ${R}x && echo x > docs/n.md")"
 t "bash: after a cd the message asks for an absolute path" 1 "$(jq -n --arg c 'cd docs && echo x > notes.md' '{tool_input:{command:$c}}' | $B $H/guard-bash.sh 2>&1 | grep -c 'Write it as an absolute path')"
+git -C "$R" branch src 2>/dev/null; git -C "$R" branch docs 2>/dev/null
+t "bash: cd, then git restore of a folder named like a branch" 2 "$(gbash "cd $R && git restore src")"
+t "bash: cd, then git restore --source of such a folder" 2 "$(gbash "cd $R && git restore --source HEAD src")"
+t "bash: cd, then git checkout HEAD of such a folder" 2 "$(gbash "cd $R && git checkout HEAD src")"
+t "bash: cd, then git checkout of a branch named like a folder" 2 "$(gbash "cd $R && git checkout src")"
+t "bash: cd, then git checkout of a branch still allowed" 0 "$(gbash "cd docs && git checkout main")"
+t "bash: git's %cd format isn't a cd" 0 "$(gbash "git log -1 --format=%cd > docs/x.md")"
 t "bash: no cd: a doc still allowed" 0 "$(gbash 'echo x > docs/notes.md')"
 t "bash: cd in quoted text doesn't count" 0 "$(gbash 'git commit -m "cd fix" > /dev/null; echo x >> docs/n.md')"
 # commands after if/then/do/{/!/time are checked too
@@ -164,6 +171,8 @@ O approve F-1 impl-plan $Q "go" >/dev/null
 t "guard open at implement" 0 "$(guard src/a.js)"
 t "bash guard open" 0 "$(gbash 'echo y > src/a.js')"
 t "bash: cd, then a relative write allowed once code may change" 0 "$(gbash 'cd docs && echo y > ../src/a.js')"
+t "bash: cd, then work.md still refused once code may change" 2 "$(gbash "cd $R && echo 'phase: done' >> docs/work/F-1/work.md")"
+t "bash: cd, then sed -i on work.md still refused" 2 "$(gbash "cd $R; sed -i '' 's/a/b/' docs/work/F-1/work.md")"
 ho F-1; t "stop ok" 0 "$(stopc)"
 for d in review security qa release; do touch docs/work/F-1/$d.md; done
 t "advance --to qa" qa "$(O advance F-1 --to qa >/dev/null; ph F-1)"

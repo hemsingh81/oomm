@@ -39,13 +39,14 @@ expedite_confirmed_by:
 |------|---------------------|-----|--------|
 | 2026-12-09 | Fix the known issue "shell guard resolves relative paths without the command's earlier cd" next ("Yes, fix it"). | Hem Singh | chat |
 | 2026-12-09 | After four review rounds each found new bypasses in following `cd`, chose "Never follow cd": any cd makes relative write targets "could be any file". Plan revised (revision 2) and needs approval again. | Hem Singh | chat |
-| 2026-12-09 | The `related` speed-test failures (`could not parse HEAD`) also happen on main (2 of 6 back-to-back runs): pre-existing, not caused by this item; to be logged separately. | Claude (AI) | test runs |
+| 2026-12-09 | The `related` speed-test failures (`could not parse HEAD`) also happen on main (2 of 6 back-to-back runs): pre-existing, not caused by this item; logged as a known issue. | Claude (AI) | test runs |
+| 2026-12-09 | Round 8 showed the round 7 "cd to the folder it runs in doesn't count" exception was bypassable. Hem chose "Drop the exception (Recommended)", keeping the clearer block message. Plan items 7–9 had been added after approval, so the plan is reopened for approval. | Hem Singh | chat |
 
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** In review. Rounds 6 and 7 approved revision 2; round 7's should-fixes are done (a cd to the folder the command runs in doesn't count; own block message; plan items 6–9). e2e 263/0 on bash 5 and 3.2. review.md records rounds 1–7.
-- **Next step:** Round 8 (final check of the round 7 changes), then QA (qa subagent; it writes qa.md with the e2e count test-strategy.md cites), then release approval. Tell Hem about plan item 7 (the no-op cd exception) at the release approval.
+- **State:** In review. Round 9 found two regressions against main (work.md after a cd; git restore/checkout of a name that is also a ref); both fixed, plus two nits. e2e 273/0 on bash 5 and 3.2; against main, only `git checkout -B src/a.js` (writes no file) is newly allowed. review.md records rounds 1–9.
+- **Next step:** Round 10 reviewer pass, then QA (qa subagent; qa.md records e2e 273, cited by test-strategy.md), then release approval.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
