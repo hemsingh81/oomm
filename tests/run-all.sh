@@ -11,7 +11,7 @@ bash ../template/.oomm/evals/run-routing-evals.sh || rc=1
 E=$(mktemp -d "${TMPDIR:-/tmp}/oomm-evals-cfg.XXXXXX"); mkdir -p "$E/docs/work"
 cp -R ../template/.oomm "$E/"; cp -R ../template/docs/work/_templates "$E/docs/work/"
 jq 'del(.process.tiers.initiative) | .process.tiers.feature = ["implement", "review"]' ../template/.oomm/config.json >"$E/.oomm/config.json"
-out=$(bash "$E/.oomm/evals/run-routing-evals.sh") || rc=1; echo "routing evals, initiative tier off: ${out##*$'\n'}"
+out=$(bash "$E/.oomm/evals/run-routing-evals.sh") || rc=1; echo "${out##*$'\n'} (initiative tier off, feature tier trimmed)"
 rm -rf "$E"
 [ $rc = 0 ] && echo "All suites passed." || echo "Some suites failed."
 exit $rc
