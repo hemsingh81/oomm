@@ -3,7 +3,7 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
-## Unreleased
+## v1.2.7 (2026-12-09)
 
 - **Options are not notes.** `advance`, `reset` and `wait` refuse a note that starts with `--` (it was
   saved as the note), and `--help` after any command prints that command's usage and changes nothing

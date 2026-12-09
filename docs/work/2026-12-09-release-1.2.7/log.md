@@ -1,0 +1,8 @@
+# Log: 2026-12-09-release-1.2.7
+
+Appended by `.oomm/oomm.sh`, never edited by hand. Git merges this file with the `union`
+driver (see `.gitattributes`), so rows added on different branches never conflict.
+
+| Date | Phase | Note | Who |
+|------|-------|------|-----|
+| 2026-12-09 | implement | Work item created (trivial). | Hem Singh <hemsingh81@gmail.com> |
