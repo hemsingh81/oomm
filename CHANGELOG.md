@@ -9,8 +9,8 @@ review the diff and commit it. A release that needs you to do something says so 
   `cd docs && echo x > ../src/a.js`) was judged as if the command hadn't moved, so a code file could slip
   through. Now, once a command contains `cd`, `pushd` or `popd`, each relative file it writes counts as
   "could be any file": blocked while code may not change, allowed once it may. Absolute paths are judged
-  as before. `git checkout <branch>` after a `cd` stays allowed, and commands after `then`, `do`, `{`,
-  `!` or `time` are now checked too.
+  as before. `git checkout <branch>` after a `cd` stays allowed, and commands after shell keywords
+  (`if`, `then`, `else`, `do`, `while`, `{`, `!`, `time` and the like) are now checked too.
 
 ## v1.2.8 (2026-12-09)
 

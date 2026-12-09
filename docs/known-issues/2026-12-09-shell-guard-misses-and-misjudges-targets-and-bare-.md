@@ -16,9 +16,11 @@ sources: template/.oomm/hooks/guard-bash.sh
 Found during the review of `docs/work/2026-12-09-guard-cd-paths/`. All three are already on `main` (v1.2.8):
 1. **`>|` is not seen.** The redirect pattern in `list_targets` doesn't match the clobber form, so
    `echo x >| src/a.js` is let through where code is blocked.
-2. **`~` targets are judged inside the repository.** `emit` passes `~/x.js` through unchanged, and the
-   main loop then treats it as a relative path (`$PWD/~/x.js`), so a write to the home folder is blocked as
-   if it were code here.
+2. **`~` targets aren't expanded.** `emit` passes `~/x.js` through, and the main loop then treats it as
+   relative (`$PWD/~/x.js`). A write to the home folder is blocked as if it were code here (a wrong
+   block). Worse, `normpath` cancels the `~` against a following `..`. So
+   `echo x > ~/../../<path of the repository without its leading />/src/a.js` is judged as outside the
+   repository and allowed, though the shell writes `<repo>/src/a.js`.
 3. **A bare folder in `git checkout -- docs` is blocked.** The folder name is judged as a code file.
 4. **`git checkout -- .` at the repository root is let through.** `.` normalises to the root itself,
    which fails the "inside the repository" match in the main loop, so every uncommitted code change can
@@ -29,8 +31,8 @@ Found during the review of `docs/work/2026-12-09-guard-cd-paths/`. All three are
    for a guard rail.
 
 ## Who is affected, and how badly
-Items 1, 4 and 5 are narrow ways past the guard. The git pre-commit hook and the PR check still catch the change.
-Items 2 and 3 are wrong blocks; they cost a retry.
+Items 1, 2, 4 and 5 are narrow ways past the guard. The git pre-commit hook and the PR check still catch the change.
+Items 2 (home folder) and 3 are also wrong blocks; they cost a retry.
 
 ## How to reproduce
 Feed each command to `.oomm/hooks/guard-bash.sh` on a branch with no work item: 1 and 4 exit 0, and
@@ -41,6 +43,6 @@ For 2, write the absolute home path. For 3, name the files rather than the folde
 
 ## Cause (if known)
 1. The pattern `[0-9]?>>?` has no `|` alternative.
-2. Leading `~` is never expanded to `$HOME`.
+2. Leading `~` is never expanded to `$HOME` before `normpath`.
 3. Folders aren't told apart from files before `edit_allowed`.
 4. The match `"$ROOT"/*` leaves out the root itself.

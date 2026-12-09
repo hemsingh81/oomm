@@ -66,7 +66,7 @@ grep -Eq '(>|(^|[;&|[:space:]])(sed|perl)[[:space:]].*-[a-z]*i|(^|[;&|[:space:](
 # started, and the guard can't tell where it is: the cd may not run, may fail, may run in a child process
 # (env cd) or may go somewhere else (CDPATH). So every relative target is then judged as "could be any
 # file" (__ANY__), including ~ paths (~+ is the folder after the cd); absolute ones are judged as
-# written. Spellings the shell reads as cd (\cd, c\d, cd'') count too. Not covered: a cd inside eval,
+# written. Spellings the shell reads as cd (\cd, c\d, cd'', cd${IFS}x, {cd,x}) count too. Not covered: a cd inside eval,
 # a backtick or a shell function (writes inside eval strings aren't seen either).
 emit() {   # emit TARGET AFTER_CD
   [ -n "$1" ] || return 0
@@ -78,8 +78,11 @@ emit() {   # emit TARGET AFTER_CD
 }
 list_targets() {
   local after_cd=false
-  printf '%s\n' "$scan" | sed -e 's/\\//g' -e "s/''//g" -e 's/""//g' \
-    | grep -Eq '(^|[^A-Za-z0-9_./-])(cd|pushd|popd)([[:space:];&|)]|$)' && after_cd=true
+  # Spellings: join backslash-newlines, drop backslashes and empty quotes, then look for the word next
+  # to anything that isn't part of a name (cd${IFS}x, {cd,x}, ${x:-cd}, cd>/dev/null).
+  printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }' \
+    | sed -e 's/\\//g' -e "s/''//g" -e 's/""//g' \
+    | grep -Eq '(^|[^A-Za-z0-9_./])(cd|pushd|popd)([^A-Za-z0-9_./-]|$)' && after_cd=true
   printf '%s\n' "$scan" | tr ';&|()' '\n\n\n\n\n' | while IFS= read -r part; do
     set -f   # never expand globs in the command being parsed (this loop runs in a subshell)
     set -- $part
@@ -121,7 +124,7 @@ list_targets() {
             shift; dd=false; skipb=false
             for a in "$@"; do
               if $skipb; then skipb=false; continue; fi
-              case "$a" in --) dd=true; continue ;; -b | -B | --orphan) $dd || skipb=true; continue ;; -*) $dd || continue ;; esac
+              case "$a" in --) dd=true; continue ;; -b | -B | --orphan) if $dd; then echo "$a"; else skipb=true; fi; continue ;; -*) $dd || continue ;; esac
               if $after_cd; then   # after a cd: a branch or commit name isn't a file; anything else could be one
                 if ! $dd && git -C "$ROOT" rev-parse --verify -q "$a^{commit}" >/dev/null 2>&1; then continue; fi
                 echo "$a"; continue

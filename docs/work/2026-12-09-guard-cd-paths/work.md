@@ -44,8 +44,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase review since 2026-12-09. Last: Plan revision 2 implemented; all suites pass (e2e 244 on bash 5 and 3.2, tools 120, ci 106, install 62, init 42, reports 43, related 37, tracker 89, demo 14, evals).
-- **Next step:** Reviewer subagent reviews revision 2; record review.md (all rounds); then QA (records the e2e count test-strategy.md cites), then release approval.
+- **State:** In review. Round 6 approved revision 2; its should-fixes and nits are fixed (more cd spellings, known-issue wording). e2e 257/0 on bash 5 and 3.2; no probe that main blocks is allowed. review.md records rounds 1–6.
+- **Next step:** Round 7 (a final check of the round 6 fixes), then QA (qa subagent; it writes qa.md with the e2e count test-strategy.md cites), then release approval.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 

@@ -1,11 +1,11 @@
 # Review: Shell guard and cd
 
 Reviewer: `reviewer` subagent (independent; each round started fresh, given only the work item and
-`main`), on 2026-12-09. Six rounds.
+`main`), on 2026-12-09. Seven rounds.
 
-**Final verdict:** round 6 re-review below. The plan's history: revision 1 (follow each `cd`) went through
+**Final verdict:** round 7 below. The plan's history: revision 1 (follow each `cd`) went through
 rounds 1–4. Each round found new ways past the guard, so Hem chose revision 2 ("never follow cd"), which
-rounds 5 and 6 cover.
+rounds 5–7 cover.
 
 ## Rounds on revision 1 (follow the cd)
 | Round | Main findings | Resolution |
@@ -26,7 +26,21 @@ rounds 5 and 6 cover.
 | 6 | nit | `test-strategy.md` cites `qa.md`, which QA writes | QA records the count; checked at release |
 | 7 | nit | `drift` flags `docs/architecture/overview.md` | No change: it only names `guard-bash` in its diagram, which is still true |
 
+## Round 6 (revision 2): approve
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | should-fix | More spellings bash runs as `cd` were missed: `cd${IFS}x`, `pushd${IFS}x`, `{cd,x}`, `${x:-cd}`, `cd>/dev/null`, a backslash-newline inside the word | Fixed: the check joins continuation lines and matches the word next to anything that isn't part of a name; 6 e2e cases plus one showing `my-cd-notes.md` doesn't count |
+| 2 | should-fix | The open guard known issue called `~` targets only wrong blocks, but `~/..` is normalised away and can reach code | Known issue rewritten: item 2 is also a way past the guard (already on main; out of scope here) |
+| 3 | nit | CHANGELOG listed only some keywords | Reworded |
+| 4 | nit | Handoff said e2e 244 | Updated |
+| 5 | nit | `git checkout -- -b` dropped the target | After `--`, `-b`/`-B`/`--orphan` are emitted as names |
+
+## Round 7
+Final check of the round 6 fixes; see the end of this file.
+
 ## Evidence
-- e2e 250/0 on bash 5 and `/bin/bash` 3.2.
-- Every probe from the six rounds (120 commands, `probe*.sh` and `rv1.sh`) run with main's guard and this
+- e2e 257/0 on bash 5 and `/bin/bash` 3.2.
+- Every probe from the six rounds (136 commands, `probe*.sh` and `rv*.sh`) run with main's guard and this
   branch's: no command main blocks is allowed.
+- The only commands both main and this branch still allow are already recorded in the open guard known
+  issue: `>|`, `~/..`, and a `cd` inside `eval`.
