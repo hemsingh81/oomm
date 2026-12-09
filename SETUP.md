@@ -141,8 +141,8 @@ its members and roles), or walks through each part, every question with a recomm
 It writes `.oomm/config.json`, the project header in `AGENTS.md`, `CODEOWNERS` if chosen, and
 a row in `docs/process-changes.md`, then validates everything. Run it again at any time to change
 anything: `oomm-init` (it shows the current setup and asks what to change), or jump straight to a part
-with `oomm-init stages`, `oomm-init team`, `oomm-init commands`, `oomm-init tools` or `oomm-init docs`. Commit the result
-so the whole team gets the same process.
+with `oomm-init stages`, `oomm-init team`, `oomm-init commands`, `oomm-init tools`,
+`oomm-init models` or `oomm-init docs`. Commit the result so the whole team gets the same process.
 
 ### One file for the whole process
 
