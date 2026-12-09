@@ -3,10 +3,10 @@ id: routing-evals-enabled-tiers
 title: Routing evals depend on the project's enabled tiers
 type: tech-debt           # tech-debt | idea | performance | security | ux | process
 priority: low             # high | medium | low
-status: proposed          # proposed | accepted | in-progress | done | rejected
+status: done              # proposed | accepted | in-progress | done | rejected
 owner: Hem Singh <hemsingh81@gmail.com>
 created: 2026-12-09
-work_item:
+work_item: docs/work/2026-12-09-done-items-evals-agents/
 sources: template/.oomm/evals/run-routing-evals.sh
 ---
 
@@ -27,3 +27,9 @@ copy) instead of the project's, so the evals test the router, not the project's 
 ## Value and cost
 Small (a few lines in the runner and one test). Avoids a false alarm for any team that runs the evals
 after turning tiers off.
+
+## Outcome
+Done in docs/work/2026-12-09-done-items-evals-agents/ (1.2.8): the runner sets the feature, bug and
+initiative tiers to Oomm's default phases in its scratch copy. With this repository's config (initiative
+off), 165 of 165 pass (was 156). `tests/run-all.sh` also runs them with the initiative tier removed and
+the feature tier trimmed.

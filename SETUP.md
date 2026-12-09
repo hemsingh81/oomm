@@ -186,8 +186,10 @@ are fixed, because the hooks, checks and skills all rely on them.
 - **The release approval is the approval to merge.** A pull request that changes code fails the check until
   each of its work items with a release gate has the release approved, and fails again if code changes in a
   later commit (the code freeze, checked for every commit, `--no-verify` included). Merging the default
-  branch in doesn't count as a change. Teams that merge before releasing can switch the release gate off
-  (`oomm-init stages`).
+  branch in doesn't count as a change. So commit the code before the release approval: `approve` refuses
+  while code is uncommitted. Teams that merge before releasing can switch the release gate off
+  (`oomm-init stages`); a work item without a release gate is then held to the code it had when it was
+  closed (moved to done, which also needs the code committed).
 - **Four eyes** (`process.require_distinct_approver`, on in the Strict preset): nobody who changed a stage's
   document may approve it. "Changed" means they authored a commit to it, or have uncommitted changes to it
   at their keyboard. Both `approve` and the pull request check apply it. It needs at least two people who
@@ -446,7 +448,8 @@ approval.
 
 | Layer | Files | Role |
 |-------|-------|------|
-| Instructions | `AGENTS.md` | Read by every AI tool: reserved commands, how to work in any tool, quick start per role, process, team and knowledge-base rules. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it. |
+| Instructions | `AGENTS.md` | Read by every AI tool on every request, so kept short: reserved commands, how to work in any tool, the process, team and knowledge-base rules. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it. |
+| Process reference | `.oomm/PROCESS.md` | Read when a step needs it: models, quick start per role, more commands, approval details, expedite, after merge, tracker, where the rules are enforced. Replaced on upgrade. |
 | Configuration | `.oomm/config.json`, `presets/` | The whole process in one file: project, stages and gates per tier, team roster (several roles per person allowed), approvers, phase owners, document types and folders, commands, release, integrations, AI tools. Written by `oomm-init`; `oomm.sh process` prints it on one page. |
 | Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh`, `init.sh`, `reports.sh`, `notify.sh`, `related.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `retier`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due] [--html]`, `metrics`, `audit`, `notify`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`, `process`; for any tool `route`, `check`, `pack`; setup `init`, `setup`, `doctor`, `tools`, `upgrade`, `migrate`. Deterministic, so the rules apply the same way every time. |
 | Skills | `.agents/skills/oomm-*` (21) | `oomm-init`, `oomm-status`, `oomm-sync`, `oomm-knowledge`, `oomm-intake`, and one per stage. Agent Skills standard; copied to `.claude/skills/` for Claude Code. |

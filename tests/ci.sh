@@ -131,17 +131,39 @@ cp "$W/basecfg" "$R-base/.oomm/config.json"
 git switch -q main; git switch -qc chore/t1
 $B .oomm/oomm.sh new T-1 trivial "Button copy" >/dev/null
 seq 1 60 > src/b.js; touch docs/work/T-1/release.md
-$B .oomm/oomm.sh approve T-1 release --by "Lee Lead <lead@x.io>" --via standup --quote "ship it" >/dev/null
+t "approve release: refused while code is uncommitted" 1 "$($B .oomm/oomm.sh approve T-1 release --by "Lee Lead <lead@x.io>" --via standup --quote "ship it" 2>&1 | grep -c 'commit the code first.*Uncommitted: src/b.js')"
+t "approve release: nothing recorded" 1 "$(grep -c '^release_approved: false' docs/work/T-1/work.md)"
 git add -A; git commit -qm big
+echo note >"docs/work/T-1/notes-é.md"   # non-ASCII names are not quoted (core.quotePath)
+$B .oomm/oomm.sh approve T-1 release --by "Lee Lead <lead@x.io>" --via standup --quote "ship it" >/dev/null
+t "approve release: allowed with only docs uncommitted" 1 "$(grep -c '^release_approved: true' docs/work/T-1/work.md)"
+git add -A; git commit -qm "t1 approved"
 st=$(HEAD_REF=chore/t1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh)
 t "trivial: a large change is warned about" 1 "$(echo "$st" | grep -c 'A trivial item that changes 60 lines of code')"
 t "trivial: the warning doesn't fail the check" 0 "$(echo "$st" | grep -c '❌')"
 seq 1 5 > src/b.js; git commit -qam small
 t "trivial: a small change isn't" 0 "$(HEAD_REF=chore/t1 PR_AUTHOR=devone $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'A trivial item')"
-sedi 's/^phase: [a-z]*/phase: done/' docs/work/T-1/work.md; git commit -qam "t1 closed" --no-verify
+touch docs/work/T-1/review.md; sedi 's/^phase: [a-z]*/phase: done/' docs/work/T-1/work.md; git add -A; git commit -qm "t1 closed" --no-verify
 jq '.process.gates -= ["release"]' "$R-base/.oomm/config.json" >"$W/norel.json"
-t "done item without a release gate: code still needs an active item" 1 "$(HEAD_REF=chore/t1 PR_AUTHOR=devone OOMM_CONFIG="$W/norel.json" $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'Code changed without')"
-git reset -q --hard HEAD~1
+st=$(HEAD_REF=chore/t1 PR_AUTHOR=devone OOMM_CONFIG="$W/norel.json" $B $R-base/.oomm/ci/oomm-pr-status.sh); rc=$?
+t "done item without a release gate: unchanged since it closed, merges" "0 0" "$rc $(echo "$st" | grep -c '❌')"
+seq 1 7 > src/b.js; git commit -qam "after done" --no-verify
+t "done item without a release gate: code changed after it closed fails" 1 "$(HEAD_REF=chore/t1 PR_AUTHOR=devone OOMM_CONFIG="$W/norel.json" $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'T-1: src/b.js changed after it moved to done')"
+echo 8 >>src/b.js; git add src/b.js; out=$(OOMM_CONFIG="$W/norel.json" $B .oomm/githooks/pre-commit 2>&1); rc=$?
+t "pre-commit: a done item says it's done, not 'no work item'" "1 1 0" "$rc $(echo "$out" | grep -c 'T-1 is done. To change its code, reopen it') $(echo "$out" | grep -c 'No active work item')"
+git checkout -q HEAD -- src/b.js
+git reset -q --hard HEAD~2
+# A trivial item limited to test paths, without a release gate, closed: held to its paths
+jq '.process.tiers.trivial = ["implement", "review"] | .process.path_rules.trivial = "^tests/"' "$W/norel.json" >"$W/normtest.json"
+t "done item without a release gate keeps its path rule" 1 "$(HEAD_REF=chore/t1 PR_AUTHOR=devone OOMM_CONFIG="$W/normtest.json" $B $R-base/.oomm/ci/oomm-pr-status.sh | grep -c 'T-1 is a trivial item: it may only change files matching')"
+# Closing an item needs the code committed
+git switch -q main; git switch -qc chore/t2
+OOMM_CONFIG="$W/normtest.json" $B .oomm/oomm.sh new T-2 trivial "Close" >/dev/null; mkdir -p tests; echo x >tests/x.sh
+touch docs/work/T-2/review.md; OOMM_CONFIG="$W/normtest.json" $B .oomm/oomm.sh advance T-2 >/dev/null 2>&1
+t "advance to done: refused while code is uncommitted" "1 review" "$(OOMM_CONFIG="$W/normtest.json" $B .oomm/oomm.sh advance T-2 2>&1 | grep -c "T-2: commit the code first.*closing the item.*tests/x.sh") $(sed -n 's/^phase: \([a-z-]*\).*/\1/p' docs/work/T-2/work.md)"
+git add -A; git commit -qm t2 --no-verify
+t "advance to done: allowed once committed" 1 "$(OOMM_CONFIG="$W/normtest.json" $B .oomm/oomm.sh advance T-2 2>&1 | grep -c 'T-2 is done')"
+git add -A; git commit -qm "t2 closed" --no-verify; git switch -q chore/t1
 
 # The release approval is the approval to merge: code can't merge before it, or change after it.
 git switch -q main; git switch -qc feature/g1
@@ -169,7 +191,12 @@ for d in deploy monitor retro; do touch docs/work/G-1/$d.md; done; sedi 's/^phas
 st=$(gstatus); rc=$?
 t "release gate: a done item with an approved release merges" "0 0" "$rc $(echo "$st" | grep -c 'Code changed without')"
 jq '.process.path_rules.feature = "^lib/"' "$R-base/.oomm/config.json" >"$W/pathrule.json"
-t "release gate: a done item keeps its tier's path rule" 1 "$(OOMM_CONFIG="$W/pathrule.json" gstatus | grep -c 'Code changed without')"
+t "release gate: a done item keeps its tier's path rule" 1 "$(OOMM_CONFIG="$W/pathrule.json" gstatus | grep -c "G-1 is a feature item: it may only change files matching \`^lib/\` (src/g.js)")"
+jq '.process.path_rules.feature = "^src/"' "$R-base/.oomm/config.json" >"$W/pathok.json"
+t "done item inside its tier's paths merges" 0 "$(OOMM_CONFIG="$W/pathok.json" gstatus | grep -c '❌')"
+echo g3 >src/g.js; git add src/g.js; out=$($B .oomm/githooks/pre-commit 2>&1); rc=$?
+t "pre-commit: a done item with an approved release says frozen" "1 1" "$rc $(echo "$out" | grep -c 'G-1 is done and its release was approved, so the code is frozen')"
+git checkout -q HEAD -- src/g.js
 $B .oomm/oomm.sh new G-2 feature "Still open" >/dev/null
 t "release gate: a done item beside an active one: the active one is checked" 1 "$(gstatus | grep -c 'Code changed without')"
 rm -rf docs/work/G-2

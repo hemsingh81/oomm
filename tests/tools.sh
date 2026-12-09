@@ -85,6 +85,7 @@ t "route names item" 1 "$(O route "let's test the invoice export" | grep -c 'may
 t "route reserved" 1 "$(O route "oomm-status" | grep -c RESERVED)"
 pk=$(O pack F-1)
 t "pack has AGENTS.md" 1 "$(printf '%s' "$pk" | grep -c '^## How the project works')"
+t "pack has the process reference" "1 1" "$(printf '%s' "$pk" | grep -c '^## Process reference') $(printf '%s' "$pk" | grep -c '^### After merge')"
 t "pack has phase skill" 1 "$(printf '%s' "$pk" | grep -c '^## Your task: the requirement phase')"
 t "pack has template" 1 "$(printf '%s' "$pk" | grep -c '^## Template for requirement.md')"
 t "pack without id" 0 "$(O pack >/dev/null 2>&1; echo $?)"

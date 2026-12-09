@@ -3,6 +3,29 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **Shorter AGENTS.md.** Every assistant reads `AGENTS.md` on every request, so it now holds only what
+  every request needs (about 40% fewer words). Details a step needs sometimes are in the new
+  `.oomm/PROCESS.md`: models, the quick start per role, more commands, approval details, expedite,
+  after merge, tracker, and where the rules are enforced. The skills point there.
+- **Fix: a finished work item and its code.**
+  - **Commit before approving the release.** `approve <id> release` refuses while code is uncommitted:
+    the approval freezes the code as committed.
+  - **Clear message after an item is done.** The commit hook and the editing hooks say an item is done
+    (and its code frozen), with how to reopen it. They used to say "No active work item".
+  - **Items without a release gate close and merge cleanly** (a tier whose release stage was turned
+    off). Closing one needs the code committed; its pull request then passes the check while the code is
+    unchanged since the item closed, and fails if code changed after. A `test` item is still held to
+    test files.
+- **File names with accents** (`docs/café.md`) count as what they are. Git used to quote them, so a
+  docs page could be taken for code.
+- **Routing evals work in any project.** The eval runner gives its fixtures Oomm's default tiers, so a
+  project that turned the initiative tier off no longer sees 9 false failures.
+
+**Upgrade notes:** commit the code before approving a release (`approve` now asks for it).
+Project-specific instructions stay in `AGENTS.md` outside the Oomm markers, as before.
+
 ## v1.2.7 (2026-12-09)
 
 - **Options are not notes.** `advance`, `reset` and `wait` refuse a note that starts with `--` (it was
