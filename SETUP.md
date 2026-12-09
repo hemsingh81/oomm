@@ -446,7 +446,8 @@ approval.
 
 | Layer | Files | Role |
 |-------|-------|------|
-| Instructions | `AGENTS.md` | Read by every AI tool: reserved commands, how to work in any tool, quick start per role, process, team and knowledge-base rules. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it. |
+| Instructions | `AGENTS.md` | Read by every AI tool on every request, so kept short: reserved commands, how to work in any tool, the process, team and knowledge-base rules. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it. |
+| Process reference | `.oomm/PROCESS.md` | Read when a step needs it: models, quick start per role, more commands, approval details, expedite, after merge, tracker, where the rules are enforced. Replaced on upgrade. |
 | Configuration | `.oomm/config.json`, `presets/` | The whole process in one file: project, stages and gates per tier, team roster (several roles per person allowed), approvers, phase owners, document types and folders, commands, release, integrations, AI tools. Written by `oomm-init`; `oomm.sh process` prints it on one page. |
 | Engine | `.oomm/oomm.sh`, `lib.sh`, `tools.sh`, `tracker.sh`, `init.sh`, `reports.sh`, `notify.sh`, `related.sh` | Every state change (`new`, `advance [--to]`, `approve --quote`, `reset`, `retier`, `wait`, `take`, `expedite`, `confirm-expedite`) plus `find`, `status [--due] [--html]`, `metrics`, `audit`, `notify`, `items`, `detect`, `kb new`, `index`, `drift`, `stale`, `validate`, `process`; for any tool `route`, `check`, `pack`; setup `init`, `setup`, `doctor`, `tools`, `upgrade`, `migrate`. Deterministic, so the rules apply the same way every time. |
 | Skills | `.agents/skills/oomm-*` (21) | `oomm-init`, `oomm-status`, `oomm-sync`, `oomm-knowledge`, `oomm-intake`, and one per stage. Agent Skills standard; copied to `.claude/skills/` for Claude Code. |

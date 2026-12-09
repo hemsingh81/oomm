@@ -226,6 +226,10 @@ cmd_approve() {
   g=$(gate_of "$phase") || die "'$phase' isn't an approval gate in this project (gates: $GATES)"
   out=$(output_of "$phase")
   [ -f "$(dirname "$f")/$out" ] || die "$out doesn't exist yet: nothing to approve"
+  if [ "$phase" = release ]; then   # the release approval freezes the code as committed (the PR check holds it there)
+    problem=$(uncommitted_code)
+    [ -z "$problem" ] || die "commit the code first: the release approval freezes the code as committed, and the commit hook refuses code after it. Uncommitted: $(head -n 3 <<<"$problem" | tr '\n' ' ')$( [ "$(wc -l <<<"$problem")" -gt 3 ] && echo "+$(( $(wc -l <<<"$problem") - 3 )) more")"
+  fi
   problem=$(approver_problem "$by" "$phase")
   [ -z "$problem" ] || die "$problem"
   problem=$(distinct_problem "$by" "$phase" "$f")

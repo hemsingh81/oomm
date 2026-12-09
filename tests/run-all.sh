@@ -7,5 +7,11 @@ rc=0
 (cd ../template && OOMM_ROOT=$PWD bash .oomm/oomm.sh validate >/dev/null && OOMM_ROOT=$PWD bash .oomm/oomm.sh tools check) || rc=1
 for s in shellcheck e2e tools ci install init reports related tracker demo; do bash "$s.sh" || rc=1; done
 bash ../template/.oomm/evals/run-routing-evals.sh || rc=1
+# ...and in a project that turned the initiative tier off and trimmed the others: the fixtures still work
+E=$(mktemp -d "${TMPDIR:-/tmp}/oomm-evals-cfg.XXXXXX"); mkdir -p "$E/docs/work"
+cp -R ../template/.oomm "$E/"; cp -R ../template/docs/work/_templates "$E/docs/work/"
+jq 'del(.process.tiers.initiative) | .process.tiers.feature = ["implement", "review"]' ../template/.oomm/config.json >"$E/.oomm/config.json"
+out=$(bash "$E/.oomm/evals/run-routing-evals.sh") || rc=1; echo "routing evals, initiative tier off: ${out##*$'\n'}"
+rm -rf "$E"
 [ $rc = 0 ] && echo "All suites passed." || echo "Some suites failed."
 exit $rc

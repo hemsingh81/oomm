@@ -39,3 +39,11 @@ Original proposal:
 In `oomm-pr-status.sh`, skip the per-file check when the branch has no active item but has done items
 (their release freeze is checked already); add a `tests/ci.sh` case. Projects get it on upgrade; this
 repository needs its root `.oomm` upgraded for its own PR check.
+
+## Follow-up (1.2.8)
+docs/work/2026-12-09-done-items-evals-agents/ finishes the job:
+- `approve <id> release` refuses while code is uncommitted, so the code is committed before it freezes.
+- The commit and editing hooks say an item is done (frozen, or reopen it), not "No active work item".
+- A done item without a release gate (trivial, test) passes the PR check while its code is unchanged
+  since the commit that closed it; a test item is still held to test files. This reverses the earlier
+  "still needs an active item" decision.
