@@ -27,9 +27,9 @@ Merge before closing: if the item is already done, `oomm.sh reset <id> retro "<r
 release approval), merge, then `oomm.sh advance <id>` on the default branch.
 
 ## Fix
-Fixed in `template/.oomm/ci/oomm-pr-status.sh` (work item 2026-12-08-pr-check-done-items); ships in the
-next release. Until this repository's root `.oomm` is upgraded, its own PR check still needs the
-workaround.
+Fixed in `template/.oomm/ci/oomm-pr-status.sh` (work item 2026-12-08-pr-check-done-items); ships in
+1.2.7. This repository's own copy was upgraded to 1.2.7 in work item 2026-12-09-upgrade-root-oomm,
+so its PR check and pre-commit hook no longer need the workaround.
 
 Original proposal:
 In `oomm-pr-status.sh`, skip the per-file check when the branch has no active item but has done items

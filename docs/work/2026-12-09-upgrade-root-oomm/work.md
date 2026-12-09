@@ -3,20 +3,20 @@ id: 2026-12-09-upgrade-root-oomm
 title: Upgrade this repository's own Oomm to 1.2.7
 tier: tech   # one of the tiers enabled in .oomm/config.json
 branch: tech/2026-12-09-upgrade-root-oomm
-phase: plan   # one of the tier's phases, or done
+phase: implement   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
 owner: Hem Singh <hemsingh81@gmail.com>   # who is driving it now
-waiting_on: tech-lead: approve plan   # who or what it is blocked on, e.g. "product-owner: approve spec"
+waiting_on:    # who or what it is blocked on, e.g. "product-owner: approve spec"
 created: 2026-12-09   # last activity = last row of log.md
 # Approvals. Recorded by .oomm/oomm.sh approve, which checks the approver's role.
 discovery_approved: false
 discovery_approved_by:
 spec_approved: false
 spec_approved_by:
-plan_approved: false
-plan_approved_by:
+plan_approved: true
+plan_approved_by: Hem Singh <hemsingh81@gmail.com> on 2026-12-09
 breakdown_approved: false
 breakdown_approved_by:
 impl_plan_approved: false
@@ -42,8 +42,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase plan since 2026-12-09. Last: Requirement written.
-- **Next step:** Tech lead approves plan.md; then run install.sh . --upgrade --no-init, verify, review. Branch is based on the 1.2.7 release branch (PR 23): merge that first.
+- **State:** Phase implement since 2026-12-09. Last: Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan".
+- **Next step:** Reviewer subagent reviews the upgrade; record review.md, then release.md and the release approval.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
