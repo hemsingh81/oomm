@@ -64,12 +64,11 @@ grep -Eq '(>|(^|[;&|[:space:]])(sed|perl)[[:space:]].*-[a-z]*i|(^|[;&|[:space:](
 
 # A cd (or pushd, popd) anywhere in the command means the shell may no longer be where the command
 # started, and the guard can't tell where it is: the cd may not run, may fail, may run in a child process
-# (env cd) or may go somewhere else (CDPATH). So every relative target is then judged as "could be any
-# file" (__ANY_CD__, judged like __ANY__ with its own message), including ~ paths (~+ is the folder after the cd); absolute ones are judged as
-# written. Spellings the shell reads as cd (\cd, c\d, cd'', cd${IFS}x, {cd,x}) count too. Not covered: a cd inside eval,
-# a backtick or a shell function, or a cd built by expansion ($x"d"). A cd to the folder the command
-# already runs in (cd /path/of/it && …, the usual start of an assistant's command) can't move the shell,
-# run or not, so it doesn't count.
+# (env cd) or may go somewhere else (CDPATH). So every relative target, ~ paths included (~+ is the
+# folder after the cd), is then judged as "could be any file" (__ANY_CD__: like __ANY__, with its own
+# message); absolute ones are judged as written. Spellings the shell reads as cd (\cd, c\d, cd'',
+# cd${IFS}x, {cd,x}) count too, and so does a cd to the folder the command already runs in. Not covered:
+# a cd inside eval, a backtick or a shell function, or one built by expansion ($x"d").
 emit() {   # emit TARGET AFTER_CD
   [ -n "$1" ] || return 0
   case "$1" in
@@ -82,12 +81,8 @@ list_targets() {
   local after_cd=false
   # Spellings: join backslash-newlines, drop backslashes and empty quotes, then look for the word next
   # to anything that isn't part of a name (cd${IFS}x, {cd,x}, ${x:-cd}, cd>/dev/null).
-  local here here_p
-  here=$(printf '%s' "$PWD" | sed 's/[][\.*^$+?(){}|#]/\\&/g')
-  here_p=$(pwd -P | sed 's/[][\.*^$+?(){}|#]/\\&/g')
   printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }' \
     | sed -e 's/\\//g' -e "s/''//g" -e 's/""//g' \
-    | sed -E -e "s#(^|[;&|[:space:](])(cd|pushd)[[:space:]]+($here|$here_p)/?([[:space:];&|)]|\$)#\\1:\\4#g" \
     | grep -Eq '(^|[^A-Za-z0-9_./])(cd|pushd|popd)([^A-Za-z0-9_./-]|$)' && after_cd=true
   printf '%s\n' "$scan" | tr ';&|()' '\n\n\n\n\n' | while IFS= read -r part; do
     set -f   # never expand globs in the command being parsed (this loop runs in a subshell)

@@ -31,7 +31,9 @@ or may go somewhere else (`CDPATH`). So once a command contains a `cd`, `pushd` 
 where it may. Absolute targets are judged as they are, as before.
 
 The wrongly blocked cases (`cd /tmp && … > a.js`, `cd docs && … > notes.md`) stay blocked while code may
-not change, just as on `main` today. Use an absolute path. They aren't blocked once code may change.
+not change, just as on `main` today, and so do relative writes to `docs/` or git-ignored files after any
+`cd`, `cd /path/of/repo && …` included. The block message says so and asks for an absolute path, which
+avoids it. None of these are blocked once code may change.
 
 ## Out of scope
 Other ways of changing folder: `git -C`, `make -C`, `npm --prefix`, `env -C`. They're less common, and

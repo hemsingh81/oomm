@@ -29,9 +29,9 @@ wrong folder. Reproduced: see `requirement.md`.
 6. **The word check is deliberately broad.** `echo cd >> docs/x.md` also counts, and is blocked where
    code is blocked. That is rare and costs one retry. Quoted text with spaces is masked, so a commit
    message like `-m "cd fix"` doesn't count, but a one-word quoted `"cd"` does.
-7. **One exception (added in review round 7):** a `cd` or `pushd` to the absolute path of the folder the
-   command already runs in (`cd /path/of/repo && …`, the usual start of an assistant's command) doesn't
-   count. It can't move the shell whether it runs or not, so it isn't "following" a `cd`.
+7. **No exceptions.** A `cd` to the folder the command already runs in (`cd /path/of/repo && …`) counts
+   too. An exception for it was tried in review round 7, and round 8 showed it could be bypassed (an
+   escaped space or `;` after the path, or a variable reassigned before the `cd`), so Hem chose to drop it.
 8. **Message.** A relative path after a `cd` is blocked with its own reason ("a relative path after a cd
    … Write it as an absolute path"), not the generic "this command can change code".
 9. **Not covered** (recorded in the open guard known issue): a `cd` inside `eval`, a backtick or a shell
@@ -44,15 +44,18 @@ wrong folder. Reproduced: see `requirement.md`.
   `cd docs > src/a.js`, `if/for/{}` forms, and `for f in src/a.js; do rm $f; done`, `time cp a src/b.js`.
 - **Now blocked, as on main:** `cd docs && echo x > notes.md`, `cd /tmp && echo x > a.js`,
   `pushd docs >/dev/null && echo x > notes.md`.
-- **Allowed:** `cd docs && echo x > /tmp/out` (absolute), `cd $X && git checkout main`,
+- **Blocked, round 8 attacks:** `cd $R\ /../repo/docs && … > ../src/a.js`, the same with `\;`, and
+  `X=$R; X+=/docs; cd $X` / `X=${X}/docs` before `> ../src/a.js`. `cd $R && echo x > docs/n.md` is blocked
+  too, and the message asks for the absolute path.
+- **Allowed:** `cd docs && echo x > /tmp/out` (absolute), `cd $R && echo x > $R/docs/n.md`, `cd $X && git checkout main`,
   `cd $X && git checkout -b feat`. All the existing guard cases without a `cd` are unchanged.
 - **The difference from main, run over every review probe (`probe*.sh`):** no command main blocks
   is allowed.
 
 ## Risks and rollout
 - **More blocks after a `cd`** while code may not change: relative writes to `docs/` or to git-ignored
-  files after a `cd` elsewhere were allowed on main and are now blocked. The message says to use an
-  absolute path, which avoids it. A `cd` to the folder the command already runs in doesn't count.
+  files after a `cd` (including `cd /path/of/repo && …`) were allowed on main and are now blocked. The
+  message says to use an absolute path, which avoids it.
 - Ships in the next release; projects get it with `oomm.sh upgrade`. Rollback: revert the commit.
 
 ## Security

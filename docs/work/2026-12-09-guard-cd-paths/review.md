@@ -1,11 +1,11 @@
 # Review: Shell guard and cd
 
 Reviewer: `reviewer` subagent (independent; each round started fresh, given only the work item and
-`main`), on 2026-12-09. Eight rounds.
+`main`), on 2026-12-09. Nine rounds.
 
-**Final verdict:** round 8 below. The plan's history: revision 1 (follow each `cd`) went through
+**Final verdict:** round 9 below. The plan's history: revision 1 (follow each `cd`) went through
 rounds 1–4. Each round found new ways past the guard, so Hem chose revision 2 ("never follow cd"), which
-rounds 5–8 cover.
+rounds 5–9 cover.
 
 ## Rounds on revision 1 (follow the cd)
 | Round | Main findings | Resolution |
@@ -43,11 +43,20 @@ rounds 5–8 cover.
 | 3 | nit | Plan said quoted text is masked; a one-word quoted `"cd"` isn't | Plan item 6 reworded |
 | 4 | nit | "No command main blocks is allowed" was too strong | Evidence below names the one intended difference |
 
-## Round 8
-Final check of the round 7 changes; see the end of this file.
+## Round 8 (revision 2): changes required
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | blocking | The round 7 exception (a `cd` to the folder the command runs in doesn't count) was matched after backslashes were dropped: `cd $R\ /../repo/docs` and `cd $R\;/…` moved the shell into `docs` while the guard saw `cd $R` | Hem chose to drop the exception; the attacks are e2e cases (2) |
+| 2 | blocking | The exception trusted substituted variables: `X=$R; X+=/docs; cd $X`, `X=${X}/docs`, `X=$R/docs` | Same: exception dropped; e2e cases |
+| 3 | should-fix | No tests for the exception's edge cases; probes compared only against main | Attack cases added; probes now also compared against the round 6 guard |
+| 4 | should-fix (process) | Plan items 7–9 were added after the plan approval; item 7 loosened the approved rule | Plan reopened and approved again (see `log.md`) |
+| 5 | nit | Long comment and CHANGELOG lines | Rewrapped |
+
+## Round 9
+Final check after the exception was dropped; see the end of this file.
 
 ## Evidence
-- e2e 263/0 on bash 5 and `/bin/bash` 3.2.
+- e2e 265/0 on bash 5 and `/bin/bash` 3.2.
 - Every probe from the review rounds (179 commands: `probe*.sh`, `rv*.sh`, `r7*.sh`), run with main's guard and this
   branch's: the only command main blocks that is now allowed is `git checkout -B src/a.js`, which
   creates a branch and writes no file.
