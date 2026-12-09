@@ -117,6 +117,7 @@ t "bash: cd, then git restore --source of such a folder" 2 "$(gbash "cd $R && gi
 t "bash: cd, then git checkout HEAD of such a folder" 2 "$(gbash "cd $R && git checkout HEAD src")"
 t "bash: cd, then git checkout of a branch named like a folder" 2 "$(gbash "cd $R && git checkout src")"
 t "bash: cd, then git checkout of a branch still allowed" 0 "$(gbash "cd docs && git checkout main")"
+git -C "$R" branch -D src docs >/dev/null 2>&1
 t "bash: git's %cd format isn't a cd" 0 "$(gbash "git log -1 --format=%cd > docs/x.md")"
 t "bash: no cd: a doc still allowed" 0 "$(gbash 'echo x > docs/notes.md')"
 t "bash: cd in quoted text doesn't count" 0 "$(gbash 'git commit -m "cd fix" > /dev/null; echo x >> docs/n.md')"
@@ -173,6 +174,7 @@ t "bash guard open" 0 "$(gbash 'echo y > src/a.js')"
 t "bash: cd, then a relative write allowed once code may change" 0 "$(gbash 'cd docs && echo y > ../src/a.js')"
 t "bash: cd, then work.md still refused once code may change" 2 "$(gbash "cd $R && echo 'phase: done' >> docs/work/F-1/work.md")"
 t "bash: cd, then sed -i on work.md still refused" 2 "$(gbash "cd $R; sed -i '' 's/a/b/' docs/work/F-1/work.md")"
+t "bash: cd, then a name ending in work.md is just a file" 0 "$(gbash "cd docs && echo x >> architecture/network.md")"
 ho F-1; t "stop ok" 0 "$(stopc)"
 for d in review security qa release; do touch docs/work/F-1/$d.md; done
 t "advance --to qa" qa "$(O advance F-1 --to qa >/dev/null; ph F-1)"

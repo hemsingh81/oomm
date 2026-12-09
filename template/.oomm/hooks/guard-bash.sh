@@ -74,7 +74,7 @@ emit() {   # emit TARGET AFTER_CD
   case "$1" in
     __ANY__ | /*) echo "$1" ;;
     "'_Q_'" | '"_Q_"') echo "__ANY__" ;;
-    *work.md) if $2; then echo "__WORKMD_CD__"; else echo "$1"; fi ;;   # still refused in every phase
+    work.md | */work.md) if $2; then echo "__WORKMD_CD__"; else echo "$1"; fi ;;   # still refused in every phase
     *) if $2; then echo "__ANY_CD__"; else echo "$1"; fi ;;
   esac
 }

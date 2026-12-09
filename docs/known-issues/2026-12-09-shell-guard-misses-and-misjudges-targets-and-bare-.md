@@ -30,6 +30,10 @@ Found during the review of `docs/work/2026-12-09-guard-cd-paths/`. All three are
    (`x=c; $x"d" docs`, `$(printf c)d docs`, `${1}d docs`, ANSI-C quoting such as `$'\x63d' docs`) aren't recognised as a `cd`, so later relative writes are judged
    in the starting folder. Writes inside `eval` strings aren't seen either. Parsing these is out of reach
    for a guard rail.
+6. **`work.md` replaced through a folder.** `cp /tmp/work.md docs/work/<id>/`, `mv /tmp/work.md
+   docs/work/<id>` and `git checkout -- docs/work/<id>` are judged by the folder, not the `work.md` inside
+   it, so while code may change they can overwrite an item's records from the shell (found in review of
+   2026-12-09-guard-cd-paths, round 10; on main too).
 
 ## Who is affected, and how badly
 Items 1, 2, 4 and 5 are narrow ways past the guard. The git pre-commit hook and the PR check still catch the change.

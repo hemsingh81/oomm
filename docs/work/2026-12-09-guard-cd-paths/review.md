@@ -1,11 +1,11 @@
 # Review: Shell guard and cd
 
 Reviewer: `reviewer` subagent (independent; each round started fresh, given only the work item and
-`main`), on 2026-12-09. Ten rounds.
+`main`), on 2026-12-09. Eleven rounds.
 
-**Final verdict:** round 10 below. The plan's history: revision 1 (follow each `cd`) went through
+**Final verdict:** round 11 below. The plan's history: revision 1 (follow each `cd`) went through
 rounds 1–4. Each round found new ways past the guard, so Hem chose revision 2 ("never follow cd"), which
-rounds 5–10 cover.
+rounds 5–11 cover.
 
 ## Rounds on revision 1 (follow the cd)
 | Round | Main findings | Resolution |
@@ -60,14 +60,24 @@ rounds 5–10 cover.
 | 3 | nit | `%cd` (git's date format) counted as a `cd` | `%` before `cd` no longer counts; e2e case |
 | 4 | nit | ANSI-C quoting (`$'\x63d'`) hides a `cd` (already on main) | Added to the open guard known issue, item 5 |
 
-## Round 10
-Final check of the round 9 fixes; see the end of this file.
+## Round 10 (revision 2): approve
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | should-fix | `*work.md` also matched `network.md`, `homework.md` after a cd | Pattern is `work.md \| */work.md`; e2e case |
+| 2 | should-fix | Plan item 3 describes the pre-round-9 ref skip; round 9 made it stricter and added the `work.md` refusal after a cd | Recorded in *Context and decisions* of `work.md`; raised with Hem at the release approval |
+| 3 | nit | New blocks not in the CHANGELOG (name that is also a file or folder; branch only in another repository) | CHANGELOG reworded |
+| 4 | nit | Evidence missed `git checkout -s x` / `git restore -s x` (newly allowed; neither writes a file) | Evidence below |
+| 5 | nit | e2e left branches `src` and `docs` in the shared fixture | Deleted after use |
+| – | outside | `cp`/`mv` into a work item folder and `git checkout -- docs/work/<id>` can replace `work.md` (on main too) | Added to the open guard known issue |
+
+## Round 11
+Final check of the round 10 fixes; see the end of this file.
 
 ## Evidence
-- e2e 273/0 on bash 5 and `/bin/bash` 3.2.
+- e2e 274/0 on `/bin/bash` 3.2 (the only bash on this machine; earlier "bash 5" notes in this file were wrong: both runs used 3.2). Bash 5 runs in CI on the pull request (ubuntu).
 - Every probe from the review rounds (225 commands: `probe*.sh`, `rv*.sh`, `r7*.sh`, `r8*.sh`; round 9's `rv9*.sh` use an item at implement and branches named like folders), run with main's guard and this
-  branch's: the only command main blocks that is now allowed is `git checkout -B src/a.js`, which
-  creates a branch and writes no file.
+  branch's: the only commands main blocks that are now allowed are `git checkout -B src/a.js`,
+  `git checkout -s src/a.js` and `git restore -s src/a.js`; none of them writes a file.
 - The only commands both main and this branch still allow are already recorded in the open guard known
   issue: `>|`, `~/..`, and a `cd` inside `eval`.
 - Against the round 6 guard, the only command now allowed that it blocked is `git log --format=%cd > docs/x.md`, which has no `cd`.
