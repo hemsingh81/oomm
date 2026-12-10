@@ -50,7 +50,7 @@ notify_line() {
 
 # notify_send HEADING LINES_JSON DRY: post to every webhook set (or print, with DRY=true)
 notify_send() {
-  local heading=$1 lines=$2 dry=$3 t url payload code rc=0
+  local heading=$1 lines=$2 dry=$3 t url esc payload code rc=0
   local repo; repo=$(notify_repo_url)
   if [ "$(jq length <<<"$lines")" = 0 ]; then echo "notify: nothing to report."; return 0; fi
   if $dry; then
@@ -78,8 +78,8 @@ notify_send() {
                   + (if (.people | length) > 0 then " (" + (.people | map(.name) | join(", ")) + ")" else "" end))}))}}]}' <<<"$lines") ;;
     esac
     # The address is the secret: give it to curl on standard input (-K -), never as an argument.
-    url=$(printf '%s' "$url" | sed 's/[\\"]/\\&/g')
-    code=$(printf 'url = "%s"\n' "$url" | curl -sS -K - -m 15 -o /dev/null -w '%{http_code}' \
+    esc=$(printf '%s' "$url" | sed 's/[\\"]/\\&/g')
+    code=$(printf 'url = "%s"\n' "$esc" | curl -sS -K - -m 15 -o /dev/null -w '%{http_code}' \
       -H 'Content-Type: application/json' --data "$payload" 2>/dev/null) || code=000
     case $code in
       2*) echo "notify: posted to $t ($(jq length <<<"$lines") item(s))." ;;

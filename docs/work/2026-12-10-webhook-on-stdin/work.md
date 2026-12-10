@@ -3,7 +3,7 @@ id: 2026-12-10-webhook-on-stdin
 title: Slack and Teams webhook address is passed on the curl command line
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-10-webhook-on-stdin
-phase: implement   # one of the tier's phases, or done
+phase: review   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -42,8 +42,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase implement since 2026-12-10. Last: Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan".
-- **Next step:** Implemented (notify.sh sends the address with `curl -K -`; reports 44/0; the new check failed before the fix). Review (reviewer subagent), QA, release approval.
+- **State:** Phase review since 2026-12-10. Last: notify.sh sends the address via curl -K -; reports 44/0 (new check failed before the fix).
+- **Next step:** Reviewer subagent is reviewing; record review.md and fix findings, then QA (qa.md), release.md, and Hem's release approval; PR, merge on Hem's yes.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 

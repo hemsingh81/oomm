@@ -72,7 +72,7 @@ mkdir -p "$W/bin"
 cat >"$W/bin/curl" <<EOF
 #!/usr/bin/env bash
 printf '%s\n' "\$*" >>"$W/args"
-while [ \$# -gt 0 ]; do case "\$1" in --data) printf '%s\n' "\$2" >>"$W/posted"; shift 2 ;; -K) [ "\$2" = - ] && sed -n 's/^url = "\(.*\)"\$/\1/p' >>"$W/urls"; shift 2 ;; *) shift ;; esac; done
+while [ \$# -gt 0 ]; do case "\$1" in --data) printf '%s\n' "\$2" >>"$W/posted"; shift 2 ;; -K) [ "\$2" = - ] && tee -a "$W/config" | sed -n 's/^url = "\(.*\)"\$/\1/p' >>"$W/urls"; shift 2 ;; *) shift ;; esac; done
 printf '%s' "\${FAKE_HTTP:-200}"
 EOF
 chmod +x "$W/bin/curl"
@@ -84,6 +84,8 @@ t "notify: no webhook, nothing posted" 1 "$($B .oomm/oomm.sh notify digest | gre
 OOMM_SLACK_WEBHOOK=https://hooks.example/s OOMM_TEAMS_WEBHOOK=https://teams.example/t $B .oomm/oomm.sh notify item B-1 >/dev/null
 t "notify: both posted" "https://hooks.example/s https://teams.example/t" "$(tr '\n' ' ' <"$W/urls" | sed 's/ $//')"
 t "notify: webhook address not in curl's arguments" 0 "$(grep -c 'example/' "$W/args")"
+OOMM_SLACK_WEBHOOK='https://hooks.example/a"b\c' $B .oomm/oomm.sh notify test >/dev/null
+t "notify: quotes and backslashes escaped for curl" 'url = "https://hooks.example/a\"b\\c"' "$(tail -1 "$W/config")"
 t "notify: slack mentions" 1 "$(head -1 "$W/posted" | jq -r .text | grep -c '<@U2>')"
 t "notify: teams card" AdaptiveCard "$(sed -n 2p "$W/posted" | jq -r '.attachments[0].content.type')"
 t "notify: no email in messages" 0 "$(grep -c '@x.io' "$W/posted")"
