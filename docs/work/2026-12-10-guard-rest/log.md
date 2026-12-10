@@ -1,0 +1,8 @@
+# Log: 2026-12-10-guard-rest
+
+Appended by `.oomm/oomm.sh`, never edited by hand. Git merges this file with the `union`
+driver (see `.gitattributes`), so rows added on different branches never conflict. Times are UTC.
+
+| When (UTC) | Phase | Note | Who |
+|------------|-------|------|-----|
+| 2026-12-10T17:21Z | requirement | Work item created (bug). | Hem Singh <hemsingh81@gmail.com> |

@@ -6,7 +6,7 @@ status: open              # open | workaround | fixed | wont-fix
 owner: Hem Singh <hemsingh81@gmail.com>
 created: 2026-12-09
 found_in: v1.2.8
-work_item: docs/work/2026-12-10-guard-gaps/
+work_item: docs/work/2026-12-10-guard-rest/
 sources: template/.oomm/hooks/guard-bash.sh
 ---
 
