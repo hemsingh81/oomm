@@ -2,7 +2,7 @@
 id: edit-guard-and-pr-check
 title: Edit guard and PR check
 owner: tech-lead
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-10
 sources: template/.oomm/lib.sh, template/.oomm/hooks/run.sh, template/.oomm/hooks/guard-edit.sh, template/.oomm/hooks/guard-bash.sh, template/.oomm/hooks/check-on-stop.sh, template/.oomm/githooks/pre-commit, template/.oomm/ci/oomm-pr-status.sh, template/.github/workflows/oomm.yml
 status: draft
 ---
@@ -60,9 +60,9 @@ sequenceDiagram
 |---|------|------|-------|
 | 1 | Generated hook configs send edit and shell tools to `run.sh <flavour> pre-tool` | `template/.oomm/tools.sh:116`, `:169-174`, `:196-204`, `:217-223` | One matcher list covers every tool's names |
 | 2 | `run.sh` classifies the tool and collects every path, including files named in a patch | `template/.oomm/hooks/run.sh:86-102`, `:123-142` | Unknown tool: allowed |
-| 3 | `guard-edit.sh`: `work.md` can't be created by hand, and new lines setting protected fields are refused | `template/.oomm/hooks/guard-edit.sh:25-49` | Then rule above (`:51-54`) |
-| 4 | `guard-bash.sh`: strips heredocs and quoted text, substitutes simple variables, finds write targets of `>`, `sed -i`, `tee`, `cp`, `mv`, `rm`, `touch`, `patch`, `git apply/checkout/restore/stash`; after a `cd`, `pushd` or `popd` anywhere in the command, every relative target counts as "any file" (the guard doesn't follow the `cd`; the block message asks for an absolute path) | `template/.oomm/hooks/guard-bash.sh:18-141` (`emit` `:72`) | Fast exit when nothing can write (`:63`) |
-| 5 | Shell targets: files outside the repository (temp dirs included) and git-ignored files allowed; `work.md` via shell refused (after a `cd` too); patch-like commands checked as "any code file" | `template/.oomm/hooks/guard-bash.sh:145-169` | |
+| 3 | `guard-edit.sh`: the path is resolved first (`physpath`, `in_root`: a symlinked spelling of the project, a symlink inside it, another letter case on a case-insensitive file system; a symlink is judged as itself and as its target). `work.md` (any letter case) can't be created by hand, and new lines setting protected fields are refused | `template/.oomm/hooks/guard-edit.sh:19-52`, `template/.oomm/lib.sh:507-555` | Then rule above (`:54-57`) |
+| 4 | `guard-bash.sh`: strips heredocs and quoted text, substitutes simple variables, rewrites `>\|`, `>!`, `>>\|`, `>>!` and `>&file` as plain redirects, finds write targets of `>`, `sed -i`, `tee`, `cp`, `mv`, `rm`, `touch`, `patch`, `git apply/checkout/restore/stash`. `~/…` and `$HOME/…` are the home folder (any file if the command could change `HOME`; `~user` any file). `cp`/`mv`/`install`/`ln` into a folder write `<folder>/<name>` (`-t` too; a copied folder's contents make the folder itself a target), and `mv`'s sources are targets. `git checkout`/`restore` operands are paths whether or not they exist (patterns: the repository folder), except checkout's first operand when it names a branch or commit, which is the source. After a `cd`, `pushd` or `popd` anywhere in the command, every relative target counts as "any file" (the guard doesn't follow the `cd`; the block message asks for an absolute path), or is refused in every phase when its name could be a `work.md` | `template/.oomm/hooks/guard-bash.sh:22-243` (`emit` `:90`, `is_rev` `:112`) | Fast exit when nothing can write (`:67`) |
+| 5 | Shell targets, each resolved like the edit guard's: files outside the repository (temp dirs, the home folder) and git-ignored files allowed; `work.md` in any letter case refused (after a `cd` too); a folder is judged by what it holds: the repository folder (or one containing it) counts as code, a folder holding work items (`docs`, `docs/work`, `docs/work/<id>`) is refused in every phase except a `git checkout`/`restore` that changes no uncommitted `work.md`, any other folder as a file inside it. A glob (braces read as `*`) is also judged by the existing paths it matches (any letter case) that could be refused; with `**`, its literal folder is a target too. Patch-like commands checked as "any code file" | `template/.oomm/hooks/guard-bash.sh:244-356` (`judge_folder` `:260`, `judge` `:292`, `judge_glob` `:312`) | |
 | 6 | Verdict in each tool's format: exit 2, or JSON deny for Copilot, Cursor, Antigravity | `template/.oomm/hooks/run.sh:32-48` | |
 | 7 | Stop hook keeps the assistant going while records are inconsistent | `template/.oomm/hooks/run.sh:143-147`, `template/.oomm/hooks/check-on-stop.sh:18-66` | |
 | 8 | `oomm.sh setup` installs the git hook per clone (`core.hooksPath = .oomm/githooks`) | `template/.oomm/tools.sh:499-507` | Another hooks manager: prints the line to add |
@@ -82,7 +82,7 @@ sequenceDiagram
 | What fails | What happens | What the user sees |
 |------------|--------------|--------------------|
 | `jq` missing | Tool hooks and pre-commit allow, with a message | "Oomm hooks need jq …" (`run.sh:24`); pre-commit skipped (`pre-commit:10`) |
-| Input or command can't be parsed | Allowed: guard rail, not a sandbox | Nothing (`run.sh:19`, `guard-bash.sh:5-7`) |
+| Input or command can't be parsed | Allowed: guard rail, not a sandbox | Nothing (`run.sh:19`, `guard-bash.sh:9-11`) |
 | `git commit --no-verify` | Hook skipped | The PR check still applies the same rules (`pre-commit:4`, `:69`) |
 | Comment can't be posted (fork PR, read-only token) | Check result still set by exit code | "(couldn't comment; forks get a read-only token)" (`oomm-pr-status.sh:317`) |
 | Base branch can't be compared | Check fails | "Can't compare with origin/… (check out with fetch-depth: 0)" (`oomm-pr-status.sh:23-25`) |

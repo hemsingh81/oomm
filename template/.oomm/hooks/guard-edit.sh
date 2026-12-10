@@ -17,38 +17,43 @@ input=$(cat)
 path=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$input")
 [ -n "$path" ] || exit 0
 case "$path" in /*) ;; *) path="$ROOT/$path" ;; esac
-path=$(normpath "$path")
-case "$path" in "$ROOT"/*) ;; *) exit 0 ;; esac   # outside the project: not ours to police
-
-rel=$(relpath "$path")
-
-# ---- rule 2: records that only the engine writes
+# Judge where the file really is (lib.sh physpath): a symlinked spelling of the project, a symlink inside
+# it, or another letter case on a case-insensitive file system is the same file. A symlink is judged both
+# as itself and as where it points.
+root_phys
 PROTECTED='^[[:space:]]*(phase|tier|retiered_by|[a-z_]+_approved|[a-z_]+_approved_by|expedited|expedite_confirmed_by)[[:space:]]*:'
-if grep -Eq '^docs/work/[^/]+/work\.md$' <<<"$rel"; then
-  if [ ! -f "$path" ]; then
-    block "Blocked: work items are created with .oomm/oomm.sh new <id> <tier> \"<title>\" (oomm-intake), not by writing $rel."
-  fi
-  # Everything the edit would write: replacement text, whole-file content, multi-edits, added patch lines.
-  new_text=$(jq -r '.tool_input | [
-      .new_string, .new_str, .content, .file_text, .Content, .Replacement, .ReplacementContent, .CodeContent,
-      ((.edits // [])[]? | .new_string? // empty)
-    ] | map(select(type == "string")) | .[]' <<<"$input" 2>/dev/null)
-  patch_lines=$(jq -r '.tool_input | .. | strings' <<<"$input" 2>/dev/null | grep -E '^\+[^+]' | sed 's/^+//')
-  bad=""
-  while IFS= read -r line; do
-    [ -n "$line" ] || continue
-    trimmed=$(printf '%s' "$line" | sed -E 's/[[:space:]]+$//')
-    grep -qxF -- "$trimmed" <(sed -E 's/[[:space:]]+$//' "$path") || bad+="  $trimmed"$'\n'
-  done < <(printf '%s\n%s\n' "$new_text" "$patch_lines" | grep -E "$PROTECTED")
-  if [ -n "$bad" ]; then
-    block "Blocked: $rel would change a phase, tier, approval or expedite record by hand:
+while IFS= read -r phys; do
+  rel=$(in_root "$phys") || continue   # outside the project: not ours to police
+  [ -n "$rel" ] || continue
+
+  # ---- rule 2: records that only the engine writes (work.md in any letter case)
+  if is_workmd "$rel"; then
+    if [ ! -f "$phys" ]; then
+      block "Blocked: work items are created with .oomm/oomm.sh new <id> <tier> \"<title>\" (oomm-intake), not by writing $rel."
+    fi
+    # Everything the edit would write: replacement text, whole-file content, multi-edits, added patch lines.
+    new_text=$(jq -r '.tool_input | [
+        .new_string, .new_str, .content, .file_text, .Content, .Replacement, .ReplacementContent, .CodeContent,
+        ((.edits // [])[]? | .new_string? // empty)
+      ] | map(select(type == "string")) | .[]' <<<"$input" 2>/dev/null)
+    patch_lines=$(jq -r '.tool_input | .. | strings' <<<"$input" 2>/dev/null | grep -E '^\+[^+]' | sed 's/^+//')
+    bad=""
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      trimmed=$(printf '%s' "$line" | sed -E 's/[[:space:]]+$//')
+      grep -qxF -- "$trimmed" <(sed -E 's/[[:space:]]+$//' "$phys") || bad+="  $trimmed"$'\n'
+    done < <(printf '%s\n%s\n' "$new_text" "$patch_lines" | grep -E "$PROTECTED")
+    if [ -n "$bad" ]; then
+      block "Blocked: $rel would change a phase, tier, approval or expedite record by hand:
 $bad
 These change only through .oomm/oomm.sh (advance, approve --quote, reset, retier, expedite, confirm-expedite),
 which check the order of phases and the approver's role. Edit the other parts of work.md freely."
+    fi
   fi
-fi
 
-# ---- rule 1: code needs a work item that allows the change
-why=$(edit_allowed "$rel") && exit 0
-block "Blocked: $rel can't be changed yet on branch '$(current_branch)'.
+  # ---- rule 1: code needs a work item that allows the change
+  why=$(edit_allowed "$rel") && continue
+  block "Blocked: $rel can't be changed yet on branch '$(current_branch)'.
 $why"
+done < <(physpath "$path")
+exit 0

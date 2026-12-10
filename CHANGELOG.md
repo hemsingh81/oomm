@@ -15,7 +15,36 @@ review the diff and commit it. A release that needs you to do something says so 
   exists only in another repository), a `work.md` is still refused after a `cd`, and commands after shell
   keywords (`if`, `then`, `else`, `do`, `while`, `{`, `!`, `time` and the like) are now checked too.
   Code in a repository that lives in a temp folder (`/tmp`, `$TMPDIR`) is no longer mistaken for a temp file
-  (when the path is written the way the repository is; symlinked spellings are a known issue).
+  (any spelling of its path counts: see the next entry).
+- **Fix: more ways past the shell guard, and two wrong blocks.** The shell guard now judges the file the
+  shell will really write:
+  - **Redirects:** `>|`, `>&file` and zsh's `>!`, `>>|` and `>>!` are seen (`>&2`, `2>&1` and `>&-` are
+    not files).
+  - **The home folder:** `~/…`, `$HOME/…` and `${HOME}/…` are the home folder, so writing there is no
+    longer blocked, and `~/../…` back into the repository is judged as the repository. If the command
+    could change `HOME`, or for `~user`, the target counts as "could be any file".
+  - **Paths are resolved:** a symlink inside the repository, the repository written through a symlink
+    (`/tmp/…` for `/private/tmp/…`), in another letter case on a case-insensitive file system, or
+    opened through a symlinked folder (`$PWD`, `OOMM_ROOT`) is judged as the file it reaches. The edit
+    guard does the same.
+  - **Folders are judged by what they hold:** `git checkout -- docs` and `git restore docs` are allowed;
+    `git checkout -- .`, `rm -rf <the repository>` and other writes to the repository folder count as
+    code. A folder holding work items' records can't be removed or replaced from the shell in any phase
+    (`rm -rf docs/work/<id>`, `mv` it away, `cp -R x/ docs/work/<id>`), and `git checkout`/`git restore`
+    of one is refused while a `work.md` in it has uncommitted changes (it would undo `oomm.sh`'s record).
+  - **`cp`, `mv`, `install`, `ln`:** a copy into a folder is judged as `<folder>/<name>` (`cp x
+    docs/work/<id>/` with `x` named `work.md` is refused, `cp notes.md docs/` is allowed), `-t` names the
+    folder, and `mv` also removes its sources (`mv src/a.js /tmp/` counts as changing code).
+  - **`git checkout`/`git restore` operands** are paths whether or not they exist (a deleted file, a
+    glob); a pattern counts as the repository folder. A branch or commit (local, or on a remote) stays
+    allowed.
+  - **Case and globs:** `WORK.md` is refused like `work.md`, and a glob or brace list is also judged by the
+    files it matches (`docs/work/<id>/w*`, `docs/**/work.md`). After a `cd`, a relative name that could be
+    a `work.md` (`WORK.md`, `w*`, `*`) is refused in every phase; write an absolute path instead.
+
+  New wrong blocks, each a retry: `git checkout -- docs` while an `oomm.sh` record is uncommitted, `rm` of
+  a symlink to code, `touch` on an item folder, and `cd build && rm -rf *`. A `cd` hidden in `eval`, a
+  backtick or a function is still a known issue.
 
 ## v1.2.8 (2026-12-09)
 

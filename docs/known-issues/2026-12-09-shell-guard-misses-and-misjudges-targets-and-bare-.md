@@ -1,60 +1,68 @@
 ---
 id: 2026-12-09-shell-guard-misses-and-misjudges-targets-and-bare-
-title: Shell guard misses the clobber redirect and misjudges home-folder targets and folder checkouts
+title: Shell guard can't see a cd or a path made inside eval, a function or the same command
 severity: low
 status: open              # open | workaround | fixed | wont-fix
 owner: Hem Singh <hemsingh81@gmail.com>
 created: 2026-12-09
 found_in: v1.2.8
-work_item:                # docs/work/<id>/ once someone picks it up
+work_item: docs/work/2026-12-10-guard-gaps/
 sources: template/.oomm/hooks/guard-bash.sh
 ---
 
-# Known issue: Shell guard misses the clobber redirect and misjudges home-folder targets and folder checkouts
+# Known issue: Shell guard can't see a cd or a path made inside eval, a function or the same command
 
 ## What happens
-Found during the review of `docs/work/2026-12-09-guard-cd-paths/`. All of these are already on `main` (v1.2.8):
-1. **`>|` is not seen.** The redirect pattern in `list_targets` doesn't match the clobber form, so
-   `echo x >| src/a.js` is let through where code is blocked.
-2. **`~` targets aren't expanded.** `emit` passes `~/x.js` through, and the main loop then treats it as
-   relative (`$PWD/~/x.js`). A write to the home folder is blocked as if it were code here (a wrong
-   block). Worse, `normpath` cancels the `~` against a following `..`. So
-   `echo x > ~/../../<path of the repository without its leading />/src/a.js` is judged as outside the
-   repository and allowed, though the shell writes `<repo>/src/a.js`.
-3. **A bare folder in `git checkout -- docs` is blocked.** The folder name is judged as a code file.
-4. **`git checkout -- .` at the repository root is let through.** `.` normalises to the root itself,
-   which fails the "inside the repository" match in the main loop, so every uncommitted code change can
-   be discarded where code is blocked.
+Found during the review of `docs/work/2026-12-09-guard-cd-paths/`. The list was eight items on `main`
+(v1.2.8); `docs/work/2026-12-10-guard-gaps/` fixed items 1–4 and 6–8. What's left (item 5 and what that
+work found it couldn't reach) is still open:
+
 5. **A `cd` the guard can't see.** `eval 'cd docs'`, a backtick that prints `cd`, a shell function that
    changes folder (such as zoxide's `z`), or a `cd` built at run time from a variable or an expansion
    (`x=c; $x"d" docs`, `$(printf c)d docs`, `${1}d docs`, ANSI-C quoting such as `$'\x63d' docs`) aren't
    recognised as a `cd`, so later relative writes are judged in the starting folder. Writes inside `eval`
    strings aren't seen either. Parsing these is out of reach for a guard rail.
-6. **`work.md` replaced through a folder.** `cp /tmp/work.md docs/work/<id>/`, `mv /tmp/work.md
-   docs/work/<id>` and `git checkout -- docs/work/<id>` are judged by the folder, not the `work.md` inside
-   it. A `docs/` folder is always editable, so in every phase they can overwrite an item's records from
-   the shell (found in review of 2026-12-09-guard-cd-paths, round 10).
-7. **Case and globs on macOS.** On a case-insensitive file system, `echo x >> docs/work/<id>/WORK.md`
-   or the glob `docs/work/<id>/work.m*` reaches `work.md` without matching the refusal.
-8. **A symlinked spelling of the repository path.** "Inside the repository" compares text, so a target
-   written through a symlink (`/tmp/…` when the repository is `/private/tmp/…`, or the reverse; any
-   repository behind a symlink) is judged as outside it and allowed (found in review of
-   2026-12-09-guard-cd-paths, round 13).
+9. **A symlink or folder made earlier in the same command.** `ln -s <repo> /tmp/l && echo x >
+   /tmp/l/src/a.js`: the guard looks at the file system before the command runs, so `/tmp/l` isn't a
+   symlink yet and the target is judged as outside the repository. Same class as item 5.
+10. **Folder forms after a `cd`.** `cd docs/work && rm -rf F-1` is a relative target after a `cd`, so it
+    counts as "could be any file": refused while code may not change, allowed once it may (Hem chose to
+    record this rather than refuse every relative recursive target after a `cd`). A relative name after a
+    `cd` that could be a `work.md` (`WORK.md`, `w*`, `*`) is refused in every phase.
+11. **Commands that change files without naming them.** `git apply`, `patch` and `git stash pop` count
+    as "could be any file", so once code may change they can also change a `work.md`. `git rm`, `git
+    clean`, `git reset --hard` and `git mv` aren't parsed at all (they can remove code or an item folder).
+12. **zsh glob syntax beyond `* ? [ ] { }` and `**`** (qualifiers, `EXTENDED_GLOB`). `(` and `)` already
+    split the word, so `work.md(.)` and `(#i)WORK.md` are still seen as `work.md`.
+
+### Fixed by docs/work/2026-12-10-guard-gaps/
+1. `>|`, `>&file` and zsh's `>!`, `>>|`, `>>!` are read as redirects (the command was split at `|` and
+   `&` before the redirect pattern ran).
+2. `~/…`, `$HOME/…` and `${HOME}/…` are the home folder (writes there are allowed; `~/../…` back into the
+   repository is judged as the repository); `~user`, or a command that could change `HOME`, is any file.
+3. `git checkout -- docs` and `git restore docs` are allowed (a folder is judged by what it holds).
+4. `git checkout -- .`, `rm -rf <the repository>` and other writes to the repository folder count as code;
+   `git checkout`/`restore` operands are paths whether or not they exist (globs, deleted files).
+6. `work.md` replaced or removed through a folder (`cp`/`mv` into `docs/work/<id>`, `cp -t`, `cp -R x/`,
+   `rm -rf` or `mv` of the item folder) is refused in every phase; `git checkout`/`restore` of a folder is
+   refused while a `work.md` in it has uncommitted changes. `mv`'s sources are judged too.
+7. `WORK.md` (any letter case) and globs or brace lists that match a `work.md` are refused.
+8. Paths are resolved before "inside the repository" is decided: a symlinked spelling of the repository,
+   a symlink inside it, another letter case on a case-insensitive file system, and a project opened
+   through a symlink (`$PWD` or `OOMM_ROOT`). The edit guard does the same.
 
 ## Who is affected, and how badly
-Items 1, 2, 4, 5, 6, 7 and 8 are narrow ways past the guard; 6 and 7 can rewrite a work item's records. The
-git pre-commit hook and the PR check still catch hand approvals and tier changes, not every record edit.
-Items 2 (home folder) and 3 are also wrong blocks; they cost a retry.
+Narrow ways past the guard, each needing a deliberately unusual command. The git pre-commit hook and the
+PR check still catch hand approvals and tier changes, not every record edit.
 
 ## How to reproduce
-Feed each command to `.oomm/hooks/guard-bash.sh` on a branch with no work item: 1 and 4 exit 0, and
-2 and 3 exit 2. For 5 to 7, the commands above exit 0 where the plain form is refused.
+Feed each command to `.oomm/hooks/guard-bash.sh` on a branch with no work item: `eval 'cd docs'; echo x >
+../src/a.js` exits 0 where `cd docs; echo x > ../src/a.js` exits 2.
 
 ## Workaround
-For 2, write the absolute home path. For 3, name the files rather than the folder.
+None needed for normal use; AGENTS.md forbids working around the guard.
 
 ## Cause (if known)
-1. The pattern `[0-9]?>>?` has no `|` alternative.
-2. Leading `~` is never expanded to `$HOME` before `normpath`.
-3. Folders aren't told apart from files before `edit_allowed`.
-4. The match `"$ROOT"/*` leaves out the root itself.
+5 and 9: the guard parses the command text and looks at the file system before the command runs; it
+doesn't run the shell. 10: a relative path after a `cd` can't be placed. 11: these commands don't name
+the files they change.

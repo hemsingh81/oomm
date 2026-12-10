@@ -39,12 +39,13 @@ expedite_confirmed_by:
 |------|---------------------|-----|--------|
 | 2026-12-10 | Fix the open known issues one item each ("work on known iusses first and fix them"); this item covers the guard known issue's items 1–4 and 6–8; item 5 (a cd hidden in eval or built by expansion) stays a known issue. | Hem Singh | chat |
 | 2026-12-10 | Plan questions: fix the edit guard too ("Yes, same item"); include the extra forms found in the same code ("Include them"); after a cd refuse relative targets that could be a work.md ("Refuse it"); refuse removing or moving a work item folder in every phase ("Yes, refuse"). | Hem Singh | chat |
+| 2026-12-10 | Implementation departures from plan.md: (1) a `git checkout` operand that names a branch existing only on a remote (`refs/remotes/*/<name>`) counts as a branch, since git creates it from there (else a new wrong block); (2) the after-a-cd `work.md` message is reworded; (3) helpers added at the end of `lib.sh` so existing line references don't move. To be raised with Hem at the release approval. | Claude (AI) | implementation |
 
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase implement since 2026-12-10. Last: Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan".
-- **Next step:** <fill in before stopping>
+- **State:** Implemented test-first: e2e 277 → 337, all 45 new "now blocked" cases fail on main's guard; full suite passed on bash 3.2; perf within +20 ms per write.
+- **Next step:** Review (reviewer subagent), QA, release approval; merge main (webhook fix) in before the PR.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 

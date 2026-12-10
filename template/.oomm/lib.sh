@@ -499,3 +499,57 @@ edit_allowed() {
   printf '%s' "$reasons"
   return 1
 }
+
+# ---------- where a path really is (shared by guard-edit.sh and guard-bash.sh) ----------
+# physpath ABS -> where ABS really is, as the kernel resolves it: the longest leading part that exists as a
+# folder is resolved with cd -P (symlinked folders, then ..), the rest is kept as written (normalised). If
+# ABS is itself a symlink, prints the link and then where it points (up to 8 links), one per line: a write
+# through it lands on the target, while rm and mv replace the link itself.
+_physdir() {
+  local head=$1 tail="" phys
+  while [ -n "$head" ] && [ ! -d "$head" ]; do tail=${head##*/}${tail:+/$tail}; head=${head%/*}; done
+  [ -n "$head" ] || head=/
+  phys=$(CDPATH='' cd -P -- "$head" 2>/dev/null && pwd -P) || phys=$head
+  if [ -n "$tail" ]; then normpath "$phys/$tail"; else echo "$phys"; fi
+}
+physpath() {
+  local p=$1 n=0 parent base t
+  while :; do
+    base=${p##*/}
+    case "$base" in "" | . | ..) _physdir "$p"; return 0 ;; esac
+    parent=${p%/*}; parent=$(_physdir "${parent:-/}")
+    p="${parent%/}/$base"
+    echo "$p"
+    { [ -L "$p" ] && [ "$n" -lt 8 ]; } || return 0
+    t=$(readlink "$p") || return 0
+    case "$t" in /*) p=$t ;; *) p="${parent%/}/$t" ;; esac
+    n=$((n + 1))
+  done
+}
+# The project root's physical path. Set once by the caller (root_phys) before in_root / contains_root.
+ROOT_PHYS=""
+root_phys() { ROOT_PHYS=$(CDPATH='' cd -P -- "$ROOT" 2>/dev/null && pwd -P) || ROOT_PHYS=$ROOT; }
+# in_root PHYSPATH -> PHYSPATH relative to the project root ("" for the root itself), or returns 1 when it's
+# outside. A parent folder is the root if it is the same folder (-ef: same device and inode), so another
+# spelling of the root (a symlinked parent, another letter case on a case-insensitive file system) counts.
+in_root() {
+  local p=$1 rest=""
+  [ -n "$ROOT_PHYS" ] || root_phys
+  case "$p" in "$ROOT_PHYS") return 0 ;; "$ROOT_PHYS"/*) echo "${p#"$ROOT_PHYS"/}"; return 0 ;; esac
+  while [ -n "$p" ]; do
+    if [ "$p" -ef "$ROOT_PHYS" ]; then echo "$rest"; return 0; fi
+    rest=${p##*/}${rest:+/$rest}; p=${p%/*}
+  done
+  return 1
+}
+# contains_root PHYSPATH -> 0 if PHYSPATH is a folder that contains the project root
+contains_root() {
+  local a=$ROOT_PHYS
+  [ -d "$1" ] || return 1
+  [ -n "$a" ] || { root_phys; a=$ROOT_PHYS; }
+  case "$ROOT_PHYS/" in "${1%/}"/*) return 0 ;; esac
+  while [ -n "$a" ]; do [ "$a" -ef "$1" ] && return 0; a=${a%/*}; done
+  [ / -ef "$1" ]
+}
+# is_workmd RELPATH -> 0 if it names a work item's work.md (in any letter case)
+is_workmd() { grep -Eiq '^docs/work/[^/]+/work\.md$' <<<"$1"; }
