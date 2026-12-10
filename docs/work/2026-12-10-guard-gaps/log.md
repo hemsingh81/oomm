@@ -19,3 +19,4 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-10T14:14Z | review | Review round 6: approve. Next: qa. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T14:14Z | qa | QA re-run after round 6: e2e 391/0; verdict stands. Next: release. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T14:14Z | release | Waiting on: Hem Singh: approve release (again, after the shellcheck reset), once PR #31 CI is green | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T14:17Z | release | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the release". Next: done. | Hem Singh <hemsingh81@gmail.com> |
