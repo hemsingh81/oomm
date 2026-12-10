@@ -90,4 +90,16 @@ U+0001 byte); no common docs or test command newly refused; e2e 391/0.
 | 5 | nit | Flow page line references `:24-27`, `:79` off | Fixed (`:21-24`, `:80`) |
 | 6 | nit | Kelvin e2e cases counted as passes when skipped | Noted in `test-strategy.md` |
 
-No code changed after this round; the review stands.
+No code changed after this round until CI shellcheck failed (round 6).
+
+## Round 6: approve (after CI shellcheck)
+After the release approval, CI on Ubuntu (shellcheck 0.11.0, not installed on this machine) failed with six warnings in
+`guard-bash.sh`. All six were false positives. The item was reset to implement, and `# shellcheck disable=…  # why`
+comments were added (140fab4). Only comments changed.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| 1 | blocking | Two SC2088 directives sat before a case branch, which ShellCheck rejects (SC1124) | Fixed: moved before the `case` (5e75364) |
+| 2 | nit | Handoff placeholder and commit names | Fixed |
+
+Re-check of `git diff HEAD~2 -- template/`: approve. `bash -n` passes, and e2e passes (391/0). CI decides the lint.

@@ -15,3 +15,7 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-10T11:57Z | release | Waiting on: Hem Singh: approve release | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T12:13Z | release | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the release". Next: done. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T14:12Z | implement | Reopened at 'implement': CI shellcheck (0.11.0, Ubuntu) failed with 6 warnings in guard-bash.sh; not run locally (no shellcheck here). Adding disable comments with reasons.. Approvals from here on were cleared. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T14:14Z | implement | Comment-only shellcheck directives; e2e 391/0. Next: review. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T14:14Z | review | Review round 6: approve. Next: qa. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T14:14Z | qa | QA re-run after round 6: e2e 391/0; verdict stands. Next: release. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T14:14Z | release | Waiting on: Hem Singh: approve release (again, after the shellcheck reset), once PR #31 CI is green | Hem Singh <hemsingh81@gmail.com> |

@@ -56,3 +56,8 @@ The `related` speed flake is the separate open known issue.
 ## Not verified
 bash 5, Linux/GNU tools and case-sensitive file systems (CI covers Ubuntu bash 5 and shellcheck); zsh itself;
 coverage (no command configured); the known issue's remaining items 5 and 9–18.
+
+## Re-run after round 6 (comment-only change)
+Changes 140fab4 and 5e75364 add only `# shellcheck disable` comments to `guard-bash.sh`. `bash tests/e2e.sh` at 140fab4:
+`e2e: PASS=391 FAIL=0`. The QA verdict above stands. The PR #31 CI run (Ubuntu, with shellcheck, and macOS) covers
+the lint and the full suite on bash 5.
