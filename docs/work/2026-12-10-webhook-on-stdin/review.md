@@ -15,5 +15,8 @@ Evidence: real curl 8.7.1 reads `url = "…"` from `-K -`, including `"`, `\`, `
 connection still gives `000`. `printf` is a builtin and `sed` reads stdin, so the address is in no
 process's arguments. The new argument check fails before the fix.
 
-## Round 2
-Check of the round 1 fixes; see below.
+## Round 2: approve
+All five round 1 nits fixed; `drift main` clean; reports 45/0. Two optional nits:
+- `test-strategy.md` cites `qa.md` before it exists: written in QA.
+- A newline in a webhook (or tracker token) would add a curl config line: logged as an improvement,
+  `docs/improvements/2026-12-10-reject-newlines-in-secrets-written-to-curl-k-confi.md` (both scripts).
