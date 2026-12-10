@@ -7,3 +7,4 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 |------------|-------|------|-----|
 | 2026-12-10T17:21Z | requirement | Work item created (bug). | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T17:49Z | requirement | Requirement written (author, with real repro runs). Next: plan. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T17:53Z | plan | Waiting on: Hem Singh: approve plan | Hem Singh <hemsingh81@gmail.com> |

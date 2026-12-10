@@ -424,6 +424,9 @@ test tier Q-1 (after `:364`).
   stash paths are batched here, plain targets still aren't.
 
 ## Questions
+**Answered by Hem Singh on 2026-12-10:** every recommendation accepted ("Accept all"): Q1 (a), Q2 (a), Q3 (b),
+Q4 (a), Q5 (a), Q6: take G1 and G5, record G2, G3, G4, G6 and G7 as known issues, Q7 (a), Q8 (a), Q9 (a).
+
 | # | Question | Options | Recommendation |
 |---|----------|---------|----------------|
 | Q1 | Item 5: a shell function, alias, `source` or `.` can change folder unseen. The decision says refuse; counting them as a `cd` closes the same rows (5.12–5.15). | (a) Count them as a `cd`: relative targets "any file", `work.md`-like names refused in every phase. (b) Refuse in every phase when the command also has a relative target (M3): `source .venv/bin/activate && python gen.py > docs/r.md` refused even at implement. (c) Refuse every command using one, in every phase. | (a): same protection as a visible `cd`, cost only while code is blocked. |
