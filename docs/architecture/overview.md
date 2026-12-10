@@ -1,7 +1,7 @@
 ---
 title: Architecture overview
 owner: tech-lead
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-10
 sources: install.sh, bin/oomm.js, template/.oomm/, template/.agents/skills/, template/.github/workflows/oomm.yml, template/AGENTS.md, .github/workflows/release.yml
 status: draft
 ---
@@ -47,7 +47,7 @@ flowchart LR
 | GitHub Releases | `install.sh` downloads `oomm-vX.Y.Z.tar.gz` and `SHA256SUMS` | `install.sh:34-78` |
 | npm | `npx oomm-ai-kit` runs the packaged `install.sh` | `bin/oomm.js:8-13`, `package.json:27-35` |
 | Trackers | REST over curl, credentials from env only, never blocks | `template/.oomm/tracker.sh:1-16` |
-| Slack / Teams | Incoming webhook POST from env `OOMM_SLACK_WEBHOOK` / `OOMM_TEAMS_WEBHOOK` | `template/.oomm/notify.sh:1-5`, `template/.oomm/notify.sh:52-88` |
+| Slack / Teams | Incoming webhook POST from env `OOMM_SLACK_WEBHOOK` / `OOMM_TEAMS_WEBHOOK` | `template/.oomm/notify.sh:1-5`, `template/.oomm/notify.sh:52-91` |
 
 ## Containers
 
@@ -96,7 +96,7 @@ flowchart TB
 | Tracker | bash + curl | Import tickets, comment and transition on phase changes | `template/.oomm/tracker.sh:1-459` |
 | Reports | bash + awk | `metrics` and `audit` from `log.md` rows across branches | `template/.oomm/reports.sh:1-191` |
 | Related | bash | Pages and past items sharing code with an item | `template/.oomm/related.sh:1-146` |
-| Notify | bash + curl | Slack / Teams digest and change posts | `template/.oomm/notify.sh:1-145` |
+| Notify | bash + curl | Slack / Teams digest and change posts | `template/.oomm/notify.sh:1-148` |
 | Init | bash | Terminal setup wizard from `init-questions.json` and `presets/` | `template/.oomm/init.sh:1-252` |
 | Tool hooks | bash | One adapter for every tool's hook format; prompt context, pre-tool guard, stop check | `template/.oomm/hooks/run.sh:1-152` |
 | Git hook | bash | Same rules on every commit | `template/.oomm/githooks/pre-commit:1-71` |
@@ -133,7 +133,7 @@ Technology:
   (`template/.oomm/lib.sh:93-105`); built-in defaults when it is missing or invalid
   (`template/.oomm/lib.sh:39-52`). Secrets only from the environment: tracker tokens
   (`template/.oomm/tracker.sh:9-14`, passed to curl on stdin `:134-147`) and webhooks
-  (`template/.oomm/notify.sh:3-4`). The dashboard strips email addresses
+  (`template/.oomm/notify.sh:3-4`, passed to curl on stdin `:80-83`). The dashboard strips email addresses
   (`template/.oomm/oomm.sh:664`). PR comment text is untrusted: passed via env and split into words
   only (`template/.github/workflows/oomm.yml:25-27`, `template/.oomm/ci/oomm-pr-command.sh:9`,
   `:32-35`); fork PRs are never written to (`template/.github/workflows/oomm.yml:140`).
