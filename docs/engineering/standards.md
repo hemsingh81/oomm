@@ -31,7 +31,7 @@ Project-specific:
   `lower()` (`lib.sh:57`); indexed arrays and `[[ ]]` are fine (`tests/shellcheck.sh:15-16`).
 - **Portable across BSD and GNU** `sed`, `date` and `grep` (CONTRIBUTING.md). Patterns in use: try the BSD
   form then the GNU one (`date -v… || date -d…`, `oomm.sh:25`; `date -j -f … || date -d …`, `lib.sh:84`);
-  in-place edits as `sed -i.bak … && rm` (`tests/lib.sh:24-25`); `sed -E` for extended regex.
+  in-place edits as `sed -i.bak … && rm` (`tests/lib.sh:27-28`); `sed -E` for extended regex.
 - **JSON only through `jq`.** Read config with `cfg` (`lib.sh:97`); build JSON with `jq -n --arg`
   (`tracker.sh:257`), never by string concatenation. `jq` and `git` are checked at start
   (`oomm.sh:14-15`).
@@ -53,7 +53,7 @@ Project-specific:
 - **Test first.** Write the test, watch it fail for the right reason, then make it pass. Every acceptance
   criterion has a test that would fail if it broke; every bug fix has a test that reproduced the bug.
 - **Deterministic.** No dependence on time, order, network or shared state. A timing check uses the
-  fastest of several runs (`tests/related.sh:111-118`).
+  fastest of several runs (`tests/related.sh:114-121`).
 - **Readable.** One behaviour per check; the check's name states the behaviour.
 - **Synthetic data only.**
 
@@ -61,11 +61,11 @@ Project-specific:
 - **Every change comes with tests** in `tests/*.sh` (CONTRIBUTING.md; "Tests with code",
   `template/AGENTS.md:166-167`). A suite sources `tests/lib.sh`, builds throwaway repositories with
   `new_repo`, records checks with `t "<behaviour>" <want> <got>` and ends with `finish <suite>`
-  (`tests/lib.sh:20-31`). A new suite is added to the loop in `tests/run-all.sh:8`.
+  (`tests/lib.sh:23-34`). A new suite is added to the loop in `tests/run-all.sh:8`.
 - **Run the engine as `$B …`** so `OOMM_TEST_BASH` applies (`tests/lib.sh:9`), and use `sedi` for in-place
-  edits (`tests/lib.sh:25`).
+  edits (`tests/lib.sh:28`).
 - **No network**: fake `curl` (`OOMM_CURL`, `tracker.sh:143`), `file://` release sources
-  (`tests/lib.sh:18`).
+  (`tests/lib.sh:21`).
 - **Before a pull request:** `bash tests/run-all.sh`, and on macOS also
   `OOMM_TEST_BASH=/bin/bash bash tests/run-all.sh` (CONTRIBUTING.md). Paste the real `PASS=n FAIL=n`
   lines as evidence (`template/AGENTS.md:166-167`).
@@ -154,7 +154,7 @@ Project-specific:
 Project-specific:
 - **Hooks run on every prompt and tool call**, so keep their work small. Work items on other branches come
   from a cache (`cache_file`, `oomm.sh:596`).
-- `oomm.sh related` stays under 2 seconds for 200 past items and 100 pages (`tests/related.sh:102-118`).
+- `oomm.sh related` stays under 2 seconds for 200 past items and 100 pages (`tests/related.sh:105-123`).
 - A slow or failing tracker is skipped for the rest of the command after one failure (`SETUP.md:308-310`).
 - Other performance targets: Unknown — ask tech-lead.
 
