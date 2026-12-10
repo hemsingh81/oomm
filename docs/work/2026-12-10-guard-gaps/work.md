@@ -44,10 +44,10 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Reopened at implement on 2026-12-10: CI shellcheck (0.11.0, Ubuntu) failed with 6 warnings in guard-bash.sh; not run locally (no shellcheck here). Adding disable comments with reasons..
-- **Next step:** <fill in before stopping>
+- **State:** Reopened at implement on 2026-12-10: CI shellcheck (0.11.0, Ubuntu) failed with 6 warnings in guard-bash.sh; not run locally (no shellcheck here). Adding disable comments with reasons.. Directives added in 140fab4 (comments only), pushed to PR #31.
+- **Next step:** Confirm the reviewer's round 6, local e2e and PR CI (shellcheck) are green; advance to review (record round 6 in review.md), qa (note the re-run), release; ask the owner to approve the release again; then merge PR #31 (owner said "Yes, merge it").
 - **Open questions:** none
-- **Watch out for:** nothing yet
+- **Watch out for:** shellcheck isn't installed locally: only CI confirms the directives silence all 6 warnings.
 
 The history (phase changes, approvals with the approver's words, resets) is in `log.md`, written by
 `oomm.sh`.

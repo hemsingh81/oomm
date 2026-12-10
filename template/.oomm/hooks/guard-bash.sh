@@ -110,9 +110,9 @@ emit() {   # emit TARGET AFTER_CD [KIND] -> "TARGET" or "TARGET<tab>KIND", with 
     if $2; then printf '__ANY_CD__%s\n' "$k"; else printf '__ANY__%s\n' "$k"; fi
     t=${t//"\$'_Q_'"/*} ;;
   esac
+  # shellcheck disable=SC2088  # matching the literal words ~/ and $HOME/ that the command carries
   case "$t" in
     '~' | '$HOME' | '${HOME}') if $HOME_OK; then t=$HOME; else t=__ANY__; fi ;;
-    # shellcheck disable=SC2088  # matching the literal words ~/ and $HOME/ that the command carries
     '~/'* | '$HOME/'* | '${HOME}/'*) if $HOME_OK; then t="${HOME%/}/${t#*/}"; else t=__ANY__; fi ;;
     '~+' | '~+/'*) if $2; then t=__ANY_CD__; else t="$PWD${t#\~+}"; fi ;;
     '~'*) if $2; then t=__ANY_CD__; else t=__ANY__; fi ;;
@@ -221,9 +221,9 @@ list_targets() {
         [ -n "$dest" ] || continue
         into=false; at=false; dx=$dest   # dx: where it is, with ~ and $HOME worked out, for the -d test
         if $HOME_OK; then
+          # shellcheck disable=SC2088  # matching the literal words ~/ and $HOME/ that the command carries
           case "$dest" in
             '~' | '$HOME' | '${HOME}') dx=$HOME ;;
-            # shellcheck disable=SC2088  # matching the literal words ~/ and $HOME/ that the command carries
             '~/'* | '$HOME/'* | '${HOME}/'*) dx="${HOME%/}/${dest#*/}" ;;
           esac
         fi
