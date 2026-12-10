@@ -54,6 +54,10 @@ work found it couldn't reach) is still open:
 18. **`..` inside a brace list the guard doesn't expand.** Past the 64-word budget a list is judged in its
     `*` form, which hides a `..` part: under a test item, `tee <64-word list> tests/{../src/a.js,x}` writes
     `src/a.js` (also on `main`). Fix: count an unexpanded list holding `..` or `/` as any file.
+19. **A redirect after `sed -i`'s files is read as a file.** `sed -i '' s/a/b/ docs/x.md 2>/dev/null`
+    names `2>/dev/null` as a target, which counts as code, so the command is refused wherever code may not
+    change (a wrong block; also on `main`). Workaround: leave the redirect out. Fix: drop redirection words
+    from `sed -i` operands.
 
 ### Fixed by docs/work/2026-12-10-guard-gaps/
 1. `>|`, `>&file` and zsh's `>!`, `>>|`, `>>!` are read as redirects (the command was split at `|` and
