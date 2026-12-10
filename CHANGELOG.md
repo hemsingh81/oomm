@@ -3,6 +3,20 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
+## Unreleased
+
+- **Fix: the shell guard and `cd`.** A file written after a `cd` in the same command (for example `cd
+  docs && echo x > ../src/a.js`) was judged as if the command hadn't moved, so a code file could slip
+  through. Now, once a command contains `cd`, `pushd` or `popd`, each relative file it writes counts as
+  "could be any file": blocked while code may not change, allowed once it may. Absolute paths are judged
+  as before, and the block message says to use one. This also blocks relative writes to `docs/` or
+  git-ignored files after a `cd` (`cd /path/of/repo && …` included) while code may not change. `git
+  checkout <branch>` after a `cd` stays allowed (unless a file or folder has that name, or the branch
+  exists only in another repository), a `work.md` is still refused after a `cd`, and commands after shell
+  keywords (`if`, `then`, `else`, `do`, `while`, `{`, `!`, `time` and the like) are now checked too.
+  Code in a repository that lives in a temp folder (`/tmp`, `$TMPDIR`) is no longer mistaken for a temp file
+  (when the path is written the way the repository is; symlinked spellings are a known issue).
+
 ## v1.2.8 (2026-12-09)
 
 - **Shorter AGENTS.md.** Every assistant reads `AGENTS.md` on every request, so it now holds only what

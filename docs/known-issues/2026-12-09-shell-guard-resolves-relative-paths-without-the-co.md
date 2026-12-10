@@ -2,11 +2,11 @@
 id: 2026-12-09-shell-guard-resolves-relative-paths-without-the-co
 title: Shell guard resolves relative paths without the command's earlier cd
 severity: medium
-status: open              # open | workaround | fixed | wont-fix
+status: fixed
 owner: Hem Singh <hemsingh81@gmail.com>
 created: 2026-12-09
 found_in: v1.2.8
-work_item:                # docs/work/<id>/ once someone picks it up
+work_item: docs/work/2026-12-09-guard-cd-paths/
 sources: template/.oomm/hooks/guard-bash.sh
 ---
 
@@ -41,3 +41,9 @@ Use absolute paths, or no `cd`, in commands that write files.
 The guard parses the command's write targets but keeps no track of `cd`. Possible fix: follow
 `cd <dir>` segments joined by `&&` or `;` when resolving later targets, and treat a `cd` the guard
 can't follow (one with variables or substitutions) as "any file" (`__ANY__`).
+
+## Fix
+Fixed by `docs/work/2026-12-09-guard-cd-paths/`. The guard doesn't try to follow a `cd`: once a command
+contains `cd`, `pushd` or `popd`, every relative write target counts as "could be any file". The wrong
+blocks described above stay, as before this fix, while code may not change; an absolute path avoids them.
+

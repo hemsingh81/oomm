@@ -62,14 +62,38 @@ done < <(printf '%s\n' "$scan" | grep -oE '(^|[;&|[:space:]])[A-Za-z_][A-Za-z0-9
 # Fast path: nothing here can write a file.
 grep -Eq '(>|(^|[;&|[:space:]])(sed|perl)[[:space:]].*-[a-z]*i|(^|[;&|[:space:](])(tee|cp|mv|rm|touch|truncate|patch|install|ln)[[:space:]]|git[[:space:]]+(apply|am|checkout|restore|stash))' <<<"$scan" || exit 0
 
+# A cd (or pushd, popd) anywhere in the command means the shell may no longer be where the command
+# started, and the guard can't tell where it is: the cd may not run, may fail, may run in a child process
+# (env cd) or may go somewhere else (CDPATH). So every relative target, ~ paths included (~+ is the
+# folder after the cd), is then judged as "could be any file" (__ANY_CD__: like __ANY__, with its own
+# message); absolute ones are judged as written. Spellings the shell reads as cd (\cd, c\d, cd'',
+# cd${IFS}x, {cd,x}) count too, and so does a cd to the folder the command already runs in. Not covered:
+# a cd inside eval, a backtick or a shell function, or one built by expansion ($x"d").
+emit() {   # emit TARGET AFTER_CD
+  [ -n "$1" ] || return 0
+  case "$1" in
+    __ANY__ | /*) echo "$1" ;;
+    "'_Q_'" | '"_Q_"') echo "__ANY__" ;;
+    work.md | */work.md) if $2; then echo "__WORKMD_CD__"; else echo "$1"; fi ;;   # still refused in every phase
+    *) if $2; then echo "__ANY_CD__"; else echo "$1"; fi ;;
+  esac
+}
 list_targets() {
+  local after_cd=false
+  # Spellings: join backslash-newlines, drop backslashes and empty quotes, then look for the word next
+  # to anything that isn't part of a name (cd${IFS}x, {cd,x}, ${x:-cd}, cd>/dev/null).
+  printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }' \
+    | sed -e 's/\\//g' -e "s/''//g" -e 's/""//g' \
+    | grep -Eq '(^|[^A-Za-z0-9_./%])(cd|pushd|popd)([^A-Za-z0-9_./-]|$)' && after_cd=true
   printf '%s\n' "$scan" | tr ';&|()' '\n\n\n\n\n' | while IFS= read -r part; do
     set -f   # never expand globs in the command being parsed (this loop runs in a subshell)
+    set -- $part
+    # wrappers and shell keywords before the command (then sed -i …, do rm …, time cp …)
+    while [ $# -gt 0 ]; do case "$1" in sudo | command | builtin | env | *=* | if | then | else | elif | do | while | until | "{" | "!" | time) shift ;; *) break ;; esac; done
+    verb=${1:-}; [ $# -gt 0 ] && shift
+    {
     # redirections: > file and >> file (not >&2)
     printf '%s\n' "$part" | grep -oE '[0-9]?>>?[[:space:]]*[^[:space:]&>|;<]+' | sed -E 's/^[0-9]?>>?[[:space:]]*//'
-    set -- $part
-    while [ $# -gt 0 ]; do case "$1" in sudo | command | builtin | env | *=*) shift ;; *) break ;; esac; done
-    verb=${1:-}; [ $# -gt 0 ] && shift
     case "$verb" in
       sed | perl)
         case " $* " in
@@ -99,11 +123,20 @@ list_targets() {
           apply | am) echo "__ANY__" ;;
           stash) case "${2:-}" in pop | apply) echo "__ANY__" ;; esac ;;
           checkout | restore)
-            shift
-            for a in "$@"; do case "$a" in -*) ;; *) [ -f "$ROOT/$a" ] || [ -f "$a" ] || [ -d "$a" ] && echo "$a" ;; esac; done ;;
+            sub=$1; shift; dd=false; skipb=false; first=true
+            for a in "$@"; do
+              if $skipb; then skipb=false; continue; fi
+              case "$a" in --) dd=true; continue ;; -b | -B | --orphan | -s | --source) if $dd; then echo "$a"; else skipb=true; fi; continue ;; -*) $dd || continue ;; esac
+              if $after_cd; then   # after a cd: only checkout's first operand may be a branch or commit; anything else could be a file
+                if $first && ! $dd && [ "$sub" = checkout ] && [ ! -e "$ROOT/$a" ] && [ ! -e "$a" ] && git -C "$ROOT" rev-parse --verify -q "$a^{commit}" >/dev/null 2>&1; then first=false; continue; fi
+                first=false; echo "$a"; continue
+              fi
+              if [ -f "$ROOT/$a" ] || [ -f "$a" ] || [ -d "$a" ]; then echo "$a"; fi
+            done ;;
         esac ;;
     esac
-  done | grep -vE '^(/dev/|&|$)' | sed -E "s/^('_Q_'|\"_Q_\")$/__ANY__/" | sort -u
+    } | while IFS= read -r t; do emit "$t" "$after_cd"; done
+  done | grep -vE '^(/dev/|&|$)' | sort -u
 }
 targets=$(list_targets)
 [ -n "$targets" ] || exit 0
@@ -115,7 +148,14 @@ while IFS= read -r t; do
     why=$(edit_allowed "__any_code_file__") || reasons+="- this command can change code:"$'\n'"$why"$'\n'
     continue
   fi
-  case "$t" in /tmp/* | /private/tmp/* | /var/folders/* | "${TMPDIR:-/nonexistent}"*) continue ;; esac
+  if [ "$t" = "__WORKMD_CD__" ]; then
+    reasons+="- a work.md after a cd: change a work item's phase and approvals with .oomm/oomm.sh, and its other parts with the file edit tool, not the shell (if it isn't a work item's, write it as an absolute path)."$'\n'
+    continue
+  fi
+  if [ "$t" = "__ANY_CD__" ]; then
+    why=$(edit_allowed "__any_code_file__") || reasons+="- a relative path after a cd: the guard can't tell which file it names, so it counts as code. Write it as an absolute path ($ROOT/…); that is not a work-around:"$'\n'"$why"$'\n'
+    continue
+  fi
   case "$t" in /*) abs=$t ;; *) abs="$PWD/$t" ;; esac
   abs=$(normpath "$abs")
   case "$abs" in "$ROOT"/*) ;; *) continue ;; esac
