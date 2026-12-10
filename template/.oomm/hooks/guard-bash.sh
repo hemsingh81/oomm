@@ -18,6 +18,10 @@ input=$(cat)
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
 [ -n "$cmd" ] || exit 0
 git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || exit 0
+# A \001 byte is the parser's record separator below: a command holding one could hide a target, so it
+# counts as "could change any file" (and the rest is still read, with the byte as a space).
+ANY_BYTE=false
+case "$cmd" in *$'\001'*) ANY_BYTE=true; cmd=$(printf '%s' "$cmd" | tr '\001' ' ') ;; esac
 
 # Drop heredoc bodies. Quoted words that look like paths lose their quotes ("src/a.js" -> src/a.js), so
 # quoting a file name doesn't hide it; other quoted text becomes '_Q_', so "a -> b" isn't read as a
@@ -73,7 +77,7 @@ while IFS= read -r asg; do
 done < <(printf '%s\n' "$scan" | grep -oE '(^|[;&|[:space:]])[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./@:+,-]+' | sed -E 's/^[;&|[:space:]]//')
 
 # Fast path: nothing here can write a file.
-grep -Eq '(>|(^|[;&|[:space:]])(sed|perl)[[:space:]].*-[a-z]*i|(^|[;&|[:space:](])(tee|cp|mv|rm|touch|truncate|patch|install|ln)[[:space:]]|git[[:space:]]+(apply|am|checkout|restore|stash))' <<<"$scan" || exit 0
+$ANY_BYTE || grep -Eq '(>|(^|[;&|[:space:]])(sed|perl)[[:space:]].*-[a-z]*i|(^|[;&|[:space:](])(tee|cp|mv|rm|touch|truncate|patch|install|ln)[[:space:]]|git[[:space:]]+(apply|am|checkout|restore|stash))' <<<"$scan" || exit 0
 
 # Redirect forms the split below would cut (it splits at | and &): >| and >! (clobber) become >, zsh's >>|
 # and >>! become >>, and >&file (stdout and stderr into a file) becomes > file. >&2, 2>&1 and >&- stay.
@@ -293,6 +297,7 @@ list_targets() {
   done | grep -vE '^(/dev/|&|$)' | sort -u
 }
 targets=$(list_targets)
+$ANY_BYTE && targets+=$'\n__ANY__'
 [ -n "$targets" ] || exit 0
 root_phys
 
@@ -359,8 +364,18 @@ holds_items() {
     "" | docs | docs/work) for w in "$ROOT_PHYS"/docs/work/*/work.md; do [ -f "$w" ] && return 0; done; return 1 ;;
     docs/work/*/*) return 1 ;;
     docs/work/*) [ -f "$2/work.md" ] ;;
-    *) return 1 ;;
+    *)   # another spelling the file system folds to docs, docs/work or an item (KELVIN SIGN for k on APFS)
+      case "$l" in */*/*/*) return 1 ;; esac
+      if [ "$2" -ef "$ROOT_PHYS/docs" ] || [ "$2" -ef "$ROOT_PHYS/docs/work" ]; then holds_items docs "$2"; return; fi
+      [ "${2%/*}" -ef "$ROOT_PHYS/docs/work" ] && [ -f "$2/work.md" ] ;;
   esac
+}
+# workmd_fs PHYS REL -> 0 if PHYS is an existing work item's work.md under a spelling the file system folds
+# to it (worK.md or docs/worK/… with K = KELVIN SIGN on APFS: is_workmd's letter case doesn't cover those)
+workmd_fs() {
+  case "$2" in */*/*/*/*) return 1 ;; */*/*/*) ;; *) return 1 ;; esac
+  local d=${1%/*}
+  [ -e "$1" ] && [ "$1" -ef "$d/work.md" ] && [ "${d%/*}" -ef "$ROOT_PHYS/docs/work" ]
 }
 # judge_folder PHYS REL KIND: a folder is judged by what it holds
 judge_folder() {
@@ -398,7 +413,7 @@ judge_folder() {
 # judge ABS KIND: every place ABS really is (physpath): outside the repository allowed; a work.md refused;
 # the repository folder or an existing folder judged by what it holds; git-ignored allowed; else edit_allowed
 judge() {
-  local p rel
+  local p rel lr nw
   paths_of "$1"
   while IFS= read -r p; do
     if rel=$(in_root "$p"); then :
@@ -406,14 +421,20 @@ judge() {
     else continue   # outside the repository: temp files, the home folder
     fi
     if [ "$2" = n ] && [ -n "$rel" ]; then
-      case $(lower "$rel") in
+      lr=$(lower "$rel"); nw=false
+      case "$lr" in
         docs/work/*/*) ;;
-        docs/work | docs/work/*)
-          add "- $rel: a folder copied or moved here would create or replace a work item (its work.md). Create work items with .oomm/oomm.sh new; no oomm.sh command replaces or removes one: ask the user to do it."
-          continue ;;
+        docs/work | docs/work/*) nw=true ;;
+        */*/*/*) ;;
+        *)   # another spelling the file system folds to docs/work (KELVIN SIGN for k on APFS)
+          { [ -e "$p" ] && [ "$p" -ef "$ROOT_PHYS/docs/work" ]; } || [ "${p%/*}" -ef "$ROOT_PHYS/docs/work" ] && nw=true ;;
       esac
+      if $nw; then
+        add "- $rel: a folder copied or moved here would create or replace a work item (its work.md). Create work items with .oomm/oomm.sh new; no oomm.sh command replaces or removes one: ask the user to do it."
+        continue
+      fi
     fi
-    if [ -n "$rel" ] && is_workmd "$rel"; then
+    if [ -n "$rel" ] && { is_workmd "$rel" || workmd_fs "$p" "$rel"; }; then
       add "- $rel: change a work item's phase and approvals with .oomm/oomm.sh, and its other parts with the file edit tool, not the shell."
       continue
     fi
@@ -443,8 +464,8 @@ expand_braces() {
 # judge_glob ABS KIND: a glob is also judged by the existing paths it matches (any letter case). Comma lists
 # in braces are expanded first, and each word judged as written and as a glob; other braces are read as *
 # (a list holding ${…} as a whole, and next to another brace or a * as one *, not zsh's **). The lists of one
-# command expand to at most 64 words together (BRACE_LEFT), so its cost is bounded; past that a list is
-# read as * too.
+# command expand to at most 64 words together (BRACE_LEFT), so its cost is bounded; a list not expanded
+# (past that budget) is judged as written and with each list read as * (glob_matches).
 BRACE_LEFT=64
 judge_glob() {
   local alts a rels="" p rel
@@ -476,6 +497,9 @@ glob_matches() {
     *[{}]*) pat=$(printf '%s' "$1" | sed -E "s/\\\$\\{[^}]*\\}/$m1/g; s/\\{[^}]*\\}/$m1/g; s/$m1+/$m1/g; s/\\*$m1/*/g; s/$m1\\*/*/g; s/$m1/*/g") ;;
     *) pat=$1 ;;
   esac
+  # a brace list not expanded (past the budget, too many words, or not a list) is judged as * as well: the
+  # word as written may match a rule (tests/) that the words it stands for don't
+  [ "$pat" = "$1" ] || judge "$pat" "$2"
   lit=${pat%%[*?[]*}; lit=${lit%/*}; rest=${pat#"$lit"/}
   case "$rest" in *'**'*) judge "${lit:-/}" "$2" ;; esac
   glob_list "$lit" "$rest"

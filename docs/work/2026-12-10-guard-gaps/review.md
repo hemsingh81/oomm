@@ -59,5 +59,23 @@ one `check-ignore --stdin` per list, `edit_allowed` answer reused across paths m
 first; 3 are guards that already passed); full suite passed on bash 3.2. Ten lists + `work.md`: 11.96 s →
 0.55 s; one 64-word list 1.50 → 0.36 s; single targets equal to or faster than main.
 
-## Round 4
-Check of the round 3 fixes (the caches); see below.
+## Round 4: approve (should-fixes taken before QA)
+No cache gives a wrong answer: `edit_allowed` depends on the path only through `normpath`, `../`,
+`EXEMPT_REGEX` and the tiers' path rules, all primed; `check-ignore` failure falls back per path;
+`glob_list` restores shell options; `is_workmd` matches the old grep. e2e 383/0.
+
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | should-fix | Past the budget the literal braced word is judged, not the `*` form: under a test item `tee … src/{a.js,x/tests/y}` writes code (also on main at every size) | Fixed (round 4 fixes) |
+| 2 | should-fix | Unicode case folding on APFS: `worK.md` with U+212A reaches `work.md` (also on main) | Fixed (round 4 fixes) |
+| 3 | should-fix | A U+0001 byte splits the parser's records and hides a redirect (also on main) | Fixed (round 4 fixes) |
+| 4 | nit | Cost of plain targets unbounded (100 targets ≈ 9 s; also on main) | Improvement entry |
+
+Round 4 fixes: an unexpanded brace word is also judged in its `*` form; existing paths that `-ef` an
+item's `work.md` or `docs`/`docs/work`/an item folder are refused (Unicode case folding); a command with a
+U+0001 byte counts as any file and is still checked. 7 new e2e cases, all failed first; e2e 391/0.
+Improvement logged for the cost of many plain targets. Still open: a new `worK.md` (Kelvin) in an item
+folder without a `work.md` can't be recognised before the file exists.
+
+## Round 5
+Check of the round 4 fixes; see below.

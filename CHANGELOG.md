@@ -48,11 +48,16 @@ review the diff and commit it. A release that needs you to do something says so 
     files it matches (`docs/work/<id>/w*`, `docs/**/work.md`). A comma list in braces is expanded the way
     the shell does (`docs/work/<id>/{plan,requirement}.md` is allowed, `{work,x}.md` refused); `{x..y}`
     still counts as any name. The brace lists of one command expand to 64 words at most, all together (so
-    a long command can't run past the hook's time limit); past that a list is read as `*`. After a `cd`, a relative name that could be a `work.md` (`WORK.md`, `w*`,
+    a long command can't run past the hook's time limit); a list not expanded (past that budget, or over 64
+    words) is judged as written and with each list read as `*` (`src/{a.js,x/tests/y}` counts as code
+    under a `test` item, not as a test file). After a `cd`, a relative name that could be a `work.md` (`WORK.md`, `w*`,
     `*`) is refused in every phase; write an absolute path instead.
   - **Other spellings of `work.md`:** `wor\k.md`, `work.md""`, `work.md''`, `$'work.md'` and `$"work.md"` are read as the
     shell reads them; a `$'…'` name with escapes the guard doesn't decode counts as "could be any file"
-    and its unread part as any name.
+    and its unread part as any name. So does a spelling the file system folds to `work.md` or an item
+    folder (`worK.md`, `docs/worK/<id>` with `K` = U+212A KELVIN SIGN on macOS's APFS).
+  - **A `\001` byte** in the command (the guard's internal record separator) could hide a redirect; such a
+    command now counts as "could be any file".
   - **New work item folders:** a folder copied, moved or linked to `docs/work` or `docs/work/<x>` (`cp -R
     /tmp/x docs/work/`, `mv /tmp/x docs/work/G-9`, `mv /tmp/x docs/work/G-9/` when `G-9` doesn't exist yet,
     `ln -s`) is refused in every phase, as is any source

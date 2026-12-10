@@ -65,6 +65,12 @@ work found it couldn't reach) is still open:
 8. Paths are resolved before "inside the repository" is decided: a symlinked spelling of the repository,
    a symlink inside it, another letter case on a case-insensitive file system, and a project opened
    through a symlink (`$PWD` or `OOMM_ROOT`). The edit guard does the same.
+15. Found in its fourth review (all also on `main`): a brace list the guard doesn't expand (past the
+    64-word budget, or over 64 words) is judged with each list read as `*` as well as as written, so
+    `src/{a.js,x/tests/y}` is code under a `test` item; a spelling the file system folds to `work.md` or an
+    item folder (`worK.md`, `docs/worK/<id>`, with `K` = U+212A KELVIN SIGN on APFS) is refused when the file
+    or folder exists; and a command holding a `\001` byte (the parser's record separator, which reset its
+    quote tracking) counts as "could be any file".
 
 ## Who is affected, and how badly
 Narrow ways past the guard, each needing a deliberately unusual command. The git pre-commit hook and the

@@ -58,6 +58,8 @@ t "bash: ignored dir allowed" 0 "$(gbash 'rm -rf dist')"
 t "bash: docs allowed" 0 "$(gbash 'echo x >> docs/api/x.md')"
 t "bash: heredoc body ignored" 0 "$(gbash "$(printf 'cat > /tmp/x <<EOF\na > src/a.js\nEOF')")"
 t "bash: stderr redirect allowed" 0 "$(gbash 'ls 2>&1 >/dev/null')"
+# a \001 byte (the parser's record separator) can't hide a redirect
+t "bash: a \\001 byte in the command blocked" 2 "$(gbash "$(printf "echo '\001' > src/a.js")")"
 # review finding 2: quoted targets are still targets; text inside quotes is not a target
 t "bash: quoted redirect target" 2 "$(gbash 'echo hi > "src/a.js"')"
 t "bash: BSD sed -i '' with quoted file" 2 "$(gbash "sed -i '' 's/a/b/' \"src/a.js\"")"
@@ -360,6 +362,26 @@ git switch -qc test/q1; O new Q-1 test "Regression tests for export" >/dev/null;
 t "test tier: test file allowed" 0 "$(guard tests/a.test.js)"
 t "test tier: spec file allowed" 0 "$(guard src/export.spec.ts)"
 t "test tier: product code blocked" 2 "$(guard src/a.js)"
+# a brace list that isn't expanded (past the budget, or over 64 words) is judged as * too, not only as written
+c="tee docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}0.md src/{a.js,x/tests/y}"
+t "test tier: a brace list past the budget naming code refused" 2 "$(gbash "$c")"
+l=a.js; for i in $(seq 1 70); do l+=",w$i"; done
+c="tee src/{$l,x/tests/y}"
+t "test tier: a brace list over 64 words naming code refused" 2 "$(gbash "$c")"
+l=a; for i in $(seq 1 70); do l+=",w$i"; done
+c="tee docs/{$l}.md"
+t "test tier: a brace list over 64 words of docs allowed" 0 "$(gbash "$c")"
+# Unicode case folding (APFS): worK.md with K = U+212A KELVIN SIGN is work.md there
+K=$(printf '\342\204\252')
+if [ -e docs/work/Q-1/WORK.md ]; then
+  t "test tier: wor<KELVIN>.md refused" 2 "$(gbash "echo x >> docs/work/Q-1/wor${K}.md")"
+  t "test tier: docs/wor<KELVIN>/<id>/work.md refused" 2 "$(gbash "echo x >> docs/wor${K}/Q-1/work.md")"
+  t "test tier: rm -rf docs/wor<KELVIN>/<id> refused" 2 "$(gbash "rm -rf docs/wor${K}/Q-1")"
+  mkdir -p "$W/evil"
+  t "test tier: mv of a folder to docs/wor<KELVIN>/<new id> refused" 2 "$(gbash "mv $W/evil docs/wor${K}/G-9")"
+else
+  echo "note: case-sensitive file system, Unicode case folding cases skipped"; pass=$((pass + 4))
+fi
 git add -A; git commit -qm q1
 git switch -qc hotfix/h1; O new H-1 hotfix "500s on login" >/dev/null; ho H-1
 touch docs/work/H-1/requirement.md docs/work/H-1/plan.md; O advance H-1 >/dev/null
