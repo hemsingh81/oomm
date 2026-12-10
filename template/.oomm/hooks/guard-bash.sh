@@ -21,7 +21,8 @@ git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || exit 0
 
 # Drop heredoc bodies. Quoted words that look like paths lose their quotes ("src/a.js" -> src/a.js), so
 # quoting a file name doesn't hide it; other quoted text becomes '_Q_', so "a -> b" isn't read as a
-# redirect (and an empty '' stays empty: BSD sed -i '' has one).
+# redirect (and an empty '' stays empty: BSD sed -i '' has one). $'…' (escapes the guard doesn't decode) is
+# read like '…' when it has no backslash, else it becomes $'_Q_': a name the guard can't read.
 scan=$(printf '%s\n' "$cmd" | awk '
   skip { t = $0; gsub(/^[ \t]+/, "", t); if (t == delim) skip = 0; next }
   { line = $0
@@ -32,6 +33,7 @@ scan=$(printf '%s\n' "$cmd" | awk '
   # Walk the whole command (one record: a quoted string may span lines, like a commit message) keeping
   # track of quotes; replace every quoted string as a whole.
   function flush(q, body) {
+    if (ansi && index(body, "\\")) return "$\047_Q_\047"
     if (body == "") return q q
     if (body ~ /^[A-Za-z0-9_.\/@:+,=-]+$/) return body
     return q "_Q_" q
@@ -46,9 +48,14 @@ scan=$(printf '%s\n' "$cmd" | awk '
           e = index(substr($0, i), "\n"); if (e == 0) break; i = i + e - 2; continue
         }
         if (c == "\\" && i < n) { out = out c substr($0, i + 1, 1); i++; continue }
-        if (c == "\047" || c == "\"") { q = c; body = ""; continue }
+        if (c == "\047" || c == "\"") {
+          ansi = (c == "\047" && substr(out, length(out)) == "$" && substr(out, length(out) - 1, 1) != "\\")
+          if (ansi) out = substr(out, 1, length(out) - 1)
+          q = c; body = ""; continue
+        }
         out = out c
       } else if (q == "\"" && c == "\\" && i < n) { body = body substr($0, i + 1, 1); i++
+      } else if (ansi && c == "\\" && i < n) { body = body c substr($0, i + 1, 1); i++
       } else if (c == q) { out = out flush(q, body); q = ""
       } else { body = body c }
     }
@@ -89,7 +96,14 @@ case "$scan" in *'~'* | *HOME*)
 esac
 emit() {   # emit TARGET AFTER_CD [KIND] -> "TARGET" or "TARGET<tab>KIND", with ~ and markers worked out
   local t=$1 k=${3:+$'\t'$3} last
+  # the name the shell reads: wor\k.md, work.md"" and work.md'' are work.md
+  case "$t" in *\\* | *"''"* | *'""'*) t=$(printf '%s' "$t" | sed -e 's/\\\(.\)/\1/g' -e "s/''//g" -e 's/""//g') ;; esac
   [ -n "$t" ] || return 0
+  # a name the guard can't read ($'\x77…'): any file, and its unread part could be any name (*)
+  case "$t" in *"\$'_Q_'"*)
+    if $2; then printf '__ANY_CD__%s\n' "$k"; else printf '__ANY__%s\n' "$k"; fi
+    t=${t//"\$'_Q_'"/*} ;;
+  esac
   case "$t" in
     '~' | '$HOME' | '${HOME}') if $HOME_OK; then t=$HOME; else t=__ANY__; fi ;;
     '~/'* | '$HOME/'* | '${HOME}/'*) if $HOME_OK; then t="${HOME%/}/${t#*/}"; else t=__ANY__; fi ;;
@@ -108,11 +122,20 @@ emit() {   # emit TARGET AFTER_CD [KIND] -> "TARGET" or "TARGET<tab>KIND", with 
   printf '%s%s\n' "$t" "$k"
 }
 # is_rev WORD -> 0 if git checkout reads WORD as a branch or commit: no file or folder has that name, and it
-# names a commit or a branch on a remote (git checkout <branch> creates it from origin/<branch>).
+# names a commit or a branch on a remote (git checkout <branch> creates it from origin/<branch>). A glob or a
+# name we can't read is never one: for-each-ref would read it as a pattern (* matches every remote branch).
 is_rev() {
+  case "$1" in *[*?[]* | *_Q_*) return 1 ;; esac
   [ ! -e "$ROOT/$1" ] && [ ! -e "$1" ] || return 1
   git -C "$ROOT" rev-parse --verify -q "$1^{commit}" >/dev/null 2>&1 && return 0
   [ -n "$(git -C "$ROOT" for-each-ref --format=x "refs/remotes/*/$1" 2>/dev/null)" ]
+}
+# may_be_folder SOURCE AFTER_CD -> 0 unless SOURCE is surely a file (an existing one, not a folder; a relative
+# one after a cd could be anywhere)
+may_be_folder() {
+  case "$1" in */ | */. | . | .. | */.. | *_Q_* | *[*?[]*) return 0 ;; esac
+  case "$1" in /*) ;; *) $2 && return 0 ;; esac
+  [ -d "$1" ] || [ ! -f "$1" ]
 }
 list_targets() {
   local after_cd=false
@@ -157,11 +180,16 @@ list_targets() {
         # value read as a source only adds a target). Into a folder (an existing one, one ending in /, -t's,
         # or with several sources; not with -T) the shell writes <folder>/<name of each source>; a source
         # ending in / or /., ., a glob or a name we can't read copies contents, so the folder itself is a
-        # target too. mv removes its sources: they're targets as well.
-        dest=""; tdir=false; notdir=false; skip=false; dd=false; srcs=""; n=0
+        # target too. mv removes its sources: they're targets as well. A place that a folder (mv, ln, cp -R)
+        # may land on is marked n: there it can't be a work item's folder, docs/work or docs/work/<x>.
+        dest=""; tdir=false; notdir=false; skip=false; dd=false; srcs=""; n=0; folders=false
+        case "$verb" in mv | ln) folders=true ;; esac
         for a in "$@"; do
           if $skip; then skip=false; dest=$a; tdir=true; continue; fi
           if ! $dd; then
+            case "$a" in
+              --recursive | --archive | -[rRa]* | -[!-]*[rRa]*) [ "$verb" = cp ] && folders=true ;;
+            esac
             case "$a" in
               --) dd=true; continue ;;
               -t | --target-directory) skip=true; continue ;;
@@ -188,15 +216,16 @@ list_targets() {
           */) $notdir || into=true ;;
           *) if ! $notdir && { $tdir || [ "$n" -gt 1 ] || [ -d "$dest" ]; }; then into=true; fi ;;
         esac
-        $into || echo "$dest"
         while IFS= read -r s; do
           [ -n "$s" ] || continue
           [ "$verb" = mv ] && echo "$s"
-          $into || continue
-          case "$s" in */ | */. | . | "'_Q_'" | '"_Q_"' | *[*?[]*) echo "$dest" ;; esac
+          nk=""; $folders && may_be_folder "$s" "$after_cd" && nk=$'\tn'
+          if ! $into; then echo "$dest$nk"; continue; fi
+          case "$s" in */ | */. | . | "'_Q_'" | '"_Q_"' | *[*?[]*) echo "$dest$nk" ;; esac
           case "$s" in "'_Q_'" | '"_Q_"') continue ;; esac
-          b=${s%/}; b=${b##*/}; [ -n "$b" ] && echo "${dest%/}/$b"
-        done <<<"$srcs" ;;
+          b=${s%/}; b=${b##*/}; [ -n "$b" ] && echo "${dest%/}/$b$nk"
+        done <<<"$srcs"
+        $into || [ -n "$srcs" ] || echo "$dest" ;;
       patch) echo "__ANY__" ;;
       git)
         case "${1:-}" in
@@ -206,8 +235,9 @@ list_targets() {
             # After --, every operand is a path; before it, only checkout's first operand can be a branch
             # or commit (then it's the source). Paths are judged whether or not they exist; a pattern (a
             # glob, quoted text, :/ magic) as the repository folder. The source decides whether a folder's
-            # work.md files would change.
-            sub=$1; shift; dd=false; skipv=""; first=true; src=""; paths=""
+            # work.md files would change. git restore --staged (-S) without --worktree (-W) only changes
+            # the index: no file is written.
+            sub=$1; shift; dd=false; skipv=""; first=true; src=""; paths=""; staged=false; wtree=false
             for a in "$@"; do
               if [ -n "$skipv" ]; then [ "$skipv" = s ] && src=$a; skipv=""; continue; fi
               if ! $dd; then
@@ -216,6 +246,14 @@ list_targets() {
                   -s | --source) skipv=s; continue ;;
                   --source=*) src=${a#*=}; continue ;;
                   -b | -B | --orphan) skipv=b; continue ;;
+                  --staged) staged=true; continue ;;
+                  --worktree) wtree=true; continue ;;
+                  -[!-]*)   # short options, maybe combined (-SW); -s takes the rest as its value
+                    o=${a#-}; o=${o%%s*}
+                    case "$o" in *S*) staged=true ;; esac
+                    case "$o" in *W*) wtree=true ;; esac
+                    case "${a#-}" in "$o"s) skipv=s ;; "$o"s?*) src=${a#-"$o"s} ;; esac
+                    continue ;;
                   -*) continue ;;
                 esac
                 if $first && [ "$sub" = checkout ]; then
@@ -231,6 +269,7 @@ list_targets() {
               esac
               paths+="$a"$'\n'
             done
+            [ "$sub" = restore ] && $staged && ! $wtree && paths=""
             printf '%s' "$paths" | while IFS= read -r a; do printf '%s\tg:%s\n' "$a" "$src"; done ;;
         esac ;;
     esac
@@ -296,6 +335,14 @@ judge() {
     elif contains_root "$p"; then rel=""
     else continue   # outside the repository: temp files, the home folder
     fi
+    if [ "$2" = n ] && [ -n "$rel" ]; then
+      case $(lower "$rel") in
+        docs/work/*/*) ;;
+        docs/work | docs/work/*)
+          add "- $rel: a folder copied or moved here would create or replace a work item (its work.md). Create work items with .oomm/oomm.sh new; no oomm.sh command replaces or removes one: ask the user to do it."
+          continue ;;
+      esac
+    fi
     if [ -n "$rel" ] && is_workmd "$rel"; then
       add "- $rel: change a work item's phase and approvals with .oomm/oomm.sh, and its other parts with the file edit tool, not the shell."
       continue
@@ -305,11 +352,39 @@ judge() {
     why=$(edit_allowed "$rel") || add "- $rel:"$'\n'"$why"
   done < <(physpath "$1")
 }
-# judge_glob ABS KIND: a glob is also judged by the existing paths it matches (any letter case, braces read
-# as *). Each match gets cheap checks only (a work.md name, a folder that may hold work items or contain the
-# repository, a symlink after the literal part); one that hits is judged in full. With ** (any depth in zsh)
-# the literal folder before it is judged as a folder target.
+# expand_braces WORD -> the words brace expansion makes of WORD's comma lists ({a,b}; nested ones from the
+# inside out), one per line; fails if that would be more than 64. Other braces ({x..y}, ${…}) stay as written.
+expand_braces() {
+  local list=$1$'\n' out="" w pre body post n=1 re='^(.*)\{([^{}]*,[^{}]*)\}(.*)$'
+  while [ -n "$list" ]; do
+    w=${list%%$'\n'*}; list=${list#*$'\n'}
+    if [[ $w =~ $re ]] && [ "${BASH_REMATCH[1]: -1}" != '$' ]; then
+      pre=${BASH_REMATCH[1]}; body=${BASH_REMATCH[2]},; post=${BASH_REMATCH[3]}
+      while [ -n "$body" ]; do list+="$pre${body%%,*}$post"$'\n'; body=${body#*,}; n=$((n + 1)); done
+      [ "$n" -le 64 ] || return 1
+    else
+      out+="$w"$'\n'
+    fi
+  done
+  printf '%s' "$out"
+}
+# judge_glob ABS KIND: a glob is also judged by the existing paths it matches (any letter case). Comma lists
+# in braces are expanded first, and each word judged as written and as a glob; other braces are read as *.
 judge_glob() {
+  local alts a
+  if alts=$(expand_braces "$1") && [ "$alts" != "$1"$'\n' ]; then
+    while IFS= read -r a; do
+      judge "$a" "$2"
+      case "$a" in *[*?[{]*) glob_matches "$a" "$2" ;; esac
+    done <<<"$alts"
+    return
+  fi
+  glob_matches "$1" "$2"
+}
+# glob_matches ABS KIND: each match gets cheap checks only (a work.md name, a folder that may hold work items
+# or contain the repository, a symlink after the literal part); one that hits is judged in full. With **
+# (any depth in zsh) the literal folder before it is judged as a folder target.
+glob_matches() {
   local pat lit rest m b q r hit
   pat=$(printf '%s' "$1" | sed -E 's/\{[^}]*\}/*/g')
   lit=${pat%%[*?[]*}; lit=${lit%/*}; rest=${pat#"$lit"/}

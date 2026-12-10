@@ -165,6 +165,14 @@ t "bash: git checkout of a glob blocked" 2 "$(gbash 'git checkout -- src/*.js')"
 t "bash: git checkout of a file that isn't there blocked" 2 "$(gbash 'git checkout -- nothere.js')"
 t "bash: git checkout of a branch allowed" 0 "$(gbash 'git checkout main')"
 t "bash: git checkout -b allowed" 0 "$(gbash 'git checkout -b feat')"
+# a glob is never a branch name, even when a remote has branches (for-each-ref reads it as a pattern)
+git update-ref refs/remotes/origin/feat HEAD; git update-ref refs/remotes/origin/srcx HEAD
+t "bash: git checkout of a branch only on a remote allowed" 0 "$(gbash 'git checkout feat')"
+t "bash: git checkout * blocked" 2 "$(gbash 'git checkout *')"
+t "bash: git checkout src* blocked" 2 "$(gbash 'git checkout src*')"
+git update-ref -d refs/remotes/origin/feat; git update-ref -d refs/remotes/origin/srcx
+t "bash: git restore --staged only changes the index" 0 "$(gbash 'git restore --staged .')"
+t "bash: git restore --staged --worktree blocked" 2 "$(gbash 'git restore --staged --worktree .')"
 t "bash: mv of code out of the repository blocked" 2 "$(gbash 'mv src/a.js /tmp/')"
 # the repository spelled another way, or reached through a symlink
 ln -s "$R" "$W/rlink"; ln -s ../src docs/link
@@ -245,6 +253,14 @@ t "bash: cp into docs allowed" 0 "$(gbash 'cp /tmp/x/a.md docs/')"
 git add docs/work/F-1; printf '\n' >> docs/work/F-1/work.md
 t "bash: git checkout of an item with an uncommitted work.md refused" 2 "$(gbash 'git checkout -- docs/work/F-1')"
 t "bash: git checkout of docs with an uncommitted work.md refused" 2 "$(gbash 'git checkout -- docs')"
+git update-ref refs/remotes/origin/feat HEAD
+t "bash: git checkout * with an uncommitted work.md refused" 2 "$(gbash 'git checkout *')"
+git update-ref -d refs/remotes/origin/feat
+t "bash: git restore --staged . leaves work.md alone" 0 "$(gbash 'git restore --staged .')"
+t "bash: git restore --staged docs leaves work.md alone" 0 "$(gbash 'git restore --staged docs')"
+t "bash: git restore -S of an item leaves work.md alone" 0 "$(gbash 'git restore -S docs/work/F-1')"
+t "bash: git restore -SW of an item refused" 2 "$(gbash 'git restore -SW docs/work/F-1')"
+t "bash: git restore -S --worktree of an item refused" 2 "$(gbash 'git restore -S --worktree docs/work/F-1')"
 git add docs/work/F-1
 t "bash: git checkout of docs with the records committed allowed" 0 "$(gbash 'git checkout -- docs')"
 # work.md in another case or through a glob
@@ -253,6 +269,29 @@ t "bash: a glob matching work.md refused" 2 "$(gbash 'echo x >> docs/work/F-1/wo
 t "bash: sed -i on w* refused" 2 "$(gbash "sed -i '' 's/a/b/' docs/work/F-1/w*")"
 c="sed -i '' 's/a/b/' docs/work/F-1/{work,x}.md"   # in a variable: bash 3.2 expands braces inside "$(… "…")"
 t "bash: sed -i on a brace list refused" 2 "$(gbash "$c")"
+c="sed -i '' 's/a/b/' docs/work/F-1/{plan,requirement}.md"
+t "bash: sed -i on a brace list of other docs allowed" 0 "$(gbash "$c")"
+c="sed -i '' 's/a/b/' docs/work/F-1/{plan,req{x,y}}.md"
+t "bash: sed -i on a nested brace list of other docs allowed" 0 "$(gbash "$c")"
+c="echo x >> docs/work/F-1/{plan,w{x,ork}}.md"
+t "bash: a nested brace list naming work.md refused" 2 "$(gbash "$c")"
+c="echo x >> docs/work/F-1/{v..x}ork.md"
+t "bash: a brace range still counts as any name" 2 "$(gbash "$c")"
+# spellings the shell reads as work.md
+t "bash: wor\\k.md refused" 2 "$(gbash 'echo x >> docs/work/F-1/wor\k.md')"
+t "bash: work.md\"\" refused" 2 "$(gbash 'echo x >> docs/work/F-1/work.md""')"
+t "bash: work.md'' refused" 2 "$(gbash "echo x >> docs/work/F-1/work.md''")"
+t "bash: \$'work.md' refused" 2 "$(gbash "echo x >> docs/work/F-1/\$'work.md'")"
+t "bash: \$'wor\\x6b.md' refused" 2 "$(gbash "echo x >> docs/work/F-1/\$'wor\\x6b.md'")"
+t "bash: sed -i on wor\\k.md refused" 2 "$(gbash "sed -i '' 's/a/b/' docs/work/F-1/wor\\k.md")"
+t "bash: cd, then work.md'' refused" 2 "$(gbash "cd docs/work/F-1 && echo x >> work.md''")"
+# a new or replaced work item folder copied or moved into docs/work
+t "bash: cp -R of a folder into docs/work refused" 2 "$(gbash 'cp -R /tmp/evil docs/work/')"
+t "bash: mv of a folder to a new item folder refused" 2 "$(gbash 'mv /tmp/evil docs/work/G-9')"
+t "bash: ln -s of a folder as an item folder refused" 2 "$(gbash 'ln -s /tmp/evil docs/work/G-9')"
+t "bash: mv -T of a folder over an item refused" 2 "$(gbash 'mv -T /tmp/evil docs/work/F-1')"
+t "bash: cp of a file into an item folder still allowed" 0 "$(gbash 'cp notes.md docs/work/F-1/')"
+t "bash: cp -R of a folder into an item folder allowed" 0 "$(gbash 'cp -R /tmp/evil docs/work/F-1/')"
 t "bash: docs/**/work.md refused" 2 "$(gbash 'echo x >> docs/**/work.md')"
 t "bash: cd, then WORK.md refused" 2 "$(gbash 'cd docs/work/F-1 && echo x >> WORK.md')"
 t "bash: cd, then w* refused" 2 "$(gbash 'cd docs/work/F-1 && echo x >> w*')"

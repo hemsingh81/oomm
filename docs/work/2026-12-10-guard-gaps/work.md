@@ -3,7 +3,7 @@ id: 2026-12-10-guard-gaps
 title: Shell guard misses the clobber redirect, home and symlinked paths, and work items replaced through folders
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-10-guard-gaps
-phase: implement   # one of the tier's phases, or done
+phase: review   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -44,8 +44,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Implemented test-first: e2e 277 → 337, all 45 new "now blocked" cases fail on main's guard; full suite passed on bash 3.2; perf within +20 ms per write.
-- **Next step:** Review (reviewer subagent), QA, release approval; merge main (webhook fix) in before the PR.
+- **State:** Phase review since 2026-12-10. Last: Implemented test-first: e2e 277 -> 337 (45 new cases fail on main); full suite passed; main merged in.
+- **Next step:** Reviewer subagent running (round 1); record review.md, fix findings, re-review; then QA, release approval (raise the implementation departures row), push, PR, merge on Hem's yes.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
