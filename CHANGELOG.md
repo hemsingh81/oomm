@@ -5,6 +5,9 @@ review the diff and commit it. A release that needs you to do something says so 
 
 ## Unreleased
 
+- **Fix: Slack and Teams webhook address no longer on the command line.** `oomm.sh notify` used to pass
+  the webhook address to `curl` as an argument, where anyone who can list processes on the machine or
+  runner could read it. It now goes to `curl` on standard input, as the tracker's token already does.
 - **Fix: the shell guard and `cd`.** A file written after a `cd` in the same command (for example `cd
   docs && echo x > ../src/a.js`) was judged as if the command hadn't moved, so a code file could slip
   through. Now, once a command contains `cd`, `pushd` or `popd`, each relative file it writes counts as

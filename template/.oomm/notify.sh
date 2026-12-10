@@ -77,7 +77,10 @@ notify_send() {
               + map({type: "TextBlock", wrap: true, text: ("- " + (if .url != "" then "[\(.id)](\(.url))" else .id end) + " \(.title): \(.detail)"
                   + (if (.people | length) > 0 then " (" + (.people | map(.name) | join(", ")) + ")" else "" end))}))}}]}' <<<"$lines") ;;
     esac
-    code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data "$payload" "$url" 2>/dev/null) || code=000
+    # The address is the secret: give it to curl on standard input (-K -), never as an argument.
+    url=$(printf '%s' "$url" | sed 's/[\\"]/\\&/g')
+    code=$(printf 'url = "%s"\n' "$url" | curl -sS -K - -m 15 -o /dev/null -w '%{http_code}' \
+      -H 'Content-Type: application/json' --data "$payload" 2>/dev/null) || code=000
     case $code in
       2*) echo "notify: posted to $t ($(jq length <<<"$lines") item(s))." ;;
       *) echo "notify: warning: couldn't post to $t (HTTP $code); check the webhook address." >&2; rc=1 ;;

@@ -2,11 +2,11 @@
 id: 2026-12-09-slack-and-teams-webhook-address-is-passed-on-the-c
 title: Slack and Teams webhook address is passed on the curl command line
 severity: medium
-status: open              # open | workaround | fixed | wont-fix
+status: fixed
 owner: Hem Singh <hemsingh81@gmail.com>
 created: 2026-12-09
 found_in: v1.2.8
-work_item:                # docs/work/<id>/ once someone picks it up
+work_item: docs/work/2026-12-10-webhook-on-stdin/
 sources: template/.oomm/notify.sh
 ---
 
@@ -32,3 +32,8 @@ been seen.
 `curl` gets the URL as an argument. The tracker already avoids this: it sends its token on
 standard input (`curl -K -`, `template/.oomm/tracker.sh:143`). The fix is to send the URL the same way
 (`url = "…"` in a `-K -` config).
+
+## Fix
+Fixed by `docs/work/2026-12-10-webhook-on-stdin/`. `notify.sh` gives curl the address on standard input
+(`curl -K -` with `url = "…"`), so it never appears in a process's arguments. `tests/reports.sh` checks
+that the stand-in curl never receives it as an argument.

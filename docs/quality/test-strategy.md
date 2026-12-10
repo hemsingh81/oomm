@@ -37,7 +37,7 @@ and `e2e` from `docs/work/2026-12-09-guard-cd-paths/qa.md`. Each suite prints `<
 | `ci.sh` | The pull request check (`oomm-pr-status.sh`) and `/oomm` comment commands against a bare remote: release gate and code freeze, `--by`/`--via`, signed approvals, edited comments, four eyes, Strict preset, retier, trivial size warning, skipped bots, done items without a release gate | 96 |
 | `install.sh` | Merging into a repository with its own `AGENTS.md`, `CLAUDE.md`, settings and `.gitattributes`; chosen tools only; versions match (`VERSION`, `package.json`, changelog section); the npx entry point when `node` is present (`tests/install.sh:71-74`); upgrade, update notices and tampered-archive refusal against a fake GitHub over `file://` | 59 |
 | `init.sh` | The terminal wizard (`oomm.sh init`), the questions file applying cleanly to every preset, and the installer's offer | 42 |
-| `reports.sh` | `metrics`, `audit` and `notify` from work items with a known history | 43 |
+| `reports.sh` | `metrics`, `audit` and `notify` from work items with a known history | 44 |
 | `related.sh` | `oomm.sh related`: matching pages and past items, skills naming it, speed | 37 |
 | `tracker.sh` | Jira, GitHub Issues and Azure Boards against a fake `curl`; no tracker changes nothing | 89 |
 | `demo.sh` | `demo/make-demo.sh` builds; each branch is at the promised stage; every approval passes the PR check | 13 |
