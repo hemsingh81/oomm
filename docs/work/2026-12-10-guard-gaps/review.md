@@ -21,5 +21,25 @@ Round 1 fixes: 28 new e2e cases (19 failed before the fix, 9 guard cases kept), 
 brace lists expanded exactly (64-word cap); `emit` normalises `\X`, `''`, `""`, and `$'…'`; a folder copied,
 moved or linked into `docs/work/` is refused in every phase. New wrong blocks listed in the CHANGELOG.
 
-## Round 2
-Check of the round 1 fixes; see below.
+## Round 2: changes required
+Round 1 fixes confirmed (globs with remote refs, `--staged`, braces, spellings, folders into `docs/work`),
+e2e 365/0, apart from:
+
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | blocking | `git restore -SW .` (no source) restores from HEAD, but the guard diffs worktree vs index, so an already-staged `work.md` is reset; `--sou=HEAD` prefix not parsed | Fixed (round 2 fixes) |
+| 2 | should-fix | `--wo`/`--worktr` prefixes read as index-only: paths dropped (regression from round 1) | Fixed (round 2 fixes) |
+| 3 | should-fix | `cp -R /tmp/evil docs/work/G-9/` (trailing `/`, new folder) creates an item | Fixed (round 2 fixes) |
+| 4 | should-fix | `$"work.md"` reaches `work.md` (also on main) | Fixed (round 2 fixes) |
+| 5 | nit | Brace cap counts intermediate words; `{..}{..}` fallback becomes `**`; `${x}` inside a list | Fixed (round 2 fixes) |
+| 6 | nit | CHANGELOG: `$'…'` outside the repository and escaped globs are new wrong blocks | Fixed (round 2 fixes) |
+| 7 | nit | Handoff out of date | Done |
+
+Round 2 fixes: 13 new e2e cases, all failed before the fix; e2e 378/0 on bash 3.2. `restore -SW` with no
+source judges against HEAD, and with any source both worktree and index differences count; `--so*`,
+`--st*`, `--w*` prefixes; a missing `dest/` is judged as the folder itself; `$"…"` read as `"…"`; brace cap
+counts finished words; `${…}` inside a list counts as `*`. Cost: a 64-word brace list takes about 1.5 s
+to judge (each word judged in full); single targets stay within +20 ms.
+
+## Round 3
+Check of the round 2 fixes; see below.

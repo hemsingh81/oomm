@@ -44,8 +44,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase review since 2026-12-10. Last: Implemented test-first: e2e 277 -> 337 (45 new cases fail on main); full suite passed; main merged in.
-- **Next step:** Reviewer subagent running (round 1); record review.md, fix findings, re-review; then QA, release approval (raise the implementation departures row), push, PR, merge on Hem's yes.
+- **State:** In review. Round 1 (1 blocking, 4 should-fix) fixed and committed (e2e 365/0); round 2 found 1 blocking (`git restore -SW` vs a staged work.md) and 3 should-fix; a fixer subagent is working on them test-first. review.md records rounds 1–2.
+- **Next step:** Commit the round 2 fixes, round 3 review, then QA, release approval (raise the implementation departures row), push, PR, merge on Hem's yes.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 

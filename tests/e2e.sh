@@ -173,6 +173,9 @@ t "bash: git checkout src* blocked" 2 "$(gbash 'git checkout src*')"
 git update-ref -d refs/remotes/origin/feat; git update-ref -d refs/remotes/origin/srcx
 t "bash: git restore --staged only changes the index" 0 "$(gbash 'git restore --staged .')"
 t "bash: git restore --staged --worktree blocked" 2 "$(gbash 'git restore --staged --worktree .')"
+t "bash: git restore --staged --wo (a prefix of --worktree) blocked" 2 "$(gbash 'git restore --staged --wo src')"
+t "bash: cp -R of a folder to a new item folder ending in / blocked" 2 "$(gbash 'cp -R /tmp/evil docs/work/G-9/')"
+t "bash: mv of a folder to a new item folder ending in / blocked" 2 "$(gbash 'mv /tmp/evil docs/work/G-9/')"
 t "bash: mv of code out of the repository blocked" 2 "$(gbash 'mv src/a.js /tmp/')"
 # the repository spelled another way, or reached through a symlink
 ln -s "$R" "$W/rlink"; ln -s ../src docs/link
@@ -262,6 +265,11 @@ t "bash: git restore -S of an item leaves work.md alone" 0 "$(gbash 'git restore
 t "bash: git restore -SW of an item refused" 2 "$(gbash 'git restore -SW docs/work/F-1')"
 t "bash: git restore -S --worktree of an item refused" 2 "$(gbash 'git restore -S --worktree docs/work/F-1')"
 git add docs/work/F-1
+# restoring the index and the worktree with no source restores from HEAD: a staged work.md change counts
+t "bash: git restore -SW of an item with a staged work.md refused" 2 "$(gbash 'git restore -SW docs/work/F-1')"
+t "bash: git restore --staged --worktree . with a staged work.md refused" 2 "$(gbash 'git restore --staged --worktree .')"
+t "bash: git restore --sou=HEAD (a prefix of --source) with a staged work.md refused" 2 "$(gbash 'git restore --sou=HEAD docs')"
+t "bash: git restore -S --wo of work.md refused" 2 "$(gbash 'git restore -S --wo docs/work/F-1/work.md')"
 t "bash: git checkout of docs with the records committed allowed" 0 "$(gbash 'git checkout -- docs')"
 # work.md in another case or through a glob
 t "bash: WORK.md refused" 2 "$(gbash 'echo x >> docs/work/F-1/WORK.md')"
@@ -292,6 +300,14 @@ t "bash: ln -s of a folder as an item folder refused" 2 "$(gbash 'ln -s /tmp/evi
 t "bash: mv -T of a folder over an item refused" 2 "$(gbash 'mv -T /tmp/evil docs/work/F-1')"
 t "bash: cp of a file into an item folder still allowed" 0 "$(gbash 'cp notes.md docs/work/F-1/')"
 t "bash: cp -R of a folder into an item folder allowed" 0 "$(gbash 'cp -R /tmp/evil docs/work/F-1/')"
+t "bash: cp -R of a folder to a new item folder ending in / refused" 2 "$(gbash 'cp -R /tmp/evil docs/work/G-9/')"
+t "bash: mv of a folder to a new item folder ending in / refused" 2 "$(gbash 'mv /tmp/evil docs/work/G-9/')"
+t "bash: \$\"work.md\" refused" 2 "$(gbash 'echo x >> docs/work/F-1/$"work.md"')"
+t "bash: sed -i on \$\"work.md\" refused" 2 "$(gbash "sed -i '' 's/a/b/' docs/work/F-1/\$\"work.md\"")"
+c="sed -i '' s/a/b/ docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}*.md"
+t "bash: a 64-word brace list of other docs allowed" 0 "$(gbash "$c")"
+c='tee docs/work/F-1/{work.md,${x}}'
+t "bash: a brace list with \${x} naming work.md refused" 2 "$(gbash "$c")"
 t "bash: docs/**/work.md refused" 2 "$(gbash 'echo x >> docs/**/work.md')"
 t "bash: cd, then WORK.md refused" 2 "$(gbash 'cd docs/work/F-1 && echo x >> WORK.md')"
 t "bash: cd, then w* refused" 2 "$(gbash 'cd docs/work/F-1 && echo x >> w*')"

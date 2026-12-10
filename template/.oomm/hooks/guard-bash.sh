@@ -51,6 +51,8 @@ scan=$(printf '%s\n' "$cmd" | awk '
         if (c == "\047" || c == "\"") {
           ansi = (c == "\047" && substr(out, length(out)) == "$" && substr(out, length(out) - 1, 1) != "\\")
           if (ansi) out = substr(out, 1, length(out) - 1)
+          # $"…" (a locale string) is read as "…"
+          if (c == "\"" && substr(out, length(out)) == "$" && substr(out, length(out) - 1, 1) != "\\") out = substr(out, 1, length(out) - 1)
           q = c; body = ""; continue
         }
         out = out c
@@ -210,10 +212,12 @@ list_targets() {
           [ -n "$srcs" ] && srcs+=$'\n'
         fi
         [ -n "$dest" ] || continue
-        into=false
+        into=false; at=false
         case "$dest" in
           "'_Q_'" | '"_Q_"') ;;
-          */) $notdir || into=true ;;
+          */) $notdir || into=true
+              # into only because of the /: a folder that doesn't exist yet becomes the destination itself
+              $tdir || [ "$n" -ne 1 ] || [ -d "$dest" ] || at=true ;;
           *) if ! $notdir && { $tdir || [ "$n" -gt 1 ] || [ -d "$dest" ]; }; then into=true; fi ;;
         esac
         while IFS= read -r s; do
@@ -221,6 +225,7 @@ list_targets() {
           [ "$verb" = mv ] && echo "$s"
           nk=""; $folders && may_be_folder "$s" "$after_cd" && nk=$'\tn'
           if ! $into; then echo "$dest$nk"; continue; fi
+          $at && echo "${dest%/}$nk"
           case "$s" in */ | */. | . | "'_Q_'" | '"_Q_"' | *[*?[]*) echo "$dest$nk" ;; esac
           case "$s" in "'_Q_'" | '"_Q_"') continue ;; esac
           b=${s%/}; b=${b##*/}; [ -n "$b" ] && echo "${dest%/}/$b$nk"
@@ -236,18 +241,19 @@ list_targets() {
             # or commit (then it's the source). Paths are judged whether or not they exist; a pattern (a
             # glob, quoted text, :/ magic) as the repository folder. The source decides whether a folder's
             # work.md files would change. git restore --staged (-S) without --worktree (-W) only changes
-            # the index: no file is written.
+            # the index: no file is written; with both and no source, it restores from HEAD. Git takes a
+            # unique prefix of a long option (--so, --st, --w).
             sub=$1; shift; dd=false; skipv=""; first=true; src=""; paths=""; staged=false; wtree=false
             for a in "$@"; do
               if [ -n "$skipv" ]; then [ "$skipv" = s ] && src=$a; skipv=""; continue; fi
               if ! $dd; then
                 case "$a" in
                   --) dd=true; continue ;;
-                  -s | --source) skipv=s; continue ;;
-                  --source=*) src=${a#*=}; continue ;;
+                  --so*=*) src=${a#*=}; continue ;;
+                  -s | --so*) skipv=s; continue ;;
                   -b | -B | --orphan) skipv=b; continue ;;
-                  --staged) staged=true; continue ;;
-                  --worktree) wtree=true; continue ;;
+                  --st*) staged=true; continue ;;
+                  --w*) wtree=true; continue ;;
                   -[!-]*)   # short options, maybe combined (-SW); -s takes the rest as its value
                     o=${a#-}; o=${o%%s*}
                     case "$o" in *S*) staged=true ;; esac
@@ -269,7 +275,9 @@ list_targets() {
               esac
               paths+="$a"$'\n'
             done
-            [ "$sub" = restore ] && $staged && ! $wtree && paths=""
+            if [ "$sub" = restore ] && $staged; then
+              if $wtree; then src=${src:-HEAD}; else paths=""; fi
+            fi
             printf '%s' "$paths" | while IFS= read -r a; do printf '%s\tg:%s\n' "$a" "$src"; done ;;
         esac ;;
     esac
@@ -300,12 +308,14 @@ judge_folder() {
   local p=$1 rel=$2 kind=$3 shown=${2:-the repository folder} src changed why
   if holds_items "$rel" "$p"; then
     case "$kind" in
-      g:*)   # git checkout / restore: refused only if it would change a work.md
+      g:*)   # git checkout / restore: refused only if it would change a work.md (from a source, one that
+             # differs from it in the worktree or the index; from the index, one that differs in the worktree)
         src=${kind#g:}
         case "$src" in
           -* | *_Q_*) changed="its work.md files (the guard can't read the source)" ;;
-          *) if changed=$(git -C "$ROOT" diff --name-only ${src:+"$src"} -- "${rel:-.}" 2>/dev/null); then
-               changed=$(grep -Ei '^docs/work/[^/]+/work\.md$' <<<"$changed" | tr '\n' ' ' | sed 's/ $//')
+          *) if changed=$(git -C "$ROOT" diff --name-only ${src:+"$src"} -- "${rel:-.}" 2>/dev/null) &&
+                { [ -z "$src" ] || changed+=$'\n'$(git -C "$ROOT" diff --cached --name-only "$src" -- "${rel:-.}" 2>/dev/null); }; then
+               changed=$(grep -Ei '^docs/work/[^/]+/work\.md$' <<<"$changed" | sort -u | tr '\n' ' ' | sed 's/ $//')
              else
                changed="its work.md files (git couldn't compare it with the source)"
              fi ;;
@@ -348,28 +358,31 @@ judge() {
       continue
     fi
     if [ -z "$rel" ] || { [ -d "$p" ] && [ ! -L "$p" ]; }; then judge_folder "$p" "$rel" "$2"; continue; fi
-    if git -C "$ROOT" check-ignore -q -- "$rel" 2>/dev/null || git -C "$ROOT" check-ignore -q -- "$rel/" 2>/dev/null; then continue; fi
+    if git -C "$ROOT" check-ignore -- "$rel" "$rel/" >/dev/null 2>&1; then continue; fi
     why=$(edit_allowed "$rel") || add "- $rel:"$'\n'"$why"
   done < <(physpath "$1")
 }
 # expand_braces WORD -> the words brace expansion makes of WORD's comma lists ({a,b}; nested ones from the
-# inside out), one per line; fails if that would be more than 64. Other braces ({x..y}, ${…}) stay as written.
+# inside out), one per line; fails if that would be more than 64 words. Other braces ({x..y}, ${…}) stay as
+# written. Depth first, so a list too big fails after at most 65 finished words.
 expand_braces() {
-  local list=$1$'\n' out="" w pre body post n=1 re='^(.*)\{([^{}]*,[^{}]*)\}(.*)$'
+  local list=$1$'\n' out="" w pre body post new n=0 re='^(.*)\{([^{}]*,[^{}]*)\}(.*)$'
   while [ -n "$list" ]; do
     w=${list%%$'\n'*}; list=${list#*$'\n'}
     if [[ $w =~ $re ]] && [ "${BASH_REMATCH[1]: -1}" != '$' ]; then
-      pre=${BASH_REMATCH[1]}; body=${BASH_REMATCH[2]},; post=${BASH_REMATCH[3]}
-      while [ -n "$body" ]; do list+="$pre${body%%,*}$post"$'\n'; body=${body#*,}; n=$((n + 1)); done
-      [ "$n" -le 64 ] || return 1
+      pre=${BASH_REMATCH[1]}; body=${BASH_REMATCH[2]},; post=${BASH_REMATCH[3]}; new=""
+      while [ -n "$body" ]; do new+="$pre${body%%,*}$post"$'\n'; body=${body#*,}; done
+      list=$new$list
     else
-      out+="$w"$'\n'
+      out+="$w"$'\n'; n=$((n + 1))
+      [ "$n" -le 64 ] || return 1
     fi
   done
   printf '%s' "$out"
 }
 # judge_glob ABS KIND: a glob is also judged by the existing paths it matches (any letter case). Comma lists
-# in braces are expanded first, and each word judged as written and as a glob; other braces are read as *.
+# in braces are expanded first, and each word judged as written and as a glob; other braces are read as *
+# (a list holding ${…} as a whole, and next to another brace or a * as one *, not zsh's **).
 judge_glob() {
   local alts a
   if alts=$(expand_braces "$1") && [ "$alts" != "$1"$'\n' ]; then
@@ -386,7 +399,8 @@ judge_glob() {
 # (any depth in zsh) the literal folder before it is judged as a folder target.
 glob_matches() {
   local pat lit rest m b q r hit
-  pat=$(printf '%s' "$1" | sed -E 's/\{[^}]*\}/*/g')
+  local m1=$'\001'
+  pat=$(printf '%s' "$1" | sed -E "s/\\\$\\{[^}]*\\}/$m1/g; s/\\{[^}]*\\}/$m1/g; s/$m1+/$m1/g; s/\\*$m1/*/g; s/$m1\\*/*/g; s/$m1/*/g")
   lit=${pat%%[*?[]*}; lit=${lit%/*}; rest=${pat#"$lit"/}
   case "$rest" in *'**'*) judge "${lit:-/}" "$2" ;; esac
   # shellcheck disable=SC2231  # $rest is the glob, on purpose

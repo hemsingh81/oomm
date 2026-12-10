@@ -46,14 +46,15 @@ work found it couldn't reach) is still open:
    `git checkout`/`restore` operands are paths whether or not they exist (globs, deleted files).
 6. `work.md` replaced or removed through a folder (`cp`/`mv` into `docs/work/<id>`, `cp -t`, `cp -R x/`,
    `rm -rf` or `mv` of the item folder) is refused in every phase; `git checkout`/`restore` of a folder is
-   refused while a `work.md` in it has uncommitted changes. `mv`'s sources are judged too. A folder (or a
-   source that could be one) copied, moved or linked to `docs/work` or `docs/work/<x>` is refused in every
-   phase, so a work item can't be created or replaced that way.
+   refused while a `work.md` in it has uncommitted changes (staged ones too when it restores from a commit,
+   as `git restore -SW` does). `mv`'s sources are judged too. A folder (or a
+   source that could be one) copied, moved or linked to `docs/work` or `docs/work/<x>` (also written
+   `docs/work/<x>/` when `<x>` doesn't exist yet) is refused in every phase, so a work item can't be created or replaced that way.
 7. `WORK.md` (any letter case) and globs or brace lists that match a `work.md` are refused (comma lists
-   expanded as the shell does; `{x..y}` counts as any name), and so are other spellings the shell reads as
-   `work.md`: `wor\k.md`, `work.md""`, `work.md''`, `$'work.md'` (a `$'…'` with escapes counts as any
+   expanded as the shell does; `{x..y}` and a list holding `${…}` count as any name), and so are other spellings the shell reads as
+   `work.md`: `wor\k.md`, `work.md""`, `work.md''`, `$'work.md'`, `$"work.md"` (a `$'…'` with escapes counts as any
    name). A glob is never read as a branch by `git checkout`, and `git restore --staged` without
-   `--worktree` (index only) isn't a write.
+   `--worktree` (index only) isn't a write; git's unique prefixes of its long options are read too.
 8. Paths are resolved before "inside the repository" is decided: a symlinked spelling of the repository,
    a symlink inside it, another letter case on a case-insensitive file system, and a project opened
    through a symlink (`$PWD` or `OOMM_ROOT`). The edit guard does the same.
