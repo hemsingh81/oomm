@@ -10,3 +10,6 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-10T08:50Z | plan | Waiting on: tech-lead: approve plan | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T09:08Z | plan | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan". Next: implement. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T09:53Z | implement | Implemented test-first: e2e 277 -> 337 (45 new cases fail on main); full suite passed; main merged in. Next: review. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T11:41Z | review | Review approved after 5 rounds (review.md); remaining gaps in the known issue (items 5, 9-18). Next: qa. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T11:56Z | qa | QA pass: 140 criteria probes, no regressions, full suite pass (related speed flake under load, passes alone). Next: release. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T11:57Z | release | Waiting on: Hem Singh: approve release | Hem Singh <hemsingh81@gmail.com> |
