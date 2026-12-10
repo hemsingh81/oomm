@@ -3,7 +3,7 @@ id: 2026-12-10-guard-gaps
 title: Shell guard misses the clobber redirect, home and symlinked paths, and work items replaced through folders
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-10-guard-gaps
-phase: done   # one of the tier's phases, or done
+phase: implement   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -23,8 +23,8 @@ impl_plan_approved: false
 impl_plan_approved_by:
 qa_approved: false
 qa_approved_by:
-release_approved: true
-release_approved_by: Hem Singh <hemsingh81@gmail.com> on 2026-12-10
+release_approved: false
+release_approved_by: 
 # Emergency only (oomm.sh expedite): approvals before implement were deferred and must be confirmed.
 expedited: false
 expedite_confirmed_by:
@@ -44,8 +44,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase done since 2026-12-10. Last: Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the release".
-- **Next step:** None: done.
+- **State:** Reopened at implement on 2026-12-10: CI shellcheck (0.11.0, Ubuntu) failed with 6 warnings in guard-bash.sh; not run locally (no shellcheck here). Adding disable comments with reasons..
+- **Next step:** <fill in before stopping>
 - **Open questions:** none
 - **Watch out for:** nothing yet
 

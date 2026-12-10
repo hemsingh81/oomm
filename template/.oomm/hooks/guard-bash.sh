@@ -112,6 +112,7 @@ emit() {   # emit TARGET AFTER_CD [KIND] -> "TARGET" or "TARGET<tab>KIND", with 
   esac
   case "$t" in
     '~' | '$HOME' | '${HOME}') if $HOME_OK; then t=$HOME; else t=__ANY__; fi ;;
+    # shellcheck disable=SC2088  # matching the literal words ~/ and $HOME/ that the command carries
     '~/'* | '$HOME/'* | '${HOME}/'*) if $HOME_OK; then t="${HOME%/}/${t#*/}"; else t=__ANY__; fi ;;
     '~+' | '~+/'*) if $2; then t=__ANY_CD__; else t="$PWD${t#\~+}"; fi ;;
     '~'*) if $2; then t=__ANY_CD__; else t=__ANY__; fi ;;
@@ -121,7 +122,7 @@ emit() {   # emit TARGET AFTER_CD [KIND] -> "TARGET" or "TARGET<tab>KIND", with 
     "'_Q_'" | '"_Q_"') t=__ANY__ ;;
     *) if $2; then   # relative after a cd: refused in every phase if its name could be a work.md
          last=$(lower "${t##*/}" | sed -E 's/\{[^}]*\}/*/g')
-         # shellcheck disable=SC2254  # $last is a pattern on purpose
+         # shellcheck disable=SC2254,SC2194  # $last is a pattern on purpose
          case work.md in $last) t=__WORKMD_CD__ ;; *) t=__ANY_CD__ ;; esac
        fi ;;
   esac
@@ -211,15 +212,18 @@ list_targets() {
           srcs+="$a"$'\n'; n=$((n + 1))
         done
         if ! $tdir; then
+          # shellcheck disable=SC2106  # continue moves on to the next command part (the | while loop above)
           [ "$n" -gt 0 ] || continue
           dest=$(printf '%s' "$srcs" | tail -n 1); srcs=$(printf '%s' "$srcs" | sed '$d'); n=$((n - 1))
           [ -n "$srcs" ] && srcs+=$'\n'
         fi
+        # shellcheck disable=SC2106  # continue moves on to the next command part (the | while loop above)
         [ -n "$dest" ] || continue
         into=false; at=false; dx=$dest   # dx: where it is, with ~ and $HOME worked out, for the -d test
         if $HOME_OK; then
           case "$dest" in
             '~' | '$HOME' | '${HOME}') dx=$HOME ;;
+            # shellcheck disable=SC2088  # matching the literal words ~/ and $HOME/ that the command carries
             '~/'* | '$HOME/'* | '${HOME}/'*) dx="${HOME%/}/${dest#*/}" ;;
           esac
         fi
@@ -481,6 +485,7 @@ judge_glob() {
     prime_paths "${rels%$'\n'}"
     while IFS= read -r a; do
       judge "$a" "$2"
+      # shellcheck disable=SC1083  # { is a bracket member here: a brace list marks a glob word
       case "$a" in *[*?[{]*) glob_matches "$a" "$2" ;; esac
     done <<<"$alts"
     return
