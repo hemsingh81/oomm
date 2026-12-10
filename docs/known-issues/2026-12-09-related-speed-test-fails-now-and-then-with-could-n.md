@@ -6,7 +6,7 @@ status: open              # open | workaround | fixed | wont-fix
 owner: Hem Singh <hemsingh81@gmail.com>
 created: 2026-12-09
 found_in: v1.2.8 (tests only)
-work_item:                # docs/work/<id>/ once someone picks it up
+work_item: docs/work/2026-12-10-related-flake/
 sources: tests/related.sh
 ---
 
