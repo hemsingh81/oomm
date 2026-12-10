@@ -13,3 +13,4 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-10T11:41Z | review | Review approved after 5 rounds (review.md); remaining gaps in the known issue (items 5, 9-18). Next: qa. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T11:56Z | qa | QA pass: 140 criteria probes, no regressions, full suite pass (related speed flake under load, passes alone). Next: release. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T11:57Z | release | Waiting on: Hem Singh: approve release | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T12:13Z | release | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the release". Next: done. | Hem Singh <hemsingh81@gmail.com> |
