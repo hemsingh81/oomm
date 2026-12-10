@@ -58,6 +58,8 @@ t "bash: ignored dir allowed" 0 "$(gbash 'rm -rf dist')"
 t "bash: docs allowed" 0 "$(gbash 'echo x >> docs/api/x.md')"
 t "bash: heredoc body ignored" 0 "$(gbash "$(printf 'cat > /tmp/x <<EOF\na > src/a.js\nEOF')")"
 t "bash: stderr redirect allowed" 0 "$(gbash 'ls 2>&1 >/dev/null')"
+# a \001 byte (the parser's record separator) can't hide a redirect
+t "bash: a \\001 byte in the command blocked" 2 "$(gbash "$(printf "echo '\001' > src/a.js")")"
 # review finding 2: quoted targets are still targets; text inside quotes is not a target
 t "bash: quoted redirect target" 2 "$(gbash 'echo hi > "src/a.js"')"
 t "bash: BSD sed -i '' with quoted file" 2 "$(gbash "sed -i '' 's/a/b/' \"src/a.js\"")"
@@ -133,6 +135,65 @@ t "bash: then sed -i is still seen" 2 "$(gbash "if true; then sed -i '' 's/a/b/'
 t "bash: cd in a subshell means any file" 2 "$(gbash '(cd docs && echo x > a.md); echo y > b.md')"
 t "bash: cd ~, then a relative target blocked (any file)" 2 "$(gbash 'cd ~ && echo x > notes.txt')"
 t "edit: outside via .. allowed" 0 "$(guard ../outside.js)"
+# clobber and both-streams redirects are redirects too
+t "bash: >| into code blocked" 2 "$(gbash 'echo x >| src/a.js')"
+t "bash: >|file into code blocked" 2 "$(gbash 'echo x >|src/a.js')"
+t "bash: >>| (zsh) into code blocked" 2 "$(gbash 'echo x >>| src/a.js')"
+t "bash: >& file into code blocked" 2 "$(gbash 'echo x >& src/a.js')"
+t "bash: >&file into code blocked" 2 "$(gbash 'echo x >&src/a.js')"
+t "bash: >&2 still allowed" 0 "$(gbash 'ls >&2')"
+t "bash: closing a descriptor allowed" 0 "$(gbash 'exec 3>&-')"
+# ~ is the home folder (outside the repository), not a folder named ~ in it
+mkdir -p "$W/home"
+gh() { HOME="$W/home" gbash "$1"; }
+t "bash: a file in the home folder allowed" 0 "$(gh 'echo x > ~/notes.txt')"
+t "bash: cp into the home folder allowed" 0 "$(gh 'cp /tmp/x ~/n.txt')"
+t "bash: \$HOME/file allowed" 0 "$(gh 'echo x > $HOME/notes.txt')"
+WB=$(basename "$W")   # ~/../../$WB/repo is the repository; read as a folder named ~ it would be outside it
+t "bash: ~/.. back into the repository blocked" 2 "$(gh "echo x > ~/../../$WB/repo/src/a.js")"
+t "bash: ~ after HOME is changed counts as any file" 2 "$(gh "HOME=$R; echo x > ~/src/a.js")"
+t "bash: ~user counts as any file" 2 "$(gh 'echo x > ~nobody/x')"
+t "bash: ~+ is the folder the command runs in" 2 "$(gh 'echo x > ~+/src/a.js')"
+# folders: judged by what they hold
+t "bash: git checkout of docs allowed" 0 "$(gbash 'git checkout -- docs')"
+t "bash: git restore of docs allowed" 0 "$(gbash 'git restore docs')"
+t "bash: git checkout of a docs folder allowed" 0 "$(gbash 'git checkout -- docs/architecture')"
+t "bash: git checkout of src blocked" 2 "$(gbash 'git checkout -- src')"
+t "bash: git checkout -- . blocked" 2 "$(gbash 'git checkout -- .')"
+t "bash: git checkout . blocked" 2 "$(gbash 'git checkout .')"
+t "bash: git restore . blocked" 2 "$(gbash 'git restore .')"
+t "bash: rm -rf of the repository blocked" 2 "$(gbash "rm -rf $R")"
+t "bash: git checkout of a glob blocked" 2 "$(gbash 'git checkout -- src/*.js')"
+t "bash: git checkout of a file that isn't there blocked" 2 "$(gbash 'git checkout -- nothere.js')"
+t "bash: git checkout of a branch allowed" 0 "$(gbash 'git checkout main')"
+t "bash: git checkout -b allowed" 0 "$(gbash 'git checkout -b feat')"
+# a glob is never a branch name, even when a remote has branches (for-each-ref reads it as a pattern)
+git update-ref refs/remotes/origin/feat HEAD; git update-ref refs/remotes/origin/srcx HEAD
+t "bash: git checkout of a branch only on a remote allowed" 0 "$(gbash 'git checkout feat')"
+t "bash: git checkout * blocked" 2 "$(gbash 'git checkout *')"
+t "bash: git checkout src* blocked" 2 "$(gbash 'git checkout src*')"
+git update-ref -d refs/remotes/origin/feat; git update-ref -d refs/remotes/origin/srcx
+t "bash: git restore --staged only changes the index" 0 "$(gbash 'git restore --staged .')"
+t "bash: git restore --staged --worktree blocked" 2 "$(gbash 'git restore --staged --worktree .')"
+t "bash: git restore --staged --wo (a prefix of --worktree) blocked" 2 "$(gbash 'git restore --staged --wo src')"
+mkdir -p "$W/evil"   # a folder outside the repository
+t "bash: cp -R of a folder to a new item folder ending in / blocked" 2 "$(gbash "cp -R $W/evil docs/work/G-9/")"
+t "bash: mv of a folder to a new item folder ending in / blocked" 2 "$(gbash "mv $W/evil docs/work/G-9/")"
+t "bash: mv of code out of the repository blocked" 2 "$(gbash 'mv src/a.js /tmp/')"
+# the repository spelled another way, or reached through a symlink
+ln -s "$R" "$W/rlink"; ln -s ../src docs/link
+t "bash: code through a symlinked repository path blocked" 2 "$(gbash "echo x > $W/rlink/src/a.js")"
+t "bash: code through a symlink inside the repository blocked" 2 "$(gbash 'echo x > docs/link/a.js')"
+t "bash: run from a symlinked project folder, code blocked" 2 "$(cd "$W/rlink" && CLAUDE_PROJECT_DIR="$W/rlink" gbash 'echo x > src/a.js')"
+t "bash: OOMM_ROOT spelled through a symlink, code blocked" 2 "$(OOMM_ROOT="$W/rlink" gbash 'echo x > src/a.js')"
+t "bash: docs through a symlinked repository path allowed" 0 "$(gbash "echo x > $W/rlink/docs/n.md")"
+t "edit: code through a symlinked repository path blocked" 2 "$(echo "{\"tool_input\":{\"file_path\":\"$W/rlink/src/a.js\"}}" | $B $H/guard-edit.sh >/dev/null 2>&1; echo $?)"
+t "edit: code through a symlink inside the repository blocked" 2 "$(guard docs/link/a.js)"
+RU=$(printf '%s' "$R" | tr '[:lower:]' '[:upper:]')
+if [ "$R" -ef "$RU" ]; then   # case-insensitive file system (macOS)
+  t "bash: the repository path in another case, code blocked" 2 "$(gbash "echo x > $RU/src/a.js")"
+fi
+rm docs/link
 
 # ---------- reserved words and intent
 for p in "oomm-init" "/oomm-status" "OOMM SYNC bootstrap" "Oomm-Init team"; do t "keyword '$p'" 1 "$(hook "$p" | grep -c 'RESERVED COMMAND')"; done
@@ -150,6 +211,7 @@ WF="$R/docs/work/F-1/work.md"
 gedit() { jq -cn --arg f "$1" --argjson x "$2" '{tool_input: ({file_path: $f} + $x)}' | $B $H/guard-edit.sh >/dev/null 2>&1; echo $?; }
 t "work.md: hand approval blocked" 2 "$(gedit "$WF" '{"old_string":"spec_approved: false","new_string":"spec_approved: true"}')"
 t "work.md: hand phase blocked" 2 "$(gedit "$WF" '{"edits":[{"old_string":"x","new_string":"phase: implement"}]}')"
+t "work.md: hand approval in WORK.md blocked" 2 "$(gedit "$R/docs/work/F-1/WORK.md" '{"new_string":"spec_approved: true"}')"
 t "work.md: approved_by forged blocked" 2 "$(gedit "$WF" '{"new_string":"plan_approved_by: Lee Lead"}')"
 t "work.md: other fields allowed" 0 "$(gedit "$WF" '{"old_string":"x","new_string":"title: Invoice export to CSV and XLSX"}')"
 t "work.md: rewrite keeping records allowed" 0 "$(gedit "$WF" "$(jq -n --rawfile c "$WF" '{content: ($c + "\nnotes\n")}')")"
@@ -181,6 +243,89 @@ t "bash: cd, then work.md still refused once code may change" 2 "$(gbash "cd $R 
 t "bash: cd, then sed -i on work.md still refused" 2 "$(gbash "cd $R; sed -i '' 's/a/b/' docs/work/F-1/work.md")"
 t "bash: cd into the item, then work.md refused" 2 "$(gbash "cd docs/work/F-1 && echo x >> work.md")"
 t "bash: cd, then a name ending in work.md is just a file" 0 "$(gbash "cd docs && echo x >> architecture/network.md")"
+t "bash: >! (zsh) into work.md refused" 2 "$(gbash 'echo x >! docs/work/F-1/work.md')"
+t "bash: >| into work.md refused" 2 "$(gbash 'echo x >| docs/work/F-1/work.md')"
+t "bash: ~/.. into work.md refused" 2 "$(gh "echo x >> ~/../../$WB/repo/docs/work/F-1/work.md")"
+t "bash: work.md through a symlinked repository path refused" 2 "$(gbash "echo x >> $W/rlink/docs/work/F-1/work.md")"
+# a work item's records replaced or removed through its folder
+t "bash: cp of a work.md into an item folder refused" 2 "$(gbash 'cp /tmp/x/work.md docs/work/F-1/')"
+t "bash: mv of a work.md into an item folder refused" 2 "$(gbash 'mv /tmp/x/work.md docs/work/F-1')"
+t "bash: cp -R of a folder's contents into an item refused" 2 "$(gbash 'cp -R /tmp/x/ docs/work/F-1')"
+t "bash: cp -t into an item folder refused" 2 "$(gbash 'cp -t docs/work/F-1 /tmp/x/work.md')"
+t "bash: rm -rf of an item folder refused" 2 "$(gbash 'rm -rf docs/work/F-1')"
+t "bash: mv of an item folder away refused" 2 "$(gbash 'mv docs/work/F-1 /tmp/')"
+t "bash: cp of another file into an item folder allowed" 0 "$(gbash 'cp /tmp/x/notes.md docs/work/F-1/')"
+t "bash: cp into docs allowed" 0 "$(gbash 'cp /tmp/x/a.md docs/')"
+git add docs/work/F-1; printf '\n' >> docs/work/F-1/work.md
+t "bash: git checkout of an item with an uncommitted work.md refused" 2 "$(gbash 'git checkout -- docs/work/F-1')"
+t "bash: git checkout of docs with an uncommitted work.md refused" 2 "$(gbash 'git checkout -- docs')"
+git update-ref refs/remotes/origin/feat HEAD
+t "bash: git checkout * with an uncommitted work.md refused" 2 "$(gbash 'git checkout *')"
+git update-ref -d refs/remotes/origin/feat
+t "bash: git restore --staged . leaves work.md alone" 0 "$(gbash 'git restore --staged .')"
+t "bash: git restore --staged docs leaves work.md alone" 0 "$(gbash 'git restore --staged docs')"
+t "bash: git restore -S of an item leaves work.md alone" 0 "$(gbash 'git restore -S docs/work/F-1')"
+t "bash: git restore -SW of an item refused" 2 "$(gbash 'git restore -SW docs/work/F-1')"
+t "bash: git restore -S --worktree of an item refused" 2 "$(gbash 'git restore -S --worktree docs/work/F-1')"
+git add docs/work/F-1
+# restoring the index and the worktree with no source restores from HEAD: a staged work.md change counts
+t "bash: git restore -SW of an item with a staged work.md refused" 2 "$(gbash 'git restore -SW docs/work/F-1')"
+t "bash: git restore --staged --worktree . with a staged work.md refused" 2 "$(gbash 'git restore --staged --worktree .')"
+t "bash: git restore --sou=HEAD (a prefix of --source) with a staged work.md refused" 2 "$(gbash 'git restore --sou=HEAD docs')"
+t "bash: git restore -S --wo of work.md refused" 2 "$(gbash 'git restore -S --wo docs/work/F-1/work.md')"
+t "bash: git checkout of docs with the records committed allowed" 0 "$(gbash 'git checkout -- docs')"
+# work.md in another case or through a glob
+t "bash: WORK.md refused" 2 "$(gbash 'echo x >> docs/work/F-1/WORK.md')"
+t "bash: a glob matching work.md refused" 2 "$(gbash 'echo x >> docs/work/F-1/work.m*')"
+t "bash: sed -i on w* refused" 2 "$(gbash "sed -i '' 's/a/b/' docs/work/F-1/w*")"
+c="sed -i '' 's/a/b/' docs/work/F-1/{work,x}.md"   # in a variable: bash 3.2 expands braces inside "$(… "…")"
+t "bash: sed -i on a brace list refused" 2 "$(gbash "$c")"
+c="sed -i '' 's/a/b/' docs/work/F-1/{plan,requirement}.md"
+t "bash: sed -i on a brace list of other docs allowed" 0 "$(gbash "$c")"
+c="sed -i '' 's/a/b/' docs/work/F-1/{plan,req{x,y}}.md"
+t "bash: sed -i on a nested brace list of other docs allowed" 0 "$(gbash "$c")"
+c="echo x >> docs/work/F-1/{plan,w{x,ork}}.md"
+t "bash: a nested brace list naming work.md refused" 2 "$(gbash "$c")"
+c="echo x >> docs/work/F-1/{v..x}ork.md"
+t "bash: a brace range still counts as any name" 2 "$(gbash "$c")"
+# spellings the shell reads as work.md
+t "bash: wor\\k.md refused" 2 "$(gbash 'echo x >> docs/work/F-1/wor\k.md')"
+t "bash: work.md\"\" refused" 2 "$(gbash 'echo x >> docs/work/F-1/work.md""')"
+t "bash: work.md'' refused" 2 "$(gbash "echo x >> docs/work/F-1/work.md''")"
+t "bash: \$'work.md' refused" 2 "$(gbash "echo x >> docs/work/F-1/\$'work.md'")"
+t "bash: \$'wor\\x6b.md' refused" 2 "$(gbash "echo x >> docs/work/F-1/\$'wor\\x6b.md'")"
+t "bash: sed -i on wor\\k.md refused" 2 "$(gbash "sed -i '' 's/a/b/' docs/work/F-1/wor\\k.md")"
+t "bash: cd, then work.md'' refused" 2 "$(gbash "cd docs/work/F-1 && echo x >> work.md''")"
+# a new or replaced work item folder copied or moved into docs/work
+t "bash: cp -R of a folder into docs/work refused" 2 "$(gbash "cp -R $W/evil docs/work/")"
+t "bash: mv of a folder to a new item folder refused" 2 "$(gbash "mv $W/evil docs/work/G-9")"
+t "bash: ln -s of a folder as an item folder refused" 2 "$(gbash "ln -s $W/evil docs/work/G-9")"
+t "bash: mv -T of a folder over an item refused" 2 "$(gbash "mv -T $W/evil docs/work/F-1")"
+t "bash: cp of a file into an item folder still allowed" 0 "$(gbash 'cp notes.md docs/work/F-1/')"
+t "bash: cp -R of a folder into an item folder allowed" 0 "$(gbash "cp -R $W/evil docs/work/F-1/")"
+t "bash: cp -R of a folder to a new item folder ending in / refused" 2 "$(gbash "cp -R $W/evil docs/work/G-9/")"
+t "bash: mv of a folder to a new item folder ending in / refused" 2 "$(gbash "mv $W/evil docs/work/G-9/")"
+# ~ worked out before deciding "into the folder": the repository under HOME, an existing item folder
+t "bash: cp -R of a folder into ~/…/<existing item>/ allowed" 0 "$(HOME="$W" gbash "cp -R $W/evil ~/repo/docs/work/F-1/")"
+t "bash: cp -R of a folder to ~/…/<new item>/ refused" 2 "$(HOME="$W" gbash "cp -R $W/evil ~/repo/docs/work/G-9/")"
+t "bash: \$\"work.md\" refused" 2 "$(gbash 'echo x >> docs/work/F-1/$"work.md"')"
+t "bash: sed -i on \$\"work.md\" refused" 2 "$(gbash "sed -i '' 's/a/b/' docs/work/F-1/\$\"work.md\"")"
+c="sed -i '' s/a/b/ docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}*.md"
+t "bash: a 64-word brace list of other docs allowed" 0 "$(gbash "$c")"
+# brace lists cost at most 64 words per command (all lists together), then count as *
+c="sed -i '' s/a/b/"; for i in 0 1 2 3 4 5 6 7 8 9; do c+=" docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}$i.md"; done
+c+=" docs/work/F-1/work.md"; s0=$SECONDS; r=$(gbash "$c")
+t "bash: ten 64-word brace lists and work.md refused" 2 "$r"
+t "bash: ten 64-word brace lists judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+c="sed -i '' s/a/b/ docs/x.md docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}0.md docs/work/F-1/{plan,work}.md"
+t "bash: a brace list past the budget still refused for work.md" 2 "$(gbash "$c")"
+c='tee docs/work/F-1/{work.md,${x}}'
+t "bash: a brace list with \${x} naming work.md refused" 2 "$(gbash "$c")"
+t "bash: docs/**/work.md refused" 2 "$(gbash 'echo x >> docs/**/work.md')"
+t "bash: cd, then WORK.md refused" 2 "$(gbash 'cd docs/work/F-1 && echo x >> WORK.md')"
+t "bash: cd, then w* refused" 2 "$(gbash 'cd docs/work/F-1 && echo x >> w*')"
+t "bash: a glob matching other docs allowed" 0 "$(gbash "sed -i '' 's/a/b/' docs/work/F-1/req*.md")"
+t "bash: a glob matching nothing allowed" 0 "$(gbash 'echo x >> docs/work/F-1/notes.m*')"
 ho F-1; t "stop ok" 0 "$(stopc)"
 for d in review security qa release; do touch docs/work/F-1/$d.md; done
 t "advance --to qa" qa "$(O advance F-1 --to qa >/dev/null; ph F-1)"
@@ -217,6 +362,26 @@ git switch -qc test/q1; O new Q-1 test "Regression tests for export" >/dev/null;
 t "test tier: test file allowed" 0 "$(guard tests/a.test.js)"
 t "test tier: spec file allowed" 0 "$(guard src/export.spec.ts)"
 t "test tier: product code blocked" 2 "$(guard src/a.js)"
+# a brace list that isn't expanded (past the budget, or over 64 words) is judged as * too, not only as written
+c="tee docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}0.md src/{a.js,x/tests/y}"
+t "test tier: a brace list past the budget naming code refused" 2 "$(gbash "$c")"
+l=a.js; for i in $(seq 1 70); do l+=",w$i"; done
+c="tee src/{$l,x/tests/y}"
+t "test tier: a brace list over 64 words naming code refused" 2 "$(gbash "$c")"
+l=a; for i in $(seq 1 70); do l+=",w$i"; done
+c="tee docs/{$l}.md"
+t "test tier: a brace list over 64 words of docs allowed" 0 "$(gbash "$c")"
+# Unicode case folding (APFS): worK.md with K = U+212A KELVIN SIGN is work.md there
+K=$(printf '\342\204\252')
+if [ -e docs/work/Q-1/WORK.md ]; then
+  t "test tier: wor<KELVIN>.md refused" 2 "$(gbash "echo x >> docs/work/Q-1/wor${K}.md")"
+  t "test tier: docs/wor<KELVIN>/<id>/work.md refused" 2 "$(gbash "echo x >> docs/wor${K}/Q-1/work.md")"
+  t "test tier: rm -rf docs/wor<KELVIN>/<id> refused" 2 "$(gbash "rm -rf docs/wor${K}/Q-1")"
+  mkdir -p "$W/evil"
+  t "test tier: mv of a folder to docs/wor<KELVIN>/<new id> refused" 2 "$(gbash "mv $W/evil docs/wor${K}/G-9")"
+else
+  echo "note: case-sensitive file system, Unicode case folding cases skipped"; pass=$((pass + 4))
+fi
 git add -A; git commit -qm q1
 git switch -qc hotfix/h1; O new H-1 hotfix "500s on login" >/dev/null; ho H-1
 touch docs/work/H-1/requirement.md docs/work/H-1/plan.md; O advance H-1 >/dev/null
