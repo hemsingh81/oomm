@@ -11,6 +11,9 @@ B=${OOMM_TEST_BASH:-bash}
 # sets OOMM_*): none of that may leak into the repositories under test.
 unset CLAUDE_PROJECT_DIR OOMM_ROOT OOMM_CONFIG OOMM_BIN OOMM_IGNORE_FREEZE OOMM_SKIP_HANDOFF CI
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1   # the tester's own git settings don't apply
+# No background auto maintenance: after a commit, git 2.5x may start a repack that races the next commits
+# in a fixture and deletes objects they still need ("could not parse HEAD").
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=maintenance.auto GIT_CONFIG_VALUE_0=false
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/oomm-test.XXXXXX")
 W=$(cd "$W" && pwd -P)

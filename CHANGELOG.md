@@ -19,6 +19,10 @@ review the diff and commit it. A release that needs you to do something says so 
   keywords (`if`, `then`, `else`, `do`, `while`, `{`, `!`, `time` and the like) are now checked too.
   Code in a repository that lives in a temp folder (`/tmp`, `$TMPDIR`) is no longer mistaken for a temp file
   (any spelling of its path counts: see the next entry).
+- **Tests: no more random `related` failures.** After a commit, git 2.5x may start a repack in the
+  background; on a busy machine several overlapped the speed test's 200 commits and deleted objects they
+  still needed ("could not parse HEAD"). The test suites now turn git's auto maintenance off. Nothing
+  changes for your own repositories.
 - **Fix: more ways past the shell guard, and two wrong blocks.** The shell guard now judges the file the
   shell will really write:
   - **Redirects:** `>|`, `>&file` and zsh's `>!`, `>>|` and `>>!` are seen (`>&2`, `2>&1` and `>&-` are

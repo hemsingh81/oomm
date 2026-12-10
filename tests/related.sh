@@ -99,6 +99,9 @@ for s in oomm-intake oomm-plan oomm-implement oomm-review; do
 done
 t "AC-12: AGENTS.md lists it" 1 "$(grep -c 'oomm.sh related' "$TEMPLATE/AGENTS.md" | awk '{print ($1 > 0)}')"
 
+# git's background auto maintenance (a repack after a commit) races the 200 commits below and can lose HEAD
+t "fixture: git auto maintenance is off" false "$(git config maintenance.auto)"
+
 # Speed: 200 past items and 100 pages, under 2 seconds.
 for i in $(seq 1 100); do page "docs/architecture/m$i.md" "Module $i" "src/m$i/"; done
 git add -A && git commit -qm pages
