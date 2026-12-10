@@ -156,7 +156,6 @@ while IFS= read -r t; do
     why=$(edit_allowed "__any_code_file__") || reasons+="- a relative path after a cd: the guard can't tell which file it names, so it counts as code. Write it as an absolute path ($ROOT/…); that is not a work-around:"$'\n'"$why"$'\n'
     continue
   fi
-  case "$t" in /tmp/* | /private/tmp/* | /var/folders/* | "${TMPDIR:-/nonexistent}"*) continue ;; esac
   case "$t" in /*) abs=$t ;; *) abs="$PWD/$t" ;; esac
   abs=$(normpath "$abs")
   case "$abs" in "$ROOT"/*) ;; *) continue ;; esac

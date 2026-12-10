@@ -78,6 +78,11 @@ t "bash: cd /tmp, then a relative file blocked (any file)" 2 "$(gbash 'cd /tmp &
 t "bash: pushd, then a relative file blocked" 2 "$(gbash 'pushd docs >/dev/null && echo x > notes.md')"
 t "bash: cd, then an absolute doc judged as written" 0 "$(gbash "cd docs && echo x > $R/docs/n.md")"
 t "bash: cd, then an absolute code path judged as written" 2 "$(gbash "cd docs && echo x > $R/src/a.js")"
+# a repository that lives in a temp folder: its code isn't a temp file
+TR=$(mktemp -d /tmp/oomm-tmprepo.XXXXXX); TR=$(cd "$TR" && pwd -P); new_repo "$TR/r"
+t "bash: code in a repository under /tmp is still code" 2 "$(cd "$TR/r" && CLAUDE_PROJECT_DIR="$TR/r" $B -c "jq -n --arg c 'echo x > $TR/r/src/a.js' '{tool_input:{command:\$c}}' | $B .oomm/hooks/guard-bash.sh >/dev/null 2>&1; echo \$?")"
+t "bash: a temp file outside the repository still allowed" 0 "$(gbash "echo x > /tmp/oomm-scratch.txt")"
+case "$TR" in /*/oomm-tmprepo.?*) rm -rf "$TR" ;; esac
 t "bash: cd, then a ~+ path blocked" 2 "$(gbash 'cd docs/sub && echo x > ~+/../../src/a.js')"
 t "bash: cd, then cp to a ~+ path blocked" 2 "$(gbash 'cd docs/sub && cp /tmp/x ~+/../../src/a.js')"
 t "bash: c\\d counts as cd" 2 "$(gbash 'c\d docs && echo x > ../src/a.js')"
