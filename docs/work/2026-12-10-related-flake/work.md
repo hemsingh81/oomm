@@ -3,12 +3,12 @@ id: 2026-12-10-related-flake
 title: related speed test fails now and then with could not parse HEAD
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-10-related-flake
-phase: requirement   # one of the tier's phases, or done
+phase: plan   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
 owner: Hem Singh <hemsingh81@gmail.com>   # who is driving it now
-waiting_on:    # who or what it is blocked on, e.g. "product-owner: approve spec"
+waiting_on: Hem Singh: approve plan   # who or what it is blocked on, e.g. "product-owner: approve spec"
 created: 2026-12-10   # last activity = last row of log.md
 # Approvals. Recorded by .oomm/oomm.sh approve, which checks the approver's role.
 discovery_approved: false
@@ -41,10 +41,10 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Created as a bug; phase requirement.
-- **Next step:** An investigator is finding the root cause of `fatal: could not parse HEAD` in `tests/related.sh:101-108`. Then write requirement.md (repro) and plan.md (proven cause and fix), and ask Hem to approve the plan.
+- **State:** Phase plan since 2026-12-10. Last: Repro written (investigator).
+- **Next step:** Hem approves plan.md. Then implement it: one env line in `tests/lib.sh:13`, a regression check in `tests/related.sh`, the parallel before/after proof, docs.
 - **Open questions:** none
-- **Watch out for:** nothing yet
+- **Watch out for:** The cause is git's own background auto maintenance (geometric repack, git 2.54), not the engine. The investigator's repro script is in the session scratchpad (`repro.sh before|after`), which isn't kept.
 
 The history (phase changes, approvals with the approver's words, resets) is in `log.md`, written by
 `oomm.sh`.

@@ -6,3 +6,5 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | When (UTC) | Phase | Note | Who |
 |------------|-------|------|-----|
 | 2026-12-10T15:46Z | requirement | Work item created (bug). | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T15:56Z | requirement | Repro written (investigator). Next: plan. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T15:56Z | plan | Waiting on: Hem Singh: approve plan | Hem Singh <hemsingh81@gmail.com> |
