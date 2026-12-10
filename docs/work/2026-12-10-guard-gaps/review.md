@@ -77,5 +77,17 @@ U+0001 byte counts as any file and is still checked. 7 new e2e cases, all failed
 Improvement logged for the cost of many plain targets. Still open: a new `worK.md` (Kelvin) in an item
 folder without a `work.md` can't be recognised before the file exists.
 
-## Round 5
-Check of the round 4 fixes; see below.
+## Round 5: approve
+Round 4 fixes confirmed on APFS (`*` form of unexpanded lists, Kelvin spellings of existing paths, the
+U+0001 byte); no common docs or test command newly refused; e2e 391/0.
+
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | should-fix | Kelvin `worK.md` before the file exists recorded only here, not in the known issue | Known issue item 16 |
+| 2 | nit | A raw U+0001 in a heredoc or quoted text now blocks where code isn't allowed | Known issue item 17 |
+| 3 | nit | U+0001 counts as any file, not a possible `work.md` (also before) | Known issue item 17 |
+| 4 | nit | `..` inside an unexpanded brace list (also on `main`) | Known issue item 18 |
+| 5 | nit | Flow page line references `:24-27`, `:79` off | Fixed (`:21-24`, `:80`) |
+| 6 | nit | Kelvin e2e cases counted as passes when skipped | Noted in `test-strategy.md` |
+
+No code changed after this round; the review stands.

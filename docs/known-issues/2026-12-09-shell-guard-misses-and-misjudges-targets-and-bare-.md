@@ -42,6 +42,18 @@ work found it couldn't reach) is still open:
     "$rel/"`) asks only whether a rule matches, not whether the file is tracked, so with `*.log` in
     `.gitignore` and `src/keep.log` committed anyway, a shell write to `src/keep.log` is allowed while code
     is blocked. Also on `main`.
+16. **A new `work.md` spelled with the Kelvin sign (U+212A).** On a case-insensitive file system (APFS)
+    `worK.md` with that `K` is `work.md`. The guard recognises it only when the file or folder already
+    exists, so `mkdir docs/work/N8; echo x > docs/work/N8/wor<K>.md` (or `docs/wor<K>/N9/work.md`) can
+    create a new item's `work.md`. Fix: fold `\xE2\x84\xAA` to `k` before the `work.md` and `docs/work`
+    checks (K is the only letter of those names with a non-ASCII case fold).
+17. **A raw U+0001 byte in a command** counts as "any file", not "could be a `work.md`": where code may
+    change, `ln -s docs/work/T-1 "a<01>b"` then `echo x > "a<01>b/work.md"` writes the item's `work.md`
+    (also before this fix). The other way round, a raw byte in a heredoc or quoted text now blocks a
+    command wherever code isn't allowed. Fix: refuse any command holding a raw U+0001 in every phase.
+18. **`..` inside a brace list the guard doesn't expand.** Past the 64-word budget a list is judged in its
+    `*` form, which hides a `..` part: under a test item, `tee <64-word list> tests/{../src/a.js,x}` writes
+    `src/a.js` (also on `main`). Fix: count an unexpanded list holding `..` or `/` as any file.
 
 ### Fixed by docs/work/2026-12-10-guard-gaps/
 1. `>|`, `>&file` and zsh's `>!`, `>>|`, `>>!` are read as redirects (the command was split at `|` and
