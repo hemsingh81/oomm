@@ -3,7 +3,7 @@ id: 2026-12-10-guard-rest
 title: Shell guard: remaining gaps (git rm/clean/reset/mv, pathspec-from-file, tracked ignored files, Kelvin, U+0001, braces, sed redirects)
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-10-guard-rest
-phase: requirement   # one of the tier's phases, or done
+phase: plan   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -43,8 +43,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Created as a bug; phase requirement.
-- **Next step:** The author subagent is drafting requirement.md and plan.md from the scope decisions above. Then advance to plan, present it, and ask Hem to approve the plan (and any questions it raises).
+- **State:** Phase plan since 2026-12-10. Last: Requirement written (author, with real repro runs).
+- **Next step:** <fill in before stopping>
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
