@@ -3,12 +3,12 @@ id: 2026-12-10-webhook-on-stdin
 title: Slack and Teams webhook address is passed on the curl command line
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-10-webhook-on-stdin
-phase: review   # one of the tier's phases, or done
+phase: release   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
 owner: Hem Singh <hemsingh81@gmail.com>   # who is driving it now
-waiting_on:    # who or what it is blocked on, e.g. "product-owner: approve spec"
+waiting_on: tech-lead: approve release   # who or what it is blocked on, e.g. "product-owner: approve spec"
 created: 2026-12-10   # last activity = last row of log.md
 # Approvals. Recorded by .oomm/oomm.sh approve, which checks the approver's role.
 discovery_approved: false
@@ -42,8 +42,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase review since 2026-12-10. Last: notify.sh sends the address via curl -K -; reports 44/0 (new check failed before the fix).
-- **Next step:** Reviewer subagent is reviewing; record review.md and fix findings, then QA (qa.md), release.md, and Hem's release approval; PR, merge on Hem's yes.
+- **State:** Phase release since 2026-12-10. Last: QA passed (qa.md): webhook never in process args; reports 45/0.
+- **Next step:** Hem approves the release (release.md); CI on the PR must be green; merge only on Hem's yes. Then the shell guard gaps item.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
