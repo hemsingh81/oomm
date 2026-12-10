@@ -36,9 +36,13 @@ Found during the review of `docs/work/2026-12-09-guard-cd-paths/`. All of these 
    the shell (found in review of 2026-12-09-guard-cd-paths, round 10).
 7. **Case and globs on macOS.** On a case-insensitive file system, `echo x >> docs/work/<id>/WORK.md`
    or the glob `docs/work/<id>/work.m*` reaches `work.md` without matching the refusal.
+8. **A symlinked spelling of the repository path.** "Inside the repository" compares text, so a target
+   written through a symlink (`/tmp/…` when the repository is `/private/tmp/…`, or the reverse; any
+   repository behind a symlink) is judged as outside it and allowed (found in review of
+   2026-12-09-guard-cd-paths, round 13).
 
 ## Who is affected, and how badly
-Items 1, 2, 4, 5, 6 and 7 are narrow ways past the guard; 6 and 7 can rewrite a work item's records. The
+Items 1, 2, 4, 5, 6, 7 and 8 are narrow ways past the guard; 6 and 7 can rewrite a work item's records. The
 git pre-commit hook and the PR check still catch hand approvals and tier changes, not every record edit.
 Items 2 (home folder) and 3 are also wrong blocks; they cost a retry.
 

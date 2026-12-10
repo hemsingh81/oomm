@@ -26,7 +26,7 @@ covered by `tests/e2e.sh`.
 `bash tests/run-all.sh`, exit 0:
 ```
 shellcheck: SKIPPED: not installed
-e2e: PASS=275 FAIL=0
+e2e: PASS=277 FAIL=0
 tools: PASS=120 FAIL=0
 ci: PASS=106 FAIL=0
 install: PASS=62 FAIL=0
@@ -41,6 +41,18 @@ All suites passed.
 ```
 shellcheck isn't installed here; it runs (required) in the Ubuntu CI job. No coverage or build command is
 configured.
+
+## Re-run after the CI fix (2026-12-10)
+Ubuntu CI found that a repository living under `/tmp` was not guarded; commit f961a1f fixed it. The `qa`
+subagent re-ran the full suite (exit 0, e2e 277/0, all other counts as above) and checked a repository
+under `/tmp` with code blocked:
+
+| Command | Result |
+|---|---|
+| `echo x > <tmprepo>/src/a.js`, `cp … <tmprepo>/src/b.js`, `tee <tmprepo>/src/c.js` | exit 2 |
+| `echo x > <tmprepo>/docs/n.md` | exit 0 (docs always editable) |
+| `echo x > /tmp/qa-scratch.txt`, `echo x > /var/folders/zz/a.txt` | exit 0 (outside the repository) |
+| `cd docs && echo x > ../src/a.js`, `cd /tmp && echo x > a.js`, `cd docs && echo x > notes.md` | exit 2 |
 
 ## Defects found
 None.

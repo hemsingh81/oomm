@@ -1,11 +1,11 @@
 # Review: Shell guard and cd
 
 Reviewer: `reviewer` subagent (independent; each round started fresh, given only the work item and
-`main`), on 2026-12-09. Twelve rounds.
+`main`), on 2026-12-09. Thirteen rounds.
 
-**Final verdict:** approve (round 12). The plan's history: revision 1 (follow each `cd`) went through
+**Final verdict:** approve (round 13). The plan's history: revision 1 (follow each `cd`) went through
 rounds 1–4. Each round found new ways past the guard, so Hem chose revision 2 ("never follow cd"), which
-rounds 5–12 cover.
+rounds 5–13 cover.
 
 ## Rounds on revision 1 (follow the cd)
 | Round | Main findings | Resolution |
@@ -84,8 +84,18 @@ rounds 5–12 cover.
 Checked the round 11 delta (message, bare `work.md` test, known issue items 6–7, Context row): correct.
 Two formatting nits (a short CHANGELOG line, a 170-character known-issue line) were reflowed; docs only.
 
+## Round 13 (CI fix): approve
+Ubuntu CI failed because the e2e repository lives under `/tmp` and the guard skipped `/tmp/…` targets
+before the "inside the repository" check. The early skip was removed.
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | should-fix | A symlinked spelling of the repository path is judged as outside it (on main too) | Known issue item 8; CHANGELOG line qualified |
+| 2 | nit | The `/tmp` test repository isn't removed if the suite is interrupted, and nests in the fixture if `mktemp` fails | Not fixed: clean-up is already guarded; a test change would reopen review |
+| 3 | nit | The fixed known issue cites an old line number | Not fixed: it describes v1.2.8 |
+The removal also closes `echo x > /tmp/..<repo>/src/a.js`, which main allowed.
+
 ## Evidence
-- e2e 275/0 on `/bin/bash` 3.2 (the only bash on this machine; earlier "bash 5" notes in this file were wrong: both runs used 3.2). Bash 5 runs in CI on the pull request (ubuntu).
+- e2e 277/0 on `/bin/bash` 3.2 (the only bash on this machine; earlier "bash 5" notes in this file were wrong: both runs used 3.2). Bash 5 runs in CI on the pull request (ubuntu).
 - Every probe from the review rounds (225 commands: `probe*.sh`, `rv*.sh`, `r7*.sh`, `r8*.sh`; round 9's `rv9*.sh` use an item at implement and branches named like folders), run with main's guard and this
   branch's: the only commands main blocks that are now allowed are `git checkout -B src/a.js`,
   `git checkout -s src/a.js` and `git restore -s src/a.js`; none of them writes a file.

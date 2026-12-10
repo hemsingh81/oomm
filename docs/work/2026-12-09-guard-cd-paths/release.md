@@ -3,13 +3,13 @@
 ## Change summary
 Once a shell command contains `cd`, `pushd` or `popd` (in any spelling the shell reads as one), each
 relative file it writes counts as "could be any file": blocked while code may not change, allowed once it
-may. Absolute paths are judged as before; the block message asks for one. `work.md` stays refused after a
+may. Absolute paths are judged as before (code in a repository under `/tmp` is now judged as code); the block message asks for one. `work.md` stays refused after a
 `cd`; a `git checkout <branch>` after a `cd` stays allowed. Commands after shell keywords are now checked.
 
 ## Definition of Done
-- [x] Fix as planned (plan.md revision 2, re-approved); review approved in round 12 (review.md, 12 rounds)
+- [x] Fix as planned (plan.md revision 2, re-approved); review approved in round 13 (review.md), including the CI fix for repositories under a temp folder
 - [x] Round 9–11 tightening beyond plan item 3 recorded in *Context and decisions* (for the release approval)
-- [x] QA passed (qa.md): e2e 275/0, all suites pass on bash 3.2
+- [x] QA passed twice (qa.md): e2e 277/0, all suites pass on bash 3.2
 - [ ] CI green on the pull request (Ubuntu bash 5 with shellcheck, macOS bash 3.2)
 - [x] Docs: flow page rows 4–5, data model, test strategy; known issue fixed; new known issue for gaps
   already on main (items 1–7); CHANGELOG Unreleased

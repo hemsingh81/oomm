@@ -3,12 +3,12 @@ id: 2026-12-09-guard-cd-paths
 title: Shell guard ignores cd when resolving the files a command writes
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-09-guard-cd-paths
-phase: review   # one of the tier's phases, or done
+phase: release   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
 owner: Hem Singh <hemsingh81@gmail.com>   # who is driving it now
-waiting_on:    # who or what it is blocked on, e.g. "product-owner: approve spec"
+waiting_on: tech-lead: approve release   # who or what it is blocked on, e.g. "product-owner: approve spec"
 created: 2026-12-09   # last activity = last row of log.md
 # Approvals. Recorded by .oomm/oomm.sh approve, which checks the approver's role.
 discovery_approved: false
@@ -49,8 +49,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** In review after the CI fix: the early temp-folder skip is removed (the "outside the repository" check already lets temp files through); e2e has a repository under `/tmp` (old guard 0, new 2). e2e 277/0 on bash 3.2; nothing main blocks is newly allowed beyond `git checkout -B/-s`, `git restore -s` (no file written).
-- **Next step:** Round 13 review of the CI-fix delta, then QA, then Hem approves the release again; merge only after CI on PR #29 is green and Hem says so (Hem already said "Yes, merge it" for this PR, before the fix).
+- **State:** Phase release since 2026-12-10. Last: QA re-run passed after the CI fix: e2e 277/0, all suites pass on bash 3.2.
+- **Next step:** Hem approves the release again (CI tests on PR #29 green on Ubuntu and macOS for the fix); then push the approval, wait for pr-status to pass, and merge on Hem's yes.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 

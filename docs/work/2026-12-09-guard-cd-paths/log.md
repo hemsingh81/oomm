@@ -26,3 +26,6 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-09T19:08Z | release | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the release". Next: done. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T04:52Z | implement | Reopened at 'implement': Ubuntu CI: the guard skips any /tmp path as a temp file before checking it's inside the repository (on main too). Hem chose 'Fix the guard (Recommended)'.. Approvals from here on were cleared. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T04:56Z | implement | Temp-folder skip removed (outside-repository check covers temp files); repository under /tmp tested; e2e 277/0 on bash 3.2. Next: review. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T05:01Z | review | Round 13 approved the CI fix; docs-only follow-ups (known issue item 8, CHANGELOG). Next: qa. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T05:11Z | qa | QA re-run passed after the CI fix: e2e 277/0, all suites pass on bash 3.2. Next: release. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-10T05:11Z | release | Waiting on: tech-lead: approve release | Hem Singh <hemsingh81@gmail.com> |
