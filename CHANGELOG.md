@@ -47,7 +47,8 @@ review the diff and commit it. A release that needs you to do something says so 
   - **Case and globs:** `WORK.md` is refused like `work.md`, and a glob or brace list is also judged by the
     files it matches (`docs/work/<id>/w*`, `docs/**/work.md`). A comma list in braces is expanded the way
     the shell does (`docs/work/<id>/{plan,requirement}.md` is allowed, `{work,x}.md` refused); `{x..y}`
-    still counts as any name. After a `cd`, a relative name that could be a `work.md` (`WORK.md`, `w*`,
+    still counts as any name. The brace lists of one command expand to 64 words at most, all together (so
+    a long command can't run past the hook's time limit); past that a list is read as `*`. After a `cd`, a relative name that could be a `work.md` (`WORK.md`, `w*`,
     `*`) is refused in every phase; write an absolute path instead.
   - **Other spellings of `work.md`:** `wor\k.md`, `work.md""`, `work.md''`, `$'work.md'` and `$"work.md"` are read as the
     shell reads them; a `$'…'` name with escapes the guard doesn't decode counts as "could be any file"

@@ -552,4 +552,7 @@ contains_root() {
   [ / -ef "$1" ]
 }
 # is_workmd RELPATH -> 0 if it names a work item's work.md (in any letter case)
-is_workmd() { grep -Eiq '^docs/work/[^/]+/work\.md$' <<<"$1"; }
+is_workmd() {   # ^docs/work/[^/]+/work\.md$ without a grep: the shell guard calls it for every path it judges
+  case "$1" in [dD][oO][cC][sS]/[wW][oO][rR][kK]/?*/[wW][oO][rR][kK].[mM][dD]) ;; *) return 1 ;; esac
+  local m=${1:10}; m=${m%/*}; case "$m" in */*) return 1 ;; esac
+}

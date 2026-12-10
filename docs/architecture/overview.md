@@ -91,7 +91,7 @@ flowchart TB
 | Installer | bash | Install or upgrade into a repo; download and verify a release when run without `template/` next to it | `install.sh:1-255` |
 | npx wrapper | Node >= 18 | Run the packaged `install.sh` with bash; default target `.` | `bin/oomm.js:1-22`, `package.json:36-38` |
 | Engine | bash + jq | All state changes: `new`, `advance`, `approve`, `reset`, `retier`, `wait`, `expedite`; `find`, `status`, `index`, `drift`, `stale`, `kb new`, `validate`, `upgrade` | `template/.oomm/oomm.sh:1-1319` (dispatch `:1276-1319`) |
-| Shared rules | bash | Config reading, tier/phase/gate logic, roster and approver checks, front matter read/write, `edit_allowed` | `template/.oomm/lib.sh:1-555` |
+| Shared rules | bash | Config reading, tier/phase/gate logic, roster and approver checks, front matter read/write, `edit_allowed` | `template/.oomm/lib.sh:1-558` |
 | Tool support | bash | Generate per-tool files, `tools sync/check`, `models`, `route`, `check`, `setup`, `doctor`, `pack` | `template/.oomm/tools.sh:1-638` |
 | Tracker | bash + curl | Import tickets, comment and transition on phase changes | `template/.oomm/tracker.sh:1-459` |
 | Reports | bash + awk | `metrics` and `audit` from `log.md` rows across branches | `template/.oomm/reports.sh:1-191` |

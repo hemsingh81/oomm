@@ -174,8 +174,9 @@ git update-ref -d refs/remotes/origin/feat; git update-ref -d refs/remotes/origi
 t "bash: git restore --staged only changes the index" 0 "$(gbash 'git restore --staged .')"
 t "bash: git restore --staged --worktree blocked" 2 "$(gbash 'git restore --staged --worktree .')"
 t "bash: git restore --staged --wo (a prefix of --worktree) blocked" 2 "$(gbash 'git restore --staged --wo src')"
-t "bash: cp -R of a folder to a new item folder ending in / blocked" 2 "$(gbash 'cp -R /tmp/evil docs/work/G-9/')"
-t "bash: mv of a folder to a new item folder ending in / blocked" 2 "$(gbash 'mv /tmp/evil docs/work/G-9/')"
+mkdir -p "$W/evil"   # a folder outside the repository
+t "bash: cp -R of a folder to a new item folder ending in / blocked" 2 "$(gbash "cp -R $W/evil docs/work/G-9/")"
+t "bash: mv of a folder to a new item folder ending in / blocked" 2 "$(gbash "mv $W/evil docs/work/G-9/")"
 t "bash: mv of code out of the repository blocked" 2 "$(gbash 'mv src/a.js /tmp/')"
 # the repository spelled another way, or reached through a symlink
 ln -s "$R" "$W/rlink"; ln -s ../src docs/link
@@ -294,18 +295,28 @@ t "bash: \$'wor\\x6b.md' refused" 2 "$(gbash "echo x >> docs/work/F-1/\$'wor\\x6
 t "bash: sed -i on wor\\k.md refused" 2 "$(gbash "sed -i '' 's/a/b/' docs/work/F-1/wor\\k.md")"
 t "bash: cd, then work.md'' refused" 2 "$(gbash "cd docs/work/F-1 && echo x >> work.md''")"
 # a new or replaced work item folder copied or moved into docs/work
-t "bash: cp -R of a folder into docs/work refused" 2 "$(gbash 'cp -R /tmp/evil docs/work/')"
-t "bash: mv of a folder to a new item folder refused" 2 "$(gbash 'mv /tmp/evil docs/work/G-9')"
-t "bash: ln -s of a folder as an item folder refused" 2 "$(gbash 'ln -s /tmp/evil docs/work/G-9')"
-t "bash: mv -T of a folder over an item refused" 2 "$(gbash 'mv -T /tmp/evil docs/work/F-1')"
+t "bash: cp -R of a folder into docs/work refused" 2 "$(gbash "cp -R $W/evil docs/work/")"
+t "bash: mv of a folder to a new item folder refused" 2 "$(gbash "mv $W/evil docs/work/G-9")"
+t "bash: ln -s of a folder as an item folder refused" 2 "$(gbash "ln -s $W/evil docs/work/G-9")"
+t "bash: mv -T of a folder over an item refused" 2 "$(gbash "mv -T $W/evil docs/work/F-1")"
 t "bash: cp of a file into an item folder still allowed" 0 "$(gbash 'cp notes.md docs/work/F-1/')"
-t "bash: cp -R of a folder into an item folder allowed" 0 "$(gbash 'cp -R /tmp/evil docs/work/F-1/')"
-t "bash: cp -R of a folder to a new item folder ending in / refused" 2 "$(gbash 'cp -R /tmp/evil docs/work/G-9/')"
-t "bash: mv of a folder to a new item folder ending in / refused" 2 "$(gbash 'mv /tmp/evil docs/work/G-9/')"
+t "bash: cp -R of a folder into an item folder allowed" 0 "$(gbash "cp -R $W/evil docs/work/F-1/")"
+t "bash: cp -R of a folder to a new item folder ending in / refused" 2 "$(gbash "cp -R $W/evil docs/work/G-9/")"
+t "bash: mv of a folder to a new item folder ending in / refused" 2 "$(gbash "mv $W/evil docs/work/G-9/")"
+# ~ worked out before deciding "into the folder": the repository under HOME, an existing item folder
+t "bash: cp -R of a folder into ~/…/<existing item>/ allowed" 0 "$(HOME="$W" gbash "cp -R $W/evil ~/repo/docs/work/F-1/")"
+t "bash: cp -R of a folder to ~/…/<new item>/ refused" 2 "$(HOME="$W" gbash "cp -R $W/evil ~/repo/docs/work/G-9/")"
 t "bash: \$\"work.md\" refused" 2 "$(gbash 'echo x >> docs/work/F-1/$"work.md"')"
 t "bash: sed -i on \$\"work.md\" refused" 2 "$(gbash "sed -i '' 's/a/b/' docs/work/F-1/\$\"work.md\"")"
 c="sed -i '' s/a/b/ docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}*.md"
 t "bash: a 64-word brace list of other docs allowed" 0 "$(gbash "$c")"
+# brace lists cost at most 64 words per command (all lists together), then count as *
+c="sed -i '' s/a/b/"; for i in 0 1 2 3 4 5 6 7 8 9; do c+=" docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}$i.md"; done
+c+=" docs/work/F-1/work.md"; s0=$SECONDS; r=$(gbash "$c")
+t "bash: ten 64-word brace lists and work.md refused" 2 "$r"
+t "bash: ten 64-word brace lists judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+c="sed -i '' s/a/b/ docs/x.md docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}0.md docs/work/F-1/{plan,work}.md"
+t "bash: a brace list past the budget still refused for work.md" 2 "$(gbash "$c")"
 c='tee docs/work/F-1/{work.md,${x}}'
 t "bash: a brace list with \${x} naming work.md refused" 2 "$(gbash "$c")"
 t "bash: docs/**/work.md refused" 2 "$(gbash 'echo x >> docs/**/work.md')"

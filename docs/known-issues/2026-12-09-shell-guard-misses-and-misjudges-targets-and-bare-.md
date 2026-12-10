@@ -35,6 +35,13 @@ work found it couldn't reach) is still open:
     clean`, `git reset --hard` and `git mv` aren't parsed at all (they can remove code or an item folder).
 12. **zsh glob syntax beyond `* ? [ ] { }` and `**`** (qualifiers, `EXTENDED_GLOB`). `(` and `)` already
     split the word, so `work.md(.)` and `(#i)WORK.md` are still seen as `work.md`.
+13. **`--pathspec-from-file`.** `git restore --pathspec-from-file=<file>` (or `=-`, from standard input)
+    and the same for `git checkout` name no path on the command line, so the guard sees nothing to judge
+    and allows them in every phase, a `work.md` in the list included. Also on `main`.
+14. **A tracked file that matches an ignore rule.** The git-ignored shortcut (`git check-ignore -- "$rel"
+    "$rel/"`) asks only whether a rule matches, not whether the file is tracked, so with `*.log` in
+    `.gitignore` and `src/keep.log` committed anyway, a shell write to `src/keep.log` is allowed while code
+    is blocked. Also on `main`.
 
 ### Fixed by docs/work/2026-12-10-guard-gaps/
 1. `>|`, `>&file` and zsh's `>!`, `>>|`, `>>!` are read as redirects (the command was split at `|` and
@@ -73,4 +80,5 @@ None needed for normal use; AGENTS.md forbids working around the guard.
 ## Cause (if known)
 5 and 9: the guard parses the command text and looks at the file system before the command runs; it
 doesn't run the shell. 10: a relative path after a `cd` can't be placed. 11: these commands don't name
-the files they change.
+the files they change. 13 and 14: found in the third review of `docs/work/2026-12-10-guard-gaps/`, outside its
+scope (both also on `main`).

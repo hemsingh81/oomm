@@ -212,13 +212,19 @@ list_targets() {
           [ -n "$srcs" ] && srcs+=$'\n'
         fi
         [ -n "$dest" ] || continue
-        into=false; at=false
+        into=false; at=false; dx=$dest   # dx: where it is, with ~ and $HOME worked out, for the -d test
+        if $HOME_OK; then
+          case "$dest" in
+            '~' | '$HOME' | '${HOME}') dx=$HOME ;;
+            '~/'* | '$HOME/'* | '${HOME}/'*) dx="${HOME%/}/${dest#*/}" ;;
+          esac
+        fi
         case "$dest" in
           "'_Q_'" | '"_Q_"') ;;
           */) $notdir || into=true
               # into only because of the /: a folder that doesn't exist yet becomes the destination itself
-              $tdir || [ "$n" -ne 1 ] || [ -d "$dest" ] || at=true ;;
-          *) if ! $notdir && { $tdir || [ "$n" -gt 1 ] || [ -d "$dest" ]; }; then into=true; fi ;;
+              $tdir || [ "$n" -ne 1 ] || [ -d "$dx" ] || at=true ;;
+          *) if ! $notdir && { $tdir || [ "$n" -gt 1 ] || [ -d "$dx" ]; }; then into=true; fi ;;
         esac
         while IFS= read -r s; do
           [ -n "$s" ] || continue
@@ -292,6 +298,59 @@ root_phys
 
 reasons=""
 add() { reasons+="$1"$'\n'; }
+# Caches, so that judging many paths (a brace list's words) stays cheap. PD: where each folder really is.
+# For paths primed by prime_paths (one git call and one grep per path rule for all of them): which ones git
+# ignores, and which rules each matches. edit_allowed's answer depends on the path only through the rules
+# it matches (always-editable paths, the tiers' path rules), so paths that match the same ones share it.
+PD_CACHE=$'\n'; IGN_PRIMED=$'\n'; IGN_YES=$'\n'; EA_KEYS=$'\n'; EA_K=(); EA_R=(); EA_W=()
+physdir_c() {   # physdir_c FOLDER -> REPLY: _physdir FOLDER, cached
+  local v
+  case "$PD_CACHE" in *$'\n'"$1"$'\001'*) v=${PD_CACHE#*$'\n'"$1"$'\001'}; REPLY=${v%%$'\n'*}; return ;; esac
+  REPLY=$(_physdir "$1"); PD_CACHE+="$1"$'\001'"$REPLY"$'\n'
+}
+paths_of() {   # paths_of ABS -> PATHS: physpath ABS, without a subshell unless ABS is a symlink or ends in . or ..
+  local base=${1##*/} parent=${1%/*} p
+  case "$base" in "" | . | ..) PATHS=$(physpath "$1"); return ;; esac
+  physdir_c "${parent:-/}"; p="${REPLY%/}/$base"
+  if [ -L "$p" ]; then PATHS=$(physpath "$1"); else PATHS=$p; fi
+}
+prime_paths() {   # prime_paths RELS (one per line, normalised)
+  local rels=$1 x rule m bits rel
+  [ -n "$rels" ] || return 0
+  # git check-ignore exits 1 when nothing is ignored; anything else leaves the paths unprimed
+  if x=$(while IFS= read -r rel; do printf '%s\0%s/\0' "$rel" "$rel"; done <<<"$rels" |
+         git -C "$ROOT" check-ignore -z --stdin 2>/dev/null | tr '\0' '\n'; exit "${PIPESTATUS[1]}") || [ $? -eq 1 ]; then
+    IGN_PRIMED+=$rels$'\n'
+    while IFS= read -r rel; do [ -n "$rel" ] && IGN_YES+="${rel%/}"$'\n'; done <<<"$x"
+  fi
+  bits=()
+  while IFS= read -r rule; do
+    m=$'\n'$(grep -E "$rule" <<<"$rels")$'\n'
+    x=0; while IFS= read -r rel; do
+      case "$m" in *$'\n'"$rel"$'\n'*) bits[x]="${bits[x]:-}1" ;; *) bits[x]="${bits[x]:-}0" ;; esac; x=$((x + 1))
+    done <<<"$rels"
+  done < <(printf '%s\n' "$EXEMPT_REGEX" "$DEFAULT_TEST_PATHS"
+           cfg --arg ts "$TIERS" '($ts | split(" ")) as $t | (.process.path_rules // {}) | .[$t[]] // empty')
+  x=0; while IFS= read -r rel; do EA_KEYS+="$rel"$'\001'"${bits[x]}"$'\n'; x=$((x + 1)); done <<<"$rels"
+}
+ignored() {   # ignored REL -> 0 if git ignores REL (or a folder of that name)
+  case "$IGN_PRIMED" in *$'\n'"$1"$'\n'*)
+    case "$IGN_YES" in *$'\n'"$1"$'\n'*) return 0 ;; *) return 1 ;; esac ;;
+  esac
+  git -C "$ROOT" check-ignore -- "$1" "$1/" >/dev/null 2>&1
+}
+allowed() {   # allowed REL -> EA_RC and EA_WHY: edit_allowed's answer, shared by paths with the same key
+  local key="" v i=0
+  case "$EA_KEYS" in *$'\n'"$1"$'\001'*) v=${EA_KEYS#*$'\n'"$1"$'\001'}; key=${v%%$'\n'*} ;; esac
+  if [ -n "$key" ]; then
+    while [ "$i" -lt "${#EA_K[@]}" ]; do
+      if [ "${EA_K[i]}" = "$key" ]; then EA_RC=${EA_R[i]}; EA_WHY=${EA_W[i]}; return; fi
+      i=$((i + 1))
+    done
+  fi
+  EA_WHY=$(edit_allowed "$1"); EA_RC=$?
+  if [ -n "$key" ]; then EA_K+=("$key"); EA_R+=("$EA_RC"); EA_W+=("$EA_WHY"); fi
+}
 # holds_items REL PHYS -> 0 if the folder holds work items' records (a work.md under docs/work)
 holds_items() {
   local l w
@@ -339,7 +398,8 @@ judge_folder() {
 # judge ABS KIND: every place ABS really is (physpath): outside the repository allowed; a work.md refused;
 # the repository folder or an existing folder judged by what it holds; git-ignored allowed; else edit_allowed
 judge() {
-  local p rel why
+  local p rel
+  paths_of "$1"
   while IFS= read -r p; do
     if rel=$(in_root "$p"); then :
     elif contains_root "$p"; then rel=""
@@ -358,13 +418,13 @@ judge() {
       continue
     fi
     if [ -z "$rel" ] || { [ -d "$p" ] && [ ! -L "$p" ]; }; then judge_folder "$p" "$rel" "$2"; continue; fi
-    if git -C "$ROOT" check-ignore -- "$rel" "$rel/" >/dev/null 2>&1; then continue; fi
-    why=$(edit_allowed "$rel") || add "- $rel:"$'\n'"$why"
-  done < <(physpath "$1")
+    ignored "$rel" && continue
+    allowed "$rel"; [ "$EA_RC" = 0 ] || add "- $rel:"$'\n'"$EA_WHY"
+  done <<<"$PATHS"
 }
-# expand_braces WORD -> the words brace expansion makes of WORD's comma lists ({a,b}; nested ones from the
-# inside out), one per line; fails if that would be more than 64 words. Other braces ({x..y}, ${…}) stay as
-# written. Depth first, so a list too big fails after at most 65 finished words.
+# expand_braces WORD MAX -> the words brace expansion makes of WORD's comma lists ({a,b}; nested ones from
+# the inside out), one per line; fails if that would be more than MAX words. Other braces ({x..y}, ${…}) stay
+# as written. Depth first, so a list too big fails after at most MAX+1 finished words.
 expand_braces() {
   local list=$1$'\n' out="" w pre body post new n=0 re='^(.*)\{([^{}]*,[^{}]*)\}(.*)$'
   while [ -n "$list" ]; do
@@ -375,17 +435,29 @@ expand_braces() {
       list=$new$list
     else
       out+="$w"$'\n'; n=$((n + 1))
-      [ "$n" -le 64 ] || return 1
+      [ "$n" -le "$2" ] || return 1
     fi
   done
   printf '%s' "$out"
 }
 # judge_glob ABS KIND: a glob is also judged by the existing paths it matches (any letter case). Comma lists
 # in braces are expanded first, and each word judged as written and as a glob; other braces are read as *
-# (a list holding ${…} as a whole, and next to another brace or a * as one *, not zsh's **).
+# (a list holding ${…} as a whole, and next to another brace or a * as one *, not zsh's **). The lists of one
+# command expand to at most 64 words together (BRACE_LEFT), so its cost is bounded; past that a list is
+# read as * too.
+BRACE_LEFT=64
 judge_glob() {
-  local alts a
-  if alts=$(expand_braces "$1") && [ "$alts" != "$1"$'\n' ]; then
+  local alts a rels="" p rel
+  if [ "$BRACE_LEFT" -gt 0 ] && alts=$(expand_braces "$1" "$BRACE_LEFT") && [ "$alts" != "$1"$'\n' ]; then
+    while IFS= read -r a; do   # prime the caches with the words' paths, then judge each word
+      BRACE_LEFT=$((BRACE_LEFT - 1))
+      paths_of "$a"
+      while IFS= read -r p; do
+        rel=$(in_root "$p") && [ -n "$rel" ] || continue
+        case "/$rel/" in *//* | */./* | */../*) ;; *) rels+=$rel$'\n' ;; esac
+      done <<<"$PATHS"
+    done <<<"$alts"
+    prime_paths "${rels%$'\n'}"
     while IFS= read -r a; do
       judge "$a" "$2"
       case "$a" in *[*?[{]*) glob_matches "$a" "$2" ;; esac
@@ -400,12 +472,14 @@ judge_glob() {
 glob_matches() {
   local pat lit rest m b q r hit
   local m1=$'\001'
-  pat=$(printf '%s' "$1" | sed -E "s/\\\$\\{[^}]*\\}/$m1/g; s/\\{[^}]*\\}/$m1/g; s/$m1+/$m1/g; s/\\*$m1/*/g; s/$m1\\*/*/g; s/$m1/*/g")
+  case "$1" in
+    *[{}]*) pat=$(printf '%s' "$1" | sed -E "s/\\\$\\{[^}]*\\}/$m1/g; s/\\{[^}]*\\}/$m1/g; s/$m1+/$m1/g; s/\\*$m1/*/g; s/$m1\\*/*/g; s/$m1/*/g") ;;
+    *) pat=$1 ;;
+  esac
   lit=${pat%%[*?[]*}; lit=${lit%/*}; rest=${pat#"$lit"/}
   case "$rest" in *'**'*) judge "${lit:-/}" "$2" ;; esac
-  # shellcheck disable=SC2231  # $rest is the glob, on purpose
-  while IFS= read -r m; do
-    [ -n "$m" ] || continue
+  glob_list "$lit" "$rest"
+  for m in ${MATCHES[@]+"${MATCHES[@]}"}; do
     hit=false; b=${m##*/}
     case "$b" in [wW][oO][rR][kK].[mM][dD]) hit=true ;; esac
     if ! $hit && [ -d "$m" ]; then
@@ -420,7 +494,16 @@ glob_matches() {
       done
     fi
     if $hit; then judge "$m" "$2"; fi
-  done < <(IFS=''; shopt -s nullglob nocaseglob; for m in "$lit"/$rest; do printf '%s\n' "$m"; done)
+  done
+}
+# glob_list LIT REST -> MATCHES: the paths LIT/REST matches (REST a glob, any letter case), in this shell
+glob_list() {
+  local IFS='' ng=false nc=false
+  shopt -q nullglob && ng=true; shopt -q nocaseglob && nc=true
+  shopt -s nullglob nocaseglob
+  # shellcheck disable=SC2206  # $2 is the glob, on purpose
+  MATCHES=("$1"/$2)
+  $ng || shopt -u nullglob; $nc || shopt -u nocaseglob
 }
 
 while IFS= read -r line; do

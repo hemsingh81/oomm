@@ -41,5 +41,23 @@ source judges against HEAD, and with any source both worktree and index differen
 counts finished words; `${…}` inside a list counts as `*`. Cost: a 64-word brace list takes about 1.5 s
 to judge (each word judged in full); single targets stay within +20 ms.
 
-## Round 3
-Check of the round 2 fixes; see below.
+## Round 3: approve (one should-fix taken before QA)
+All round 2 fixes confirmed (restore -SW/-WS/prefixes against a staged `work.md`, `--so*` sources,
+missing `dest/` forms, `$"…"` forms, 64/128-word brace lists, combined `check-ignore`, two-diff
+`judge_folder`); e2e 378/0 twice; single-target cost no worse than main.
+
+| # | Severity | Finding | Resolution |
+|---|----------|---------|------------|
+| 1 | should-fix | Brace-list cost unbounded per command (64-word cap per target, full `judge` per word): ten lists take 12 s, ~25 pass the 30 s hook timeout of other tools, and a timed-out hook doesn't block | Fixed (round 3 fixes) |
+| 2 | nit | `[ -d "$dest" ]` tests `~/…` before expansion: `cp -R x ~/repo/docs/work/F-1/` wrongly refused | Fixed (round 3 fixes) |
+| 3 | nit | Pre-existing on main: `--pathspec-from-file` names no path; ignore shortcut passes a tracked file matching an ignore rule | Known issue (still open) |
+| 4 | nit | e2e uses `/tmp/evil`, host-dependent | Fixed (round 3 fixes) |
+
+Round 3 fixes: one 64-word brace budget per command; per-word judging cached (folders resolved once,
+one `check-ignore --stdin` per list, `edit_allowed` answer reused across paths matching the same rules);
+`~`/`$HOME` expanded before the into-folder test; e2e uses `$W/evil`. e2e 383/0 (2 of 5 new cases failed
+first; 3 are guards that already passed); full suite passed on bash 3.2. Ten lists + `work.md`: 11.96 s →
+0.55 s; one 64-word list 1.50 → 0.36 s; single targets equal to or faster than main.
+
+## Round 4
+Check of the round 3 fixes (the caches); see below.
