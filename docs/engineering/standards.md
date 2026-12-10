@@ -61,11 +61,11 @@ Project-specific:
 - **Every change comes with tests** in `tests/*.sh` (CONTRIBUTING.md; "Tests with code",
   `template/AGENTS.md:166-167`). A suite sources `tests/lib.sh`, builds throwaway repositories with
   `new_repo`, records checks with `t "<behaviour>" <want> <got>` and ends with `finish <suite>`
-  (`tests/lib.sh:20-31`). A new suite is added to the loop in `tests/run-all.sh:8`.
+  (`tests/lib.sh:23-34`). A new suite is added to the loop in `tests/run-all.sh:8`.
 - **Run the engine as `$B …`** so `OOMM_TEST_BASH` applies (`tests/lib.sh:9`), and use `sedi` for in-place
-  edits (`tests/lib.sh:25`).
+  edits (`tests/lib.sh:28`).
 - **No network**: fake `curl` (`OOMM_CURL`, `tracker.sh:143`), `file://` release sources
-  (`tests/lib.sh:18`).
+  (`tests/lib.sh:21`).
 - **Before a pull request:** `bash tests/run-all.sh`, and on macOS also
   `OOMM_TEST_BASH=/bin/bash bash tests/run-all.sh` (CONTRIBUTING.md). Paste the real `PASS=n FAIL=n`
   lines as evidence (`template/AGENTS.md:166-167`).

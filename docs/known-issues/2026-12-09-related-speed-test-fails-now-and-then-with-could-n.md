@@ -19,8 +19,7 @@ On 2026-12-09, run back to back on this Mac, main failed 2 of 6 runs and a branc
 failed when the machine was quiet; it fails more when other work is running.
 
 ## Who is affected, and how badly
-Contributors and CI. `tests/run-all.sh` fails, and a rerun usually passes. The engine itself isn't
-known to be affected (to confirm).
+Contributors and CI. `tests/run-all.sh` fails, and a rerun usually passes. The engine isn't affected (see Cause).
 
 ## How to reproduce
 Run `bash tests/related.sh` a few times in a row, ideally while other tests run.
@@ -38,4 +37,4 @@ turned it off.
 
 ## Fix
 `tests/lib.sh:14-16` sets `maintenance.auto=false` for every suite through `GIT_CONFIG_*`. `tests/related.sh`
-checks that it is on in the fixture.
+checks that `maintenance.auto` is `false` in the fixture.

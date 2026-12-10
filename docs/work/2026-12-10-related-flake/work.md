@@ -3,7 +3,7 @@ id: 2026-12-10-related-flake
 title: related speed test fails now and then with could not parse HEAD
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-10-related-flake
-phase: implement   # one of the tier's phases, or done
+phase: review   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -42,8 +42,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase implement since 2026-12-10. Last: Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan".
-- **Next step:** Fix and docs written (`tests/lib.sh:14-16`, check in `tests/related.sh`, related.sh 38/0). Record the parallel before/after proof, commit, then review (reviewer subagent), QA, and release approval.
+- **State:** Phase review since 2026-12-10. Last: Fix in tests/lib.sh; related 38/0; parallel proof 0/24 after.
+- **Next step:** Reviewer subagent reviews c44006f against main; record review.md, then QA (qa subagent, full suite), release.md, and ask Hem for the release approval.
 - **Open questions:** none
 - **Watch out for:** The cause is git's own background auto maintenance (geometric repack, git 2.54), not the engine. The investigator's repro script is in the session scratchpad (`repro.sh before|after`), which isn't kept.
 
