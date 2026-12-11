@@ -3,7 +3,7 @@ id: 2026-12-10-guard-rest
 title: Shell guard: remaining gaps (git rm/clean/reset/mv, pathspec-from-file, tracked ignored files, Kelvin, U+0001, braces, sed redirects)
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-10-guard-rest
-phase: implement   # one of the tier's phases, or done
+phase: review   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -40,14 +40,15 @@ expedite_confirmed_by:
 | 2026-12-10 | Fix the remaining items of the shell guard known issue ("fix the remaining shell guard known issues"). Scope: "Fixable + block the rest": fix 11, 13, 14, 16, 17, 18 and 19, and also refuse the forms the guard can't see (5, and 9 and 12 likewise) outright in every phase, accepting that some legitimate commands are blocked. Item 10 stays as decided on 2026-12-10 unless the plan argues otherwise. | Hem Singh | chat |
 | 2026-12-10 | Item 11: parse the path operands of `git rm`, `git clean`, `git reset --hard` and `git mv` like checkout/restore; `git clean` and `git reset --hard` with no paths count as the whole repository (code) ("Parse their paths"). | Hem Singh | chat |
 | 2026-12-10 | Plan questions Q1–Q9: all recommendations accepted ("Accept all (Recommended)"). Functions, aliases and `source` count as a `cd`; every `eval` is refused; item 10 narrowed to refuse `.`, `..`, `docs`, `work` or an item id after a `cd`; unreadable patches and big brace lists holding `/` or `..` are refused; fix G1 and G5 here; record G2–G4, G6 and G7 as known issues; `reset --merge`/`--keep` are judged like `--hard`; readable zsh syntax is judged as a glob; the edit guard's Kelvin gap is fixed too. | Hem Singh | chat |
+| 2026-12-11 | Implementation: the implementing subagent stopped partway on an API billing error (HTTP 403). Its uncommitted code and tests (e2e 567/0) were finished here: docs, the five new known issues (G2, G3, G4, G6, G7) and moved line references. `--pathspec-from-file` is judged as the repository folder (code), not by reading the list. The edit guard's Kelvin fix comes through the shared `is_workmd`/`kfold` in `lib.sh`, so `guard-edit.sh` itself is unchanged. | Claude (AI) | implementation |
 
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase implement since 2026-12-10. Last: Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan".
-- **Next step:** A general-purpose subagent implements plan.md test-first (tests/e2e.sh first, then guard-bash.sh, lib.sh, guard-edit.sh, docs). Then review (reviewer subagent).
+- **State:** Phase review since 2026-12-11. Last: Implemented; e2e 567/0, full suite passes.
+- **Next step:** Reviewer subagent reviews `git diff main...HEAD`; record review.md; fix findings and re-review. Then QA, release.md, release approval, PR.
 - **Open questions:** none
-- **Watch out for:** nothing yet
+- **Watch out for:** shellcheck isn't installed locally: only CI checks it. Directives must sit before a whole command (SC1124).
 
 The history (phase changes, approvals with the approver's words, resets) is in `log.md`, written by
 `oomm.sh`.
