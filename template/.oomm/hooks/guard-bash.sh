@@ -665,7 +665,7 @@ list_targets() {
       done
       $gunk && gacd=true
       gsub=${1:-}; [ $# -gt 0 ] && shift
-      [ "$gsub" = mv ] && { verb=mv; gitmv=true; }
+      [ "$gsub" = mv ] && { verb="mv"; gitmv=true; }
     fi
     # redirections: > file and >> file (not >&2)
     printf '%s\n' "$part" | grep -oE '[0-9]?>>?[[:space:]]*[^[:space:]&>|;<]+' | sed -E 's/^[0-9]?>>?[[:space:]]*//' | emit_all "" "$after_cd" false
@@ -1055,7 +1055,7 @@ allowed() {   # allowed REL -> EA_RC and EA_WHY: edit_allowed's answer, shared b
   local key="" r i=0
   if [ ${#RULES[@]} -gt 0 ]; then
     case "/$1/" in *//* | */./* | */../*) ;; *)
-      for r in "${RULES[@]}"; do if [[ $1 =~ $r ]]; then key+=1; else key+=0; fi; done ;;
+      for r in "${RULES[@]}"; do if [[ $1 =~ $r ]]; then key+="1"; else key+="0"; fi; done ;;
     esac
   fi
   if [ -n "$key" ]; then
@@ -1282,13 +1282,13 @@ while IFS= read -r line; do
         *) case "$t" in /*) a=$t ;; *) a="$PWD/$t" ;; esac
            paths_of "$a"; PLACES+=$(name_fold "${PATHS%%$'\n'*}")$'\n' ;;
       esac ;;
-    *) case "$t" in __* | *[*?[{]*) ;; *) nt=$((nt + 1)) ;; esac ;;
+    *) case "$t" in __* | *["*?[{"]*) ;; *) nt=$((nt + 1)) ;; esac ;;
   esac
 done <<<"$targets"
 if [ "$nt" -ge 8 ]; then
   while IFS= read -r line; do
     t=${line%%$'\t'*}
-    case "$t" in __* | *[*?[{]*) continue ;; /*) a=$t ;; *) a="$PWD/$t" ;; esac
+    case "$t" in __* | *["*?[{"]*) continue ;; /*) a=$t ;; *) a="$PWD/$t" ;; esac
     paths_of "$a"
     while IFS= read -r p; do
       rel=$(in_root "$p") && [ -n "$rel" ] || continue
