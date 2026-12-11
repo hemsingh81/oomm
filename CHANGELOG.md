@@ -26,9 +26,10 @@ review the diff and commit it. A release that needs you to do something says so 
   Values the guard can work out are used, so these are no longer blocked by mistake: `tmp=$(mktemp); … >
   "$tmp"`, `> "$(mktemp)"`, `> "$TMPDIR/x"`, `> "$PWD/docs/n.md"`, `> "docs/log-$(date +%F).md"`, `for f in
   docs/*.md; do sed -i '' … "$f"; done` (each word judged on its own, up to 64 copies in all; past that, as a brace list
-  of its words; in a loop's body, even when another loop sets the same variable), a quoted variable set
+  of its words; in a loop's body, even when another loop sets the same variable, unless the body may set it), a quoted variable set
   earlier in the command (where it is surely set: not after `&&` or `||`, inside `( )`, a function, `if` or a
-  loop, or as `f=x cmd`),
+  loop, or as `f=x cmd`; whenever the guard can't be sure, such as a second setter of any kind, a nameref, or
+  `.`, `source` or a possible function before the use, it stays a name made when the command runs),
   and a name after a
   folder outside the repository (`> "/tmp/oomm-$name.log"`). A big patch, stash or `find` (over 1,000
   paths) of `docs/` or ignored files no longer counts as code.
