@@ -438,12 +438,37 @@ for c in 'nice -n 5 rm src/a.js' 'nice rm src/a.js' 'timeout 5 rm src/a.js' 'sud
 done
 t "bash: sudo rm of code still blocked" 2 "$(gbash 'sudo rm src/a.js')"
 t "bash: env FOO=1 rm of code still blocked" 2 "$(gbash 'env FOO=1 rm src/a.js')"
+# review round 1 (docs/work/2026-12-12-guard-runtime/review.md): wrappers by path, long options, -c forms, time -o
+for c in '/usr/bin/env rm src/a.js' '/usr/bin/nohup rm src/a.js' '/usr/bin/nice -n 5 rm src/a.js' \
+  '/usr/bin/sudo -u root rm src/a.js' '\nohup rm src/a.js' '"nohup" rm src/a.js' 'echo src/a.js | /usr/bin/xargs rm' \
+  'sudo --user root rm src/a.js' 'timeout --signal KILL 5 rm src/a.js' 'timeout --kill-after 5 5 rm src/a.js' \
+  'nice --adjustment 5 rm src/a.js' 'stdbuf --output L rm src/a.js' 'env --unset FOO rm src/a.js' \
+  'echo src/a.js | xargs --max-procs 4 rm' 'sudo --group staff rm src/a.js' \
+  "\"bash\" -c 'echo x > src/a.js'" "b\\ash -c 'echo x > src/a.js'" "bash -c -- 'echo x > src/a.js'" \
+  "bash --rcfile /dev/null -c 'echo x > src/a.js'" "bash --init-file /dev/null -c 'echo x > src/a.js'" \
+  "/usr/bin/env bash -c 'echo x > src/a.js'" 'time -o src/a.js ls' '/usr/bin/time -o src/a.js ls' \
+  'time --output=src/a.js ls' 'time --output src/a.js ls'; do
+  t "bash: $c blocked" 2 "$(gbash "$c")"
+done
+t "bash: bash -c -- 'npm test' allowed" 0 "$(gbash "bash -c -- 'npm test'")"
+t "bash: time -o /tmp/… ls allowed" 0 "$(gbash 'time -o /tmp/oomm-time ls')"
+t "bash: /usr/bin/env FOO=1 ls allowed" 0 "$(gbash '/usr/bin/env FOO=1 ls')"
+# find -exec rm -r of a folder, without -type d
+mkdir -p src/lib; : > src/lib/x.js
+t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
+t "bash: find -name <folder> -exec rm -r {} \; of code blocked" 2 "$(gbash 'find src -name lib -exec rm -r {} \;')"
+t "bash: find -name <folder> -exec rm --recursive of code blocked" 2 "$(gbash 'find src -name lib -exec rm --recursive {} +')"
+t "bash: find -name <folder> -exec rm -f {} (no -r) allowed for a folder name" 0 "$(gbash 'find src -name lib -exec rm -f {} +')"
+rm -rf src/lib
+# "$x"text: the quoted variable stays a variable
+t "bash: f=…; cp x \"\$f\"_bak (a docs file) allowed" 0 "$(gbash 'f=docs/n; cp x "$f"_bak')"
 # more than 1,000 paths: docs and ignored paths are dropped, not counted as code
 gp() { printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-x\n+y\n' "$1" "$1" "$1" "$1"; }
 for i in $(seq 1 1001); do gp "docs/big/f$i.md"; done > "$W/big-docs.patch"
 for i in $(seq 1 1001); do gp "build/o$i.js"; done > "$W/big-build.patch"
 head -n $((999 * 6)) "$W/big-docs.patch" > "$W/small-docs.patch"
 { head -n 6000 "$W/big-docs.patch"; gp src/a.js; } > "$W/big-mixed.patch"
+{ head -n 6000 "$W/big-docs.patch"; gp docs/l.md; } > "$W/big-link.patch"
 { head -n 6000 "$W/big-docs.patch"; gp docs/work/F-1/work.md; } > "$W/big-wm.patch"
 t "bash: git apply of 1,001 docs files allowed" 0 "$(gbash "git apply $W/big-docs.patch")"
 t "bash: patch -p1 < 1,001 docs files allowed" 0 "$(gbash "patch -p1 < $W/big-docs.patch")"
@@ -816,6 +841,28 @@ t "bash: … | xargs sed -i refused" 2 "$(gbash "git ls-files docs | xargs sed -
 t "bash: xargs -I{} sh -c '… {}' refused" 2 "$(gbash "printf '%s\\n' docs/work/F-1/work.md | xargs -I{} sh -c 'echo x >> {}'")"
 t "bash: git apply of 1,000 docs files and work.md refused" 2 "$(gbash "git apply $W/big-wm.patch")"
 t "bash: git apply of 1,000 docs files and code allowed" 0 "$(gbash "git apply $W/big-mixed.patch")"
+# review round 1 (docs/work/2026-12-12-guard-runtime/review.md)
+t "bash: find -name <item> -exec rm -rf {} + refused" 2 "$(gbash 'find docs/work -name F-1 -exec rm -rf {} +')"
+t "bash: find -name 'F-*' -exec rm -rf {} + refused" 2 "$(gbash "find docs/work -name 'F-*' -exec rm -rf {} +")"
+t "bash: find -name <item> -exec rm -r {} \; refused" 2 "$(gbash 'find docs/work -name F-1 -exec rm -r {} \;')"
+t "bash: find -name <item> -prune -exec rm -rf {} + refused" 2 "$(gbash 'find docs/work -name F-1 -prune -exec rm -rf {} +')"
+t "bash: find -name <item> -exec /bin/rm -fr {} + refused" 2 "$(gbash 'find docs/work -name F-1 -exec /bin/rm -fr {} +')"
+t "bash: find -delete -name x (a test after the action) refused" 2 "$(gbash "find docs/work/F-1 -delete -name '*.txt'")"
+t "bash: find -exec rm {} \; -name x refused" 2 "$(gbash 'find docs/work/F-1 -exec rm {} \; -name x')"
+t "bash: find \"\$HOME/…/docs/work\" -name work.md -delete refused" 2 "$(HOME="$W" gbash 'find "$HOME/repo/docs/work" -name work.md -delete')"
+t "bash: find ~/…/docs/work -name work.md -delete refused" 2 "$(HOME="$W" gbash 'find ~/repo/docs/work -name work.md -delete')"
+t "bash: find ~+/docs/work -name work.md -delete refused" 2 "$(gbash 'find ~+/docs/work -name work.md -delete')"
+t "bash: find \"\$HOME/…/docs/work\" -name '*.txt' -delete allowed" 0 "$(HOME="$W" gbash "find \"\$HOME/repo/docs/work\" -name '*.txt' -delete")"
+t "bash: env --chdir <folder> rm work.md refused" 2 "$(gbash 'env --chdir docs/work rm F-1/work.md')"
+t "bash: IFS= read -r f makes \$f unknown" 2 "$(gbash 'f=docs/n.md; IFS= read -r f; rm "$f"')"
+t "bash: while IFS= read -r f makes \$f unknown" 2 "$(gbash "f=docs/n.md; while IFS= read -r f; do rm \"\$f\"; done < $W/list.txt")"
+t "bash: \"\$TMP\"DIR/../work.md refused" 2 "$(gtt 'echo x > "$TMP"DIR/../docs/work/F-1/work.md')"
+t "bash: \$TMP\"DIR\"/../work.md refused" 2 "$(gtt 'echo x > $TMP"DIR"/../docs/work/F-1/work.md')"
+t "bash: f=…work.md; cp x \"\$f\"_bak allowed" 0 "$(gbash 'f=docs/work/F-1/work.md; cp x "$f"_bak')"
+t "bash: a use before the assignment isn't its value" 2 "$(gbash 'echo x >> "$f"; f=docs/n.md')"
+ln -s work/F-1/work.md docs/l.md
+t "bash: git apply of 1,000 docs files and a link to work.md refused" 2 "$(gbash "git apply $W/big-link.patch")"
+rm docs/l.md
 mkdir -p docs/many; for i in $(seq 1 2000); do : > "docs/many/$i.md"; done
 s0=$SECONDS; r=$(gbash "find docs/many -name '*.md' -delete")
 t "bash: find -delete over 2,000 files allowed" 0 "$r"
