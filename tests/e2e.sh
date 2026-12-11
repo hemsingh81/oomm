@@ -454,6 +454,13 @@ t "bash: a glob matching nothing allowed" 0 "$(gbash 'echo x >> docs/work/F-1/no
 # ---------- the shell guard at implement: forms it couldn't see or misread (docs/work/2026-12-10-guard-rest)
 git add -A; git commit -qm 'f1 records'
 t "bash: eval appending to work.md refused" 2 "$(gbash "eval 'echo x >> docs/work/F-1/work.md'")"
+# eval and command names made at run time inside arithmetic are still read
+t "bash: eval inside ((…)) refused" 2 "$(gbash '(( $(eval "echo x >> docs/work/F-1/work.md"; echo 1) ))')"
+t "bash: eval inside \$((…)) refused" 2 "$(gbash 'echo $(( $(eval "echo x >> docs/work/F-1/work.md"; echo 1) ))')"
+t "bash: eval inside for ((…)) refused" 2 "$(gbash 'for ((i=0; i<$(eval "echo x >> docs/work/F-1/work.md"; echo 1); i++)); do :; done')"
+t "bash: eval in backticks inside \$((…)) refused" 2 "$(gbash 'x=$(( `eval "echo x >> docs/work/F-1/work.md"` + 1 ))')"
+t "bash: a name made at run time inside \$((…)) refused" 2 "$(gbash 'x=$(( $($(printf r)m -rf docs/work/F-1) + 0 ))')"
+t "bash: nested parentheses in arithmetic allowed" 0 "$(gbash 'x=$(( (1+2)*3 )); (( (n+1) > 2 )); echo $x > docs/n.md')"
 t "bash: \$(…)d into the item, then work.md refused" 2 "$(gbash '$(printf c)d docs/work/F-1 && echo x >> work.md')"
 t "bash: a function into the item, then work.md refused" 2 "$(gbash 'oomm_nofn docs/work/F-1 && echo x >> work.md')"
 t "bash: . file, then a relative code write allowed once code may change" 0 "$(gbash '. ./env.sh && echo y > ../src/a.js')"
@@ -539,6 +546,11 @@ t "bash: git stash apply stash@{0} of a work.md change refused" 2 "$(gbash 'git 
 git stash pop -q; git checkout -q -- docs/work/F-1/work.md
 # relative checkout/restore paths after a cd: refused while a work.md isn't committed
 t "bash: cd src, then git checkout -- . with the records committed allowed" 0 "$(gbash 'cd src && git checkout -- .')"
+t "bash: cd src, then git checkout HEAD~1 -- a file allowed" 0 "$(gbash 'cd src && git checkout HEAD~1 -- a.js')"
+t "bash: cd src, then git restore --source=HEAD~1 a file allowed" 0 "$(gbash 'cd src && git restore --source=HEAD~1 a.js')"
+t "bash: cd web, then git checkout main -- package.json allowed" 0 "$(gbash 'cd web && git checkout main -- package.json')"
+t "bash: cd docs, then git checkout HEAD~1 -- work refused (differs from the source)" 2 "$(gbash 'cd docs && git checkout HEAD~1 -- work')"
+t "bash: a restore from a source after a cd: its message" 1 "$(gmsg 'cd docs && git checkout HEAD~1 -- work' 'differs from HEAD~1')"
 # zsh glob syntax
 t "bash: work.md(.) still refused" 2 "$(gbash 'echo x >> docs/work/F-1/work.md(.)')"
 t "bash: (#i)WORK.md still refused" 2 "$(gbash "sed -i '' s/a/b/ docs/work/F-1/(#i)WORK.md")"

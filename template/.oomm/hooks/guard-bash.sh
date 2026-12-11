@@ -171,7 +171,7 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' '
   # named by a path: it runs in a child process), "R\t<word>" (a name made when the command runs).
   # Contexts (d): the command itself, $( ), ` `, <( ) and >( ); each has its own word, quote state, and
   # whether the next word is the first of a command (EX).
-  function push(t) { d++; P0[d] = i + 1; T[d] = t; W[d] = ""; EX[d] = 1; Q[d] = ""; LS[d] = 0; SK[d] = 0; SUB[d] = 0 }
+  function push(t) { d++; P0[d] = i + 1; T[d] = t; W[d] = ""; EX[d] = (t != "(("); Q[d] = ""; LS[d] = 0; SK[d] = 0; SUB[d] = 0; AD[d] = 0 }
   function plain(s) { return !(index(s, "$") || index(s, "`") || index(s, "\\") || index(s, "\047") || index(s, "\"") || s ~ /[ \t\n]/) }
   # the name the shell reads: backslashes and empty quotes dropped, quotes around plain text dropped
   function norm(w,   i, n, c, q, body, out) {
@@ -238,8 +238,15 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' '
         if (T[d] == "`") { finish(d); pop(); W[d] = W[d] c } else { W[d] = W[d] c; push("`") }
         continue
       }
-      if (c == "$" && substr(s, i + 1, 2) == "((") { k = close_of(s, i + 1); W[d] = W[d] substr(s, i, k - i + 1); i = k; continue }
-      if ((c == "$" || c == "<" || c == ">") && substr(s, i + 1, 1) == "(") { W[d] = W[d] c "("; i++; push("$("); continue }
+      # arithmetic, $((…)) and ((…)): a context whose words are never command words ($( ) and ` ` in it are)
+      if (c == "$" && substr(s, i + 1, 2) == "((") { W[d] = W[d] "$(("; i += 2; push("(("); continue }
+      if (T[d] == "((" && c == "(") { AD[d]++; W[d] = W[d] c; continue }
+      if (T[d] == "((" && c == ")") {
+        if (AD[d] > 0) { AD[d]--; W[d] = W[d] c; continue }
+        finish(d); pop(); W[d] = W[d] "))"; if (substr(s, i + 1, 1) == ")") i++
+        continue
+      }
+      if ((c == "$" || ((c == "<" || c == ">") && T[d] != "((")) && substr(s, i + 1, 1) == "(") { W[d] = W[d] c "("; i++; push("$("); continue }
       if (c == ")") {
         if (T[d] == "$(") { finish(d); pop(); W[d] = W[d] c; continue }
         if (SUB[d] > 0) { finish(d); SUB[d]-- } else W[d] = ""   # a subshell ends; else a case pattern
@@ -249,7 +256,7 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' '
         if (W[d] == "") {
           if (substr(s, i + 1, 1) == ")") { i++; EX[d] = 1; continue }   # name (): a function definition
           # ((…)): arithmetic (for ((…)) too), when its )) closes both; ((cd x); y) is two subshells
-          if (substr(s, i + 1, 1) == "(") { k = close_of(s, i); if (substr(s, k - 1, 1) == ")" && close_of(s, i + 1) == k - 1) { i = k; continue } }
+          if (substr(s, i + 1, 1) == "(") { k = close_of(s, i); if (substr(s, k - 1, 1) == ")" && close_of(s, i + 1) == k - 1) { EX[d] = 0; W[d] = "(("; i++; push("(("); continue } }
           if (EX[d]) SUB[d]++
           continue
         }
@@ -259,7 +266,7 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' '
       if (c == " " || c == "\t") { finish(d); continue }
       if (c == "&" && (W[d] ~ /[<>]$/ || (W[d] == "" && substr(s, i + 1, 1) == ">"))) { W[d] = W[d] c; continue }
       if (c == "|" && W[d] ~ />$/) { W[d] = W[d] c; continue }
-      if (c == "\n" || c == ";" || c == "&" || c == "|") { finish(d); EX[d] = 1; SK[d] = 0; continue }
+      if (c == "\n" || c == ";" || c == "&" || c == "|") { finish(d); EX[d] = (T[d] != "(("); SK[d] = 0; continue }
       if (c == "#" && W[d] == "") { k = index(substr(s, i), "\n"); if (k == 0) break; i = i + k - 2; continue }
       W[d] = W[d] c
       if (c == "/") LS[d] = length(W[d])
@@ -323,8 +330,18 @@ emit() {   # emit TARGET AFTER_CD KIND FLAGS -> "TARGET<tab>KIND<tab>FLAGS", wit
     __ANY__ | __ANY_CD__ | /*) ;;
     "'_Q_'" | '"_Q_"') t=__ANY__ ;;
     *) if $acd; then   # relative after a cd: refused in every phase if it could be a work item's folder or a work.md
-         # git checkout/restore: it could be any folder, so refused while any work.md differs from the source
-         case "$k" in g:*) printf '__RESTORE_CD__\t%s\t-\n' "$k" ;; esac
+         # git checkout/restore of what could be a folder holding work items (., .., docs, work, an item id,
+         # a path through .., a glob or a name the guard can't read): refused while a work.md differs from the
+         # source (__RESTORE_CD__); a name that could be a work.md is __WORKMD_CD__ below
+         case "$k" in g:*)
+           nm=${t%/}; nm=${nm##*/}; hit=false
+           case "/$t/" in */../* | *[*?[]* | *_Q_* | *'$'* | *'`'*) hit=true ;; esac
+           last=$(name_fold "$nm" | sed -E 's/\{[^}]*\}/*/g')
+           case "$last" in "" | . | ..) hit=true ;; esac
+           # shellcheck disable=SC2254  # $last is a pattern on purpose
+           $hit || for c in docs work $ITEM_IDS; do case "$c" in $last) hit=true; break ;; esac; done
+           if $hit; then printf '__RESTORE_CD__\t%s\t-\n' "$k"; fi ;;
+         esac
          case "$fl" in *f*)
            nm=${t%/}; nm=${nm##*/}; hit=false
            case "$fl" in *w*) hit=true ;; esac
@@ -1291,7 +1308,11 @@ while IFS= read -r line; do
       continue ;;
     __RESTORE_CD__)
       restore_changes "${kind#g:}" ""
-      [ -z "$REPLY" ] || add "- a relative path $AFTER: git checkout/restore of it could undo uncommitted changes to $REPLY (records only .oomm/oomm.sh writes), since the guard can't tell which folder it names. Commit them first, or write the path as an absolute path."
+      if [ -n "$REPLY" ]; then
+        src=${kind#g:}
+        if [ -n "$src" ]; then what="overwrite $REPLY, which differs from $src"; else what="undo uncommitted changes to $REPLY"; fi
+        add "- a relative path $AFTER: it could be a folder holding work items, and git checkout/restore of it could $what (records only .oomm/oomm.sh writes). Commit them first, or write the path as an absolute path."
+      fi
       continue ;;
     __PATCH__*)
       add "- ${t#__PATCH__}: reads a patch the guard can't see (standard input, or a file that isn't there yet), so it could change any file, a work.md too. Save the patch to a file and apply that file."

@@ -42,7 +42,7 @@ flowchart LR
 | External | How Oomm talks to it | Code |
 |----------|----------------------|------|
 | AI tools | Each tool's hook config calls `.oomm/hooks/run.sh <flavour> <event>`; instructions via `AGENTS.md` and skills | `template/.oomm/tools.sh:135-313`, `template/.oomm/hooks/run.sh:1-19` |
-| git | Every read and write of state; work items are matched to the current branch | `template/.oomm/lib.sh:78`, `template/.oomm/lib.sh:339-350` |
+| git | Every read and write of state; work items are matched to the current branch | `template/.oomm/lib.sh:78`, `template/.oomm/lib.sh:340-350` |
 | GitHub | `oomm.yml` jobs: PR check, `/oomm` commands, daily due issue, dashboard | `template/.github/workflows/oomm.yml:30-243` |
 | GitHub Releases | `install.sh` downloads `oomm-vX.Y.Z.tar.gz` and `SHA256SUMS` | `install.sh:34-78` |
 | npm | `npx oomm-ai-kit` runs the packaged `install.sh` | `bin/oomm.js:8-13`, `package.json:27-35` |
@@ -160,7 +160,7 @@ Technology:
   `tools check` regenerates into a temp dir and compares (`template/.oomm/tools.sh:364-383`); the PR
   check fails on a mismatch (`template/.oomm/ci/oomm-pr-status.sh:296-302`).
 - **Enforcement in three places:** AI tool pre-tool hooks, the git pre-commit hook and the PR check all
-  call the same `edit_allowed` (`template/.oomm/lib.sh:452-507`). See
+  call the same `edit_allowed` (`template/.oomm/lib.sh:454-507`). See
   [edit guard and PR check](flows/edit-guard-and-pr-check.md).
 
 ## Key decisions

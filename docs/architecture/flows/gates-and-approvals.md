@@ -72,8 +72,8 @@ sequenceDiagram
 | What fails | What happens | What the user sees |
 |------------|--------------|--------------------|
 | No quote | Nothing recorded | "an approval needs the approver's own words …" (`oomm.sh:223`) |
-| Person lacks the role, or isn't in the roster | Nothing recorded | Allowed roles and the people who hold them (`lib.sh:280-286`) |
-| Uncommitted code at release approval or close | Nothing recorded | "commit the code first …: … freezes the code as committed" (`lib.sh:441-445`) |
+| Person lacks the role, or isn't in the roster | Nothing recorded | Allowed roles and the people who hold them (`lib.sh:282-290`) |
+| Uncommitted code at release approval or close | Nothing recorded | "commit the code first …: … freezes the code as committed" (`lib.sh:445-449`) |
 | `approvals_via_pr` and a local `approve` | Refused | "the approver comments '/oomm approve …' on the pull request" (`oomm.sh:207`) |
 | Approval edited into `work.md` by hand | Edit hook refuses; pre-commit refuses without the `Approved by` log row; PR check refuses wrong roles | See [edit guard and PR check](edit-guard-and-pr-check.md) |
 | PR commenter not in roster | Nothing recorded | Bot reply asking to add their `github` handle (`oomm-pr-command.sh:39-44`) |
