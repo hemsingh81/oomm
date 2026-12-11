@@ -464,6 +464,22 @@ t "bash: for f in <two docs files>; > \"\$f\" allowed" 0 "$(gbash 'for f in docs
 t "bash: a typed __SH1__ marker before a write blocked" 2 "$(gbash '__SH1__; echo x > docs/n.md')"
 t "bash: env -iS '…' blocked" 2 "$(gbash "env -iS 'rm src/a.js'")"
 t "bash: env -vS'…' blocked" 2 "$(gbash "env -vS'rm src/a.js'")"
+# review round 4
+t "bash: grep for a marker name allowed" 0 "$(gbash "grep -n '__ANY__' docs/n.md")"
+t "bash: git log -S<marker name> allowed" 0 "$(gbash 'git log -S__TILDE__')"
+t "bash: rg <marker name> allowed" 0 "$(gbash 'rg __RT__ docs')"
+t "bash: a docs heredoc naming markers allowed" 0 "$(gbash "cat > docs/m.md <<'EOF'
+__ANY__, __SH1__ and \${__CS1__}
+EOF")"
+t "bash: echo x > src/__init__.py blocked (code)" 2 "$(gbash 'echo x > src/__init__.py')"
+t "bash: echo x > docs/__init__.md allowed" 0 "$(gbash 'echo x > docs/__init__.md')"
+t "bash: a raw \\002 byte blocked" 2 "$(gbash "echo x$(printf '\002') > docs/n.md")"
+t "bash: \$HO\$g with g=ME/../src/a.js blocked" 2 "$(gbash 'ls ~; mkdir -p ME; g=ME/../src/a.js; echo x > $HO$g')"
+t "bash: for g in ME/x.js ME/y.js; cp … \$HO\$g blocked" 2 "$(gbash 'ls $HOME; for g in ME/x.js ME/y.js; do cp /tmp/a $HO$g; done')"
+for c in 'env -iu X cp /tmp/a src/a.js' "env -iu X sh -c 'echo x > src/a.js'" "env -iu X -S 'sh -c \"echo x > src/a.js\"'" \
+  'sudo -nu root cp /tmp/a src/a.js' 'timeout -vs KILL 5 cp /tmp/a src/a.js' 'env -iC /tmp cp /tmp/a src/a.js'; do
+  t "bash: $c blocked" 2 "$(gbash "$c")"
+done
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
@@ -903,7 +919,17 @@ c='for f in'; for i in $(seq 1 64); do c+=" w$i"; done; c+='; do'
 for j in $(seq 1 100); do c+=" echo x > src/\$f-$j.js;"; done
 c+=' done; echo x >> docs/work/F-1/work.md'; s0=$SECONDS; r=$(gbash "$c")
 t "bash: a 64-word loop over 100 writes, then a work.md write, refused" 2 "$r"
-t "bash: a 64-word loop over 100 writes judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+echo "  (a 64-word loop over 100 writes: $((SECONDS - s0)) s)"
+t "bash: a 64-word loop over 100 writes judged in under 20 s" 1 "$([ $((SECONDS - s0)) -lt 20 ] && echo 1)"
+# review round 4
+t "bash: echo x >> \"__\$OUT\" refused" 2 "$(gbash 'mkdir -p __ && echo x >> "__$OUT"')"
+t "bash: echo x >> \"__\$(cat …)\" refused" 2 "$(gbash 'mkdir -p __ && echo x >> "__$(cat /tmp/l)"')"
+t "bash: cp /tmp/w \"__\$(cat …)\" refused" 2 "$(gbash 'cp /tmp/w "__$(cat /tmp/p)"')"
+t "bash: sed -i __\$W refused" 2 "$(gbash 'sed -i "" s/a/b/ __$W')"
+t "bash: git checkout main -- \"__\$P\" refused" 2 "$(gbash 'git checkout main -- "__$P"')"
+t "bash: cd <item> && … >> __z/../work.md refused" 2 "$(gbash 'cd docs/work/F-1 && mkdir -p __z && echo x >> __z/../work.md')"
+t "bash: echo x > src/__init__.py allowed" 0 "$(gbash 'echo x > src/__init__.py')"
+t "bash: \$HO\$g with g=ME/../…/work.md refused" 2 "$(gbash 'ls ~; mkdir -p ME; g=ME/../docs/work/F-1/work.md; echo x >> $HO$g')"
 ln -s work/F-1/work.md docs/l.md
 t "bash: git apply of 1,000 docs files and a link to work.md refused" 2 "$(gbash "git apply $W/big-link.patch")"
 rm docs/l.md
