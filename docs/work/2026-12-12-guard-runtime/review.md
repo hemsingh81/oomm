@@ -104,3 +104,14 @@ commands within −5 to 0 ms; writes within +19 ms, the `$(…)` forms having th
 | R6-N1 | nit | the redirect scan forks `printf \| grep \| sed` for every part, marker lines included (`:1645`); guarding it with a `>` test saves about 7 ms on `$(…)` writes |  Fixed: `$(date)` write now +5 ms |
 
 CI on 3b7198c (round 5 code) passed on Ubuntu and macOS. Fixes in 1f78192 (tests: 24 new refusals were 0 on df9bbb3), 3376570 (guard), 210d4b1 (docs): e2e 966/0, full suite passes on /bin/bash 3.2. Rule from here on: whenever the guard can't be sure of a variable's value, it is a run-time name. New cost: a variable used after a function, alias, sourced file or uninstalled program is a run-time name (e.g. `tmp=$(mktemp); mytool; echo x > "$tmp"` is refused when `mytool` isn't installed).
+
+## Round 7: changes required
+The `reviewer` subagent reviewed 210d4b1 on 2026-12-12. Every R6-B1 and R6-B2 form re-probes as fixed; awk output is
+identical under BSD awk, mawk and busybox; `echo "$(date)" > docs/n.md` is +4 to +12 ms. Full suite: e2e 966/0.
+Arithmetic and `let`, `case` arms, zsh `nocorrect`/`time`/`!`, `zparseopts`, `vared`, `export -n`, `cd` and `[[ ]]`
+were checked and are not findings.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R7-B1 | blocking | "known" still means "no setter on a deny-list was seen"; nine more setters the guard doesn't notice let a `work.md` write through at implement: `trap '…' DEBUG`/`ERR`, `unset f; : ${f:=…}`, `f[0]=…`, `printf -vf`, zsh `print -v`, zsh `noglob`, a function redefining a known name (`ls() { read "$1"; }`), aliases on later lines, and IFS splitting of a known unquoted value (`seg :1288-1303`, `asg :1251-1253`, `:1428-1429`). The reviewer recommends inverting to an allow-list | |
+| R7-N1 | nit | cost of the round 6 rule: after a shell function or uninstalled name, a variable target outside the repository is refused while code is blocked (`log=/tmp/build.log; nvm use; npm test > $log 2>&1`), which `main` allowed | |
