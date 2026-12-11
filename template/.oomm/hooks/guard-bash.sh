@@ -37,6 +37,12 @@ git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || exit 0
 case "$cmd" in *$'\001'*)
   block "Blocked: this command holds a raw \001 control byte, which the guard can't read past. Write it as an escape (printf '\001') instead." ;;
 esac
+# The guard marks what it works out with names like __SH1__ and ${__CS1__} (docs/work/2026-12-12-guard-runtime):
+# a command that types one could change a judgement, so it is refused.
+re='__((SH|SPL|LIFT|CS)[0-9]*|ANY|ANY_CD|ANY_RT|AR|FIND|FOLDER_CD|FOLDER_RT|HD|HEREDOC|HERESTR|IN|LP|PATCH|RESTORE_CD|RESTORE_RT|RP|RT|SEMI|TILDE|UNREAD|WORKMD_CD|WORKMD_RT)__'
+if [[ $cmd =~ $re ]]; then
+  block "Blocked: this command holds ${BASH_REMATCH[0]}, a name the guard uses for its own marks, so it can't be checked. Use another name."
+fi
 
 # Awk functions shared by the passes below (their text is spliced into each awk program).
 # close_of(s, i): the index of the ) matching the ( at i (past the end if none); quoted text and escaped
@@ -213,9 +219,9 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
     if (!CX[dd]) { if (FX[dd] && n0 ~ /^-(exec|execdir|ok|okdir)$/) CX[dd] = 1; return }
     if (w ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) { if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_.\/@:+,-]*$/) { b = w; sub(/=.*/, "", b); ASG[b] = 1 }; return }
     if (n0 ~ /^(if|then|else|elif|fi|do|done|while|until|for|in|case|esac|select|function|\{|\}|!|\[\[|\]\])$/) return
-    if (WP[dd] == "env" && !WV[dd] && (n0 == "-S" || n0 == "--split-string")) { SH[dd] = 2; SN[dd] = "env -S"; return }
-    if (WP[dd] == "env" && !WV[dd] && (n0 ~ /^-S./ || n0 ~ /^--split-string=/)) {   # env -S'…', --split-string=…
-      SN[dd] = "env -S"; SH[dd] = 3; b = (n0 ~ /^-S/) ? 3 : index(w, "=") + 1
+    if (WP[dd] == "env" && !WV[dd] && (n0 ~ /^-[0iv]*S$/ || n0 == "--split-string")) { SH[dd] = 2; SN[dd] = "env -S"; return }
+    if (WP[dd] == "env" && !WV[dd] && (n0 ~ /^-[0iv]*S./ || n0 ~ /^--split-string=/)) {   # env -S'…', -iS'…', --split-string=…
+      SN[dd] = "env -S"; SH[dd] = 3; b = (n0 ~ /^-[0iv]*S/) ? index(w, "S") + 1 : index(w, "=") + 1
       if (sh) { splice(substr(w, b), dd, 0, 0); out = substr(out, 1, WSO[dd] - 1) SHTOK }
       return
     }
@@ -616,7 +622,7 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' "$CLOSE_AWK$WRAP_AWK"'
     }
     if (w ~ /^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=/) return   # an assignment
     n = norm(w)
-    if (n ~ /^__(SH|SPL)[0-9]*__$/) return   # markers made by PREP_AWK
+    if (n ~ /^__(SH|SPL)[0-9]*__$/) return   # markers made by PREP_AWK (a command typing one is refused)
     if (wrap(n, dd)) return   # wrappers (sudo, nohup, timeout 5, xargs -I{} …) and their options
     if (n ~ /^(if|then|else|elif|do|while|until|\{|!)$/ || n ~ /^-/) return
     EX[dd] = 0
@@ -953,14 +959,14 @@ find_targets() {
         done
         execs+=("$sub")
         # commands that may take {} as a folder: rm -r/-R/-d (also -fr, --recursive, --dir, \rm, /bin/rm) and
-        # rmdir remove it; mv, git mv, ln and rsync move, link or copy it; cp -r/-R/-a copies it. The folders
+        # rmdir remove it; mv, git mv and ln move or link it; cp -r/-R/-a copies it. The folders
         # find matches are then targets too, judged as removed, moved or replaced (flag f)
         x=""
         # shellcheck disable=SC2086  # the command's words (globbing is off)
         for rmw in $sub; do
           rmw=${rmw//\\/}; rmw=${rmw##*/}
           case "$rmw" in
-            rmdir | mv | ln | rsync) rmd=true ;;
+            rmdir | mv | ln) rmd=true ;;
             rm | cp | git) x=$rmw ;;
             --recursive | --dir | -[!-]*[rRd]* | -[rRd]*) [ "$x" = rm ] && rmd=true ;;
           esac
@@ -1219,13 +1225,13 @@ printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }
 # Variables set in the command (docs/work/2026-12-12-guard-runtime). Input: scan, whose text is in regions:
 # the command, then each lifted substitution after a __LIFT<n>__ line and each shell string after a __SPL<n>__
 # line; a region's place in the command is its token (${__CS<n>__}, __SH<n>__). A variable set once, to a
-# plain value, by a definite assignment (at the top of its region: not inside ( ), if, while, until, for or
-# case, not after && or ||, not in a pipeline or in the background, not a prefix of a command: f=x cmd) is
+# plain value, by a definite assignment (at the top of its region: not inside ( ), a function body, if,
+# while, until, for or case, not after && or ||, not in a pipeline or in the background, not a prefix of a command: f=x cmd) is
 # replaced by that value (it may hold the token of a substitution worked out below: tmp=$(mktemp)) in the uses
 # after it: later in its region, or, for one in the command, in a region
 # whose token comes after it. A for loop over plain words or globs (for f in docs/*.md a.md) gives its
-# variable those words: a simple command using it is repeated once per word (at most 64 copies; past that,
-# the words as a brace list). A variable set twice, or also by read, getopts, mapfile, readarray, select or
+# variable those words: a simple command using it is repeated once per word (64 copies at most in the whole
+# command; past that, the words as a brace list). A variable set twice, or also by read, getopts, mapfile, readarray, select or
 # printf -v (after prefixes like IFS= and keywords like while !), stays as written: a name made at run time.
 # shellcheck disable=SC2016  # awk code, not shell
 VAR_AWK='
@@ -1243,9 +1249,14 @@ VAR_AWK='
     words(t, st)
     if (!NW) return
     k = 1; kw = 0
-    while (k <= NW && WD[k] ~ /^(do|then|else|elif|if|while|until|!|\{|\}|fi|done|esac)$/) {
+    while (k <= NW) {   # leading keywords; a function body (g() { …; }, function g { …; }) counts as compound
+      if (WD[k] == "function" && k < NW) { FNH = 1; k += 2; continue }
+      if (WD[k] == "time") { k++; if (WD[k] == "-p") k++; continue }
+      if (WD[k] !~ /^(do|then|else|elif|if|while|until|!|\{|\}|fi|done|esac)$/) break
       if (WD[k] ~ /^(if|while|until)$/) CD++
       else if (WD[k] ~ /^(fi|done|esac)$/ && CD > 0) CD--
+      else if (WD[k] == "{") { BN++; BF[BN] = FNH; if (FNH) CD++; FNH = 0 }
+      else if (WD[k] == "}" && BN > 0) { if (BF[BN] && CD > 0) CD--; BN-- }
       if (WD[k] ~ /^(do|then|else|elif|if|while|until)$/) kw = 1
       k++
     }
@@ -1266,7 +1277,7 @@ VAR_AWK='
   }
   # walk(r, pass): the simple commands of region r; pass 1 reads assignments, pass 2 writes the text
   function walk(r, pass,   a, b, p, c, st, sep, L2, def, prev, t) {
-    a = RA[r]; b = RB[r]; RG = r; PD = 0; CD = 0; prev = ";"; st = a
+    a = RA[r]; b = RB[r]; RG = r; PD = 0; CD = 0; BN = 0; FNH = 0; prev = ";"; st = a
     for (p = a; p <= b + 1; p++) {
       c = (p <= b) ? substr(s, p, 1) : ""
       if (p <= b && c !~ /[;&|()\n]/) continue
@@ -1279,6 +1290,7 @@ VAR_AWK='
         def = (PD == 0 && (prev == ";" || prev == ";;" || prev == "\n" || prev == ")") && sep != "|" && sep != "&")
         seg(t, st, def)
       } else O = O subst(t, st) (p <= b ? substr(s, p, L2) : "")
+      if (c == "(" && pass == 1 && substr(s, p + 1, 8) ~ /^[ \t]*\)/) FNH = 1   # g(): a function follows
       if (c == "(") PD++
       else if (c == ")" && PD > 0) PD--
       prev = sep; st = p + L2; p += L2 - 1
@@ -1302,7 +1314,7 @@ VAR_AWK='
   }
   # subst(t, st): t with the uses replaced; a loop variable of several words is marked \005name\006 first,
   # then the command is repeated once per word
-  function subst(t, st,   o, i, k, p, r, nm, L, mw) {
+  function subst(t, st,   o, i, k, p, r, nm, L, mw, kp) {
     o = ""; i = 1; mw = 0
     while ((k = index(substr(t, i), "$")) > 0) {
       p = i + k - 1; o = o substr(t, i, p - i); r = substr(t, p + 1)
@@ -1314,19 +1326,22 @@ VAR_AWK='
       i = p + 1 + L
     }
     o = o substr(t, i)
-    if (mw) { NCP = 1; o = copies(o) }
+    if (mw) {   # the leading keywords (do, then …) once, then the copies; one budget for the whole command
+      kp = match(o, /^[ \t\n]*((do|then|else|elif|!|\{|time)[ \t\n]+)*/) ? substr(o, 1, RLENGTH) : ""
+      NCP = 1; o = kp copies(substr(o, length(kp) + 1)); BUD -= NCP
+    }
     return o
   }
   function copies(t,   k, e, nm, n, A, j, r, x) {
     k = index(t, "\005"); if (!k) return t
     e = index(t, "\006"); nm = substr(t, k + 1, e - k - 1)
     n = split(R[nm], A, ",")
-    if (NCP * n > 64) { x = t; gsub("\005" nm "\006", "{" R[nm] "}", x); return copies(x) }
+    if (NCP * n > BUD) { x = t; gsub("\005" nm "\006", "{" R[nm] "}", x); return copies(x) }
     NCP *= n; r = ""
     for (j = 1; j <= n; j++) { x = t; gsub("\005" nm "\006", A[j], x); r = r (j > 1 ? ";" : "") copies(x) }
     return r
   }
-  { s = $0; n = length(s); NRG = 0; RA[0] = 1; p = 1
+  { s = $0; n = length(s); NRG = 0; RA[0] = 1; p = 1; BUD = 64
     gsub("\005", "_", s); gsub("\006", "_", s)
     while (p <= n) {   # the marker lines
       e = index(substr(s, p), "\n"); L = e ? e - 1 : n - p + 1; ln = substr(s, p, L)
