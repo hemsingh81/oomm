@@ -3,7 +3,7 @@ id: 2026-12-10-guard-rest
 title: Shell guard: remaining gaps (git rm/clean/reset/mv, pathspec-from-file, tracked ignored files, Kelvin, U+0001, braces, sed redirects)
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-10-guard-rest
-phase: review   # one of the tier's phases, or done
+phase: qa   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -45,8 +45,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase review since 2026-12-11. Last: Implemented; e2e 567/0, full suite passes.
-- **Next step:** A subagent is fixing review round 1 (B1–B4, S1–S4, N1–N3 in review.md) test-first. Then fill in the Outcome column, run round 2 with the reviewer, then QA.
+- **State:** Phase qa since 2026-12-11. Last: Review round 4: approve (plus shellcheck quoting, re-checked).
+- **Next step:** QA subagent verifies requirement.md row by row on 23d259e and runs the full suite; record qa.md, write release.md, then ask Hem for the release approval.
 - **Open questions:** none
 - **Watch out for:** shellcheck isn't installed locally: only CI checks it. Directives must sit before a whole command (SC1124).
 

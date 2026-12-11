@@ -64,3 +64,4 @@ lines after it are skipped. It is recorded as a known issue.
 SC2324 at `:1058` (`key+=1`, a bit-string append on purpose), and SC1083 at `:1285` and `:1291` (`{` inside a bracket
 pattern). Quoting fixes all four with the same meaning; bash 3.2 matches the quoted bracket pattern the same way.
 `e2e: PASS=633 FAIL=0`.
+The reviewer re-checked `git diff 0cce584..23d259e -- template/` and approves it: each change behaves exactly as before (old and new bracket patterns compared on 12 strings under bash 3.2 and zsh). CI confirms the lint.

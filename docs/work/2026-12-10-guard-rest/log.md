@@ -10,3 +10,4 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-10T17:53Z | plan | Waiting on: Hem Singh: approve plan | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-10T17:54Z | plan | Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the plan". Next: implement. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-11T07:23Z | implement | Implemented; e2e 567/0, full suite passes. Next: review. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-11T09:36Z | review | Review round 4: approve (plus shellcheck quoting, re-checked). Next: qa. | Hem Singh <hemsingh81@gmail.com> |
