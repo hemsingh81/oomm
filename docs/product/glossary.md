@@ -13,12 +13,12 @@ Paths starting `.oomm/`, `.agents/` or `AGENTS.md` are under `template/` in this
 
 | Term | Meaning | Name in code | Notes |
 |------|---------|--------------|-------|
-| Work item | One piece of work: a folder holding its state, history and phase documents. | `docs/work/<id>/`; `work_items()` (`lib.sh:334`) | Defined in `AGENTS.md:82-84`. |
-| `work.md` | A work item's state: tier, branch, phase, owner, `waiting_on`, approvals, Context and decisions, Handoff. | front matter read by `fm()` (`lib.sh:289`) | Template: `docs/work/_templates/work.md`. |
+| Work item | One piece of work: a folder holding its state, history and phase documents. | `docs/work/<id>/`; `work_items()` (`lib.sh:336`) | Defined in `AGENTS.md:82-84`. |
+| `work.md` | A work item's state: tier, branch, phase, owner, `waiting_on`, approvals, Context and decisions, Handoff. | front matter read by `fm()` (`lib.sh:291`) | Template: `docs/work/_templates/work.md`. |
 | `log.md` | A work item's history, one row per engine change, stamped in UTC. Only `oomm.sh` writes it. | `log_row()` (`oomm.sh:45`) | Merged with git's union driver (`PROCESS.md:96-97`). |
 | Tier | The kind of work, which decides its phases: initiative, feature, bug, tech, hotfix, spike, test, trivial. | `process.tiers` (`config.json:13-90`) | `AGENTS.md:85-88`; changed only with `retier`. |
 | Phase (stage) | One step of a tier's lifecycle, with a skill and an output document. | `ALL_PHASES` (`lib.sh:28`) | "Stage" in user docs, "phase" in code. Table: `AGENTS.md:90-107`. |
-| Gate (⛔) | A phase that waits for a recorded approval before the item moves on. | `process.gates` (`config.json:91-98`); `<phase>_approved` flag via `gate_flag()` (`lib.sh:132`) | `impl-plan` is stored as `impl_plan_approved`. |
+| Gate (⛔) | A phase that waits for a recorded approval before the item moves on. | `process.gates` (`config.json:91-98`); `<phase>_approved` flag via `gate_flag()` (`lib.sh:134`) | `impl-plan` is stored as `impl_plan_approved`. |
 | Approval | A gate passed by an allowed person, recorded with their exact words. | `oomm.sh approve <id> <phase> --quote` (`cmd_approve`, `oomm.sh:210`) | Never from another agent's report (`AGENTS.md:124-132`). |
 | Approver | A role allowed to approve a gate. | `team.approvers` (`config.json:121-147`) | Checked against the roster in team mode (`PROCESS.md:68-69`). |
 | Relayed approval | An approval given somewhere else (Slack, a call) and recorded by someone else. | `--by "Name <email>" --via "<where>"` | The engine refuses `--by` without `--via` (`PROCESS.md:65-67`). |

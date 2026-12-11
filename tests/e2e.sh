@@ -206,6 +206,9 @@ t "bash: eval of a cd refused" 2 "$(gbash "eval 'cd docs'; echo x > ../src/a.js"
 t "bash: eval of a write refused" 2 "$(gbash "eval 'echo x > src/a.js'")"
 t "bash: eval \"\$(ssh-agent -s)\" refused" 2 "$(gbash 'eval "$(ssh-agent -s)"')"
 t "bash: eval's message says to run it without eval" 1 "$(gmsg 'eval "$(ssh-agent -s)"' 'without eval')"
+t "bash: e''val refused" 2 "$(gbash "e''val true")"
+t "bash: ev\\al refused" 2 "$(gbash 'ev\al true')"
+t "bash: e\"v\"al refused" 2 "$(gbash 'e"v"al true')"
 t "bash: a command name from backticks refused" 2 "$(gbash '`printf c`d docs; echo x > ../src/a.js')"
 t "bash: a command name from \$(…) refused" 2 "$(gbash '$(printf c)d docs; echo x > ../src/a.js')"
 t "bash: a command name from a variable refused" 2 "$(gbash 'x=c; $x"d" docs; echo x > ../src/a.js')"
@@ -217,6 +220,7 @@ t "bash: a command name made at run time: its message" 1 "$(gmsg '$EDITOR docs/n
 t "bash: a function, then ../src blocked" 2 "$(gbash 'oomm_nofn docs && echo x > ../src/a.js')"
 t "bash: . file, then ../src blocked" 2 "$(gbash '. ./env.sh && echo x > ../src/a.js')"
 t "bash: source file, then ../src blocked" 2 "$(gbash 'source ./env.sh && echo x > ../src/a.js')"
+t "bash: a function, then ../src: its message names it" 1 "$(gmsg 'oomm_nofn docs && echo x > ../src/a.js' 'oomm_nofn may be a shell function')"
 t "bash: a function writing nothing allowed" 0 "$(gbash 'oomm_nofn docs')"
 t "bash: source, then an absolute temp file allowed" 0 "$(gbash 'source .venv/bin/activate && pytest > /tmp/oomm-out.txt')"
 t "bash: a program by a path made at run time allowed" 0 "$(gbash '"$(git rev-parse --show-toplevel)"/scripts/x.sh > /tmp/oomm-o')"
@@ -225,6 +229,9 @@ t "bash: \$(date) as an argument allowed" 0 "$(gbash 'echo $(date) > docs/n.md')
 t "bash: an array assignment allowed" 0 "$(gbash 'arr=(a b); echo x > docs/n.md')"
 t "bash: a function definition allowed" 0 "$(gbash 'f() { :; }; echo x > docs/n.md')"
 t "bash: a case statement allowed" 0 "$(gbash 'case $x in a) echo a ;; b) echo b ;; esac > docs/n.md')"
+t "bash: an arithmetic for loop allowed" 0 "$(gbash 'for ((i=0;i<3;i++)); do echo $i; done > docs/o.md')"
+t "bash: an arithmetic command allowed" 0 "$(gbash '(( n++ )); echo x >> docs/n.md')"
+t "bash: ((…)) nested subshells with a function still read" 2 "$(gbash '((oomm_nofn docs); echo x > ../src/a.js)')"
 t "bash: cd; then ../src still blocked" 2 "$(gbash 'cd docs; echo x > ../src/a.js')"
 t "bash: \`echo cd\` still blocked" 2 "$(gbash '`echo cd` docs; echo x > ../src/a.js')"
 # writer commands spelled another way
@@ -272,6 +279,14 @@ t "bash: git apply of a docs patch allowed" 0 "$(gbash "git apply $W/docs.patch"
 t "bash: patch -p1 < a docs patch allowed" 0 "$(gbash "patch -p1 < $W/docs.patch")"
 t "bash: git apply of a code patch blocked" 2 "$(gbash "git apply $W/src.patch")"
 t "bash: git apply of a patch that isn't there: its message" 1 "$(gmsg 'git apply fix.patch' 'reads a patch the guard can')"
+# a hunk line starting -- or ++ isn't a file header
+printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,2 +1,2 @@\n--- src/a.js\n+++ src/a.js\n x\n' docs/n.md docs/n.md docs/n.md docs/n.md > "$W/dash.patch"
+t "bash: a docs patch removing a line starting -- allowed" 0 "$(gbash "git apply $W/dash.patch")"
+mkpatch "$W/two.patch" src/a.js; cat "$W/dash.patch" "$W/two.patch" > "$W/two2.patch"
+t "bash: a patch's second file after such a hunk still read" 2 "$(gbash "git apply $W/two2.patch")"
+printf -- '--- %s\n+++ %s\n@@ -1 +1 @@\n-x\n+y\n' docs/n.md docs/n.md > "$W/plain.patch"; mkpatch "$W/plain2.patch" src/a.js
+sed -n '2,$p' "$W/plain2.patch" >> "$W/plain.patch"
+t "bash: a plain diff's second header after a hunk still read" 2 "$(gbash "patch -p0 < $W/plain.patch")"
 # --pathspec-from-file
 t "bash: git restore --pathspec-from-file= blocked" 2 "$(gbash "git restore --pathspec-from-file=$W/list.txt")"
 t "bash: git restore --pathspec-from-file <file> blocked" 2 "$(gbash "git restore --pathspec-from-file $W/list.txt")"
@@ -465,6 +480,19 @@ t "bash: git rm of work.md refused" 2 "$(gbash 'git rm docs/work/F-1/work.md')"
 t "bash: git rm -r -q of an item refused" 2 "$(gbash 'git rm -r -q docs/work/F-1')"
 t "bash: git rm -r docs refused" 2 "$(gbash 'git rm -r docs')"
 t "bash: git rm of an item's other file allowed" 0 "$(gbash 'git rm docs/work/F-1/notes.md')"
+# --git-dir, --work-tree, GIT_DIR= and GIT_WORK_TREE= judged as after a cd (B3)
+t "bash: git --work-tree=. rm -r of an item refused" 2 "$(gbash 'git --work-tree=. rm -r docs/work/F-1')"
+t "bash: GIT_WORK_TREE=. git rm -r of an item refused" 2 "$(gbash 'GIT_WORK_TREE=. git rm -r docs/work/F-1')"
+t "bash: GIT_DIR=.git git rm of work.md refused" 2 "$(gbash 'GIT_DIR=.git git rm docs/work/F-1/work.md')"
+# a git rm pattern: git's * crosses /, and -r removes folders (B4)
+t "bash: git rm docs/work/F\\* refused" 2 "$(gbash 'git rm docs/work/F\*')"
+t "bash: git rm -r docs/work/F* refused" 2 "$(gbash 'git rm -r docs/work/F*')"
+t "bash: git rm -r docs/\\* refused" 2 "$(gbash 'git rm -r docs/\*')"
+t "bash: git rm -r docs/work/F-? refused" 2 "$(gbash 'git rm -r docs/work/F-?')"
+t "bash: git rm -C docs of a pattern naming work.md refused" 2 "$(gbash 'git -C docs rm "work/F*"')"
+t "bash: cd docs/work, then git rm F\\* refused" 2 "$(gbash 'cd docs/work && git rm F\*')"
+t "bash: git rm of a pattern that can't name a work.md allowed" 0 "$(gbash 'git rm docs/work/F-1/*.txt')"
+t "bash: git rm -r of an item's notes pattern allowed" 0 "$(gbash 'git rm -r docs/work/F-1/notes*')"
 t "bash: git mv of an item refused" 2 "$(gbash 'git mv docs/work/F-1 docs/work/G-1')"
 t "bash: git mv of code allowed" 0 "$(gbash 'git mv src/a.js src/b.js')"
 t "bash: git apply of a work.md patch refused" 2 "$(gbash "git apply $W/wm.patch")"
@@ -485,16 +513,32 @@ t "bash: git reset --soft HEAD~1 allowed" 0 "$(gbash 'git reset --soft HEAD~1')"
 mkdir -p docs/work/N1; echo x > docs/work/N1/work.md
 t "bash: git clean -fd with an untracked item refused" 2 "$(gbash 'git clean -fd')"
 t "bash: git clean -fd docs with an untracked item refused" 2 "$(gbash 'git clean -fd docs')"
+t "bash: git -C \"\$PWD\" clean -fd docs with an untracked item refused" 2 "$(gbash 'git -C "$PWD" clean -fd docs')"
 t "bash: git clean of an untracked item: its message" 1 "$(gmsg 'git clean -fd' 'git clean would remove docs/work/N1/work.md')"
 rm -rf docs/work/N1
 printf '\n' >> docs/work/F-1/work.md
 t "bash: git reset --hard with an uncommitted work.md refused" 2 "$(gbash 'git reset --hard')"
 t "bash: git restore --pathspec-from-file with an uncommitted work.md refused" 2 "$(gbash "git restore --pathspec-from-file=$W/list.txt")"
 t "bash: git restore . with an uncommitted work.md still refused" 2 "$(gbash 'git restore .')"
+# a git -C folder the guard can't read: judged as after a cd (docs/work/2026-12-10-guard-rest review B2)
+t "bash: git -C \"\$PWD\" checkout -- an item refused" 2 "$(gbash 'git -C "$PWD" checkout -- docs/work/F-1')"
+t "bash: git -C \$PWD restore of work.md refused" 2 "$(gbash 'git -C $PWD restore docs/work/F-1/work.md')"
+t "bash: git -C \"\$(git rev-parse …)\" restore . refused" 2 "$(gbash 'git -C "$(git rev-parse --show-toplevel)" restore .')"
+t "bash: git -C \"\$PWD\" rm -r of an item refused" 2 "$(gbash 'git -C "$PWD" rm -r docs/work/F-1')"
+t "bash: git -C \"\$PWD\" rm of work.md refused" 2 "$(gbash 'git -C "$PWD" rm docs/work/F-1/work.md')"
+t "bash: git -C \"\$PWD\" mv of an item refused" 2 "$(gbash 'git -C "$PWD" mv docs/work/F-1 /tmp/away')"
+# checkout/restore after a cd, or under --git-dir/--work-tree (S1)
+t "bash: cd into an item, then git checkout -- . refused" 2 "$(gbash 'cd docs/work/F-1 && git checkout -- .')"
+t "bash: cd docs/work, then git checkout -- <item> refused" 2 "$(gbash 'cd docs/work && git checkout -- F-1')"
+t "bash: cd src, then git restore . refused while a work.md isn't committed" 2 "$(gbash 'cd src && git restore .')"
+t "bash: git --git-dir=.git checkout -- docs refused" 2 "$(gbash 'git --git-dir=.git checkout -- docs')"
+t "bash: checkout after a cd with an uncommitted work.md: its message" 1 "$(gmsg 'cd docs/work && git checkout -- F-1' 'uncommitted changes to docs/work/F-1/work.md')"
 git stash -q
 t "bash: git stash pop of a work.md change refused" 2 "$(gbash 'git stash pop')"
 t "bash: git stash apply stash@{0} of a work.md change refused" 2 "$(gbash 'git stash apply stash@{0}')"
 git stash pop -q; git checkout -q -- docs/work/F-1/work.md
+# relative checkout/restore paths after a cd: refused while a work.md isn't committed
+t "bash: cd src, then git checkout -- . with the records committed allowed" 0 "$(gbash 'cd src && git checkout -- .')"
 # zsh glob syntax
 t "bash: work.md(.) still refused" 2 "$(gbash 'echo x >> docs/work/F-1/work.md(.)')"
 t "bash: (#i)WORK.md still refused" 2 "$(gbash "sed -i '' s/a/b/ docs/work/F-1/(#i)WORK.md")"
@@ -542,6 +586,12 @@ t "bash: cp over work.md with 2>/dev/null refused" 2 "$(gbash "cp $W/e/work.md d
 t "bash: cp over work.md with >/dev/null refused" 2 "$(gbash "cp $W/e/work.md docs/work/F-1/work.md >/dev/null")"
 t "bash: cp over work.md with > /dev/null refused" 2 "$(gbash "cp $W/e/work.md docs/work/F-1/work.md > /dev/null")"
 t "bash: install over work.md with 2>/dev/null refused" 2 "$(gbash "install $W/e/work.md docs/work/F-1/work.md 2>/dev/null")"
+# option values aren't sources: install -m/-o/-g, and -S (a backup suffix) of cp, mv, ln and install
+t "bash: install -m 644 over work.md refused" 2 "$(gbash "install -m 644 $W/e/work.md docs/work/F-1/work.md")"
+t "bash: install -o u -g g over work.md refused" 2 "$(gbash "install -o u -g g $W/e/work.md docs/work/F-1/work.md")"
+t "bash: install -pm 644 over work.md refused" 2 "$(gbash "install -pm 644 $W/e/work.md docs/work/F-1/work.md")"
+t "bash: cp -S .b over work.md refused" 2 "$(gbash "cp -S .b $W/e/work.md docs/work/F-1/work.md")"
+t "bash: install -m 644 into docs allowed" 0 "$(gbash "install -m 644 $W/e/work.md docs/n.md")"
 # cost: a large patch and a large untracked tree
 for i in $(seq 1 2000); do printf 'diff --git a/src/g/%s.js b/src/g/%s.js\n--- a/src/g/%s.js\n+++ b/src/g/%s.js\n@@ -1 +1 @@\n-x\n+y\n' "$i" "$i" "$i" "$i"; done > "$W/big.patch"
 s0=$SECONDS; r=$(gbash "git apply $W/big.patch")
