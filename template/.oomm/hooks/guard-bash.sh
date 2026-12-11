@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # PreToolUse hook (Bash). Closes the gap where files are changed through the shell instead of the
 # Edit and Write tools. It recognises the common forms (redirection into a file, including >|, >!, >>|
-# and >&file; sed -i / perl -i; tee, cp, mv (its sources too), rm, touch, truncate, patch, git
-# apply/am/checkout/restore/stash pop) and applies the same rule as guard-edit.sh to each target, judged
-# where the shell will really write it: ~ is the home folder, symlinks and other spellings of the
-# repository are resolved, a cp/mv into a folder writes <folder>/<name>, a glob is also judged by the
-# files it matches, and a folder by what it holds (one holding work items' records is refused, the
-# repository folder counts as code). Git-ignored files (build output, node_modules) and temporary files
-# are always allowed. Anything it can't parse is allowed: it's a guard rail, not a sandbox; AGENTS.md
-# forbids working around it.
+# and >&file; sed -i / perl -i; tee, cp, mv (its sources too), ln (a hard link's sources too), rm, touch,
+# truncate; git rm/mv/clean/reset --hard/checkout/restore/stash pop and apply, after git's global options;
+# patch, git apply and git am, by the paths in the patch), spelled as the shell reads them (\rm, /bin/rm,
+# s''ed), and applies the same rule as guard-edit.sh to each target, judged where the shell will really
+# write it: ~ is the home folder, symlinks and other spellings of the repository are resolved, a cp/mv
+# into a folder writes <folder>/<name>, a glob (zsh's groups, ^, #, ~ and <n-m> too) is also judged by
+# the files it matches, and a folder by what it holds (one holding work items' records is refused, the
+# repository folder counts as code). Git-ignored files that aren't tracked (build output, node_modules)
+# and temporary files are always allowed. Programs, scripts and interpreters it doesn't parse are allowed:
+# it's a guard rail, not a sandbox; AGENTS.md forbids working around it. A few shapes that hide a cd or a
+# write from the parser itself are refused in every phase, each with a message saying what to write
+# instead: eval, a command name made when the command runs ($EDITOR, $(…)d), a write through a link the
+# same command makes, a patch it can't read (from a pipe), a zsh group it can't read, a raw \001 byte, and
+# .. or / inside a brace list past its budget.
 set -uo pipefail
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
@@ -18,22 +24,24 @@ input=$(cat)
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
 [ -n "$cmd" ] || exit 0
 git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || exit 0
-# A \001 byte is the parser's record separator below: a command holding one could hide a target, so it
-# counts as "could change any file" (and the rest is still read, with the byte as a space).
-ANY_BYTE=false
-case "$cmd" in *$'\001'*) ANY_BYTE=true; cmd=$(printf '%s' "$cmd" | tr '\001' ' ') ;; esac
+# A \001 byte is the parser's record separator below: a command holding one could hide a target.
+case "$cmd" in *$'\001'*)
+  block "Blocked: this command holds a raw \001 control byte, which the guard can't read past. Write it as an escape (printf '\001') instead." ;;
+esac
 
-# Drop heredoc bodies. Quoted words that look like paths lose their quotes ("src/a.js" -> src/a.js), so
-# quoting a file name doesn't hide it; other quoted text becomes '_Q_', so "a -> b" isn't read as a
-# redirect (and an empty '' stays empty: BSD sed -i '' has one). $'…' (escapes the guard doesn't decode) is
-# read like '…' when it has no backslash, else it becomes $'_Q_': a name the guard can't read.
-scan=$(printf '%s\n' "$cmd" | awk '
+# Drop heredoc bodies (raw: the command with its quotes, read for command names below). Quoted words that
+# look like paths lose their quotes ("src/a.js" -> src/a.js), so quoting a file name doesn't hide it; other
+# quoted text becomes '_Q_', so "a -> b" isn't read as a redirect (and an empty '' stays empty: BSD sed -i ''
+# has one). $'…' (escapes the guard doesn't decode) is read like '…' when it has no backslash, else it
+# becomes $'_Q_': a name the guard can't read.
+raw=$(printf '%s\n' "$cmd" | awk '
   skip { t = $0; gsub(/^[ \t]+/, "", t); if (t == delim) skip = 0; next }
   { line = $0
     if (match(line, /<<-?[ \t]*["'"'"']?[A-Za-z_][A-Za-z0-9_]*/)) {
       d = substr(line, RSTART, RLENGTH); gsub(/^<<-?[ \t]*["'"'"']?/, "", d); delim = d; skip = 1
     }
-    print line }' | awk -v RS='\001' '
+    print line }')
+scan=$(printf '%s\n' "$raw" | awk -v RS='\001' '
   # Walk the whole command (one record: a quoted string may span lines, like a commit message) keeping
   # track of quotes; replace every quoted string as a whole.
   function flush(q, body) {
@@ -76,8 +84,209 @@ while IFS= read -r asg; do
   scan=$(printf '%s\n' "$scan" | sed -E "s#\\\$\\{$name\\}#$value#g; s#\\\$$name([^A-Za-z0-9_]|\$)#$value\\1#g")
 done < <(printf '%s\n' "$scan" | grep -oE '(^|[;&|[:space:]])[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./@:+,-]+' | sed -E 's/^[;&|[:space:]]//')
 
-# Fast path: nothing here can write a file.
-$ANY_BYTE || grep -Eq '(>|(^|[;&|[:space:]])(sed|perl)[[:space:]].*-[a-z]*i|(^|[;&|[:space:](])(tee|cp|mv|rm|touch|truncate|patch|install|ln)[[:space:]]|git[[:space:]]+(apply|am|checkout|restore|stash))' <<<"$scan" || exit 0
+# Refusals found before the targets (in every phase), as reason lines.
+pre=""
+# zsh glob syntax the guard reads as a glob (any of it only adds matches, so it is read as *): a numeric
+# range <n-m> next to a word (F-<->), and a group glued to a word, with an optional ksh prefix @ * + ? !
+# (docs/work/(F-1|x)/, w(o)rk.md, @(work).md, work.md(.)). Not groups: $( $(( <( >( =( \( and name() (a
+# function). A glued group holding a space, a / or another group, or without its ), can't be read: refused.
+case "$scan" in *'<'*'>'*)
+  scan=$(printf '%s\n' "$scan" | sed -E 's/([^[:space:];&|<>()])<[0-9]*-[0-9]*>/\1*/g; s/<[0-9]*-[0-9]*>([^[:space:];&|<>()])/*\1/g') ;;
+esac
+case "$scan" in *'('*)
+  z=$(printf '%s\n' "$scan" | awk -v RS='\001' '
+    function word_at(i,   a, b) {
+      a = i; while (a > 1 && substr(s, a - 1, 1) !~ /[ \t\n;&|]/) a--
+      b = i; while (b <= n && substr(s, b, 1) !~ /[ \t\n;&|]/) b++
+      return substr(s, a, b - a)
+    }
+    { s = $0; n = length(s); out = ""; bad = ""
+      for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1)
+        if (c == "\\") { out = out c substr(s, i + 1, 1); i++; continue }
+        p = (i > 1) ? substr(s, i - 1, 1) : " "
+        if (c != "(" || p ~ /[ \t\n;&|<>()$=\\`]/ || substr(s, i + 1, 1) == ")") { out = out c; continue }
+        if (p ~ /[@*+?!]/) out = substr(out, 1, length(out) - 1)
+        w = word_at(i); ok = 1
+        while (c == "(") {   # the group, and any group (qualifier) right after it
+          dp = 0
+          for (k = i; k <= n; k++) {
+            ch = substr(s, k, 1)
+            if (ch == "\\") { k++; continue }
+            if (ch == "(") { dp++; if (dp > 1) ok = 0 }
+            else if (ch == ")") { dp--; if (dp == 0) break }
+            else if (ch ~ /[ \t\n\/]/) ok = 0
+          }
+          if (dp > 0) { ok = 0; k = i; while (k <= n && substr(s, k, 1) !~ /[ \t\n;&|]/) k++; k-- }
+          i = k; c = substr(s, i + 1, 1); if (c == "(") i++
+        }
+        out = out "*"
+        if (!ok) bad = bad "\t" w
+      }
+      print substr(bad, 2); printf "%s", out }')
+  zbad=${z%%$'\n'*}; scan=${z#*$'\n'}
+  if [ -n "$zbad" ]; then
+    while IFS= read -r w; do
+      pre+="- $w: zsh pattern syntax the guard can't read (a group holding a space, a / or another group). Name the files, or use * ? [ ] { }."$'\n'
+    done < <(tr '\t' '\n' <<<"$zbad")
+  fi ;;
+esac
+
+# Fast path: nothing here can write a file. The text is read as the shell reads names (\rm, s''ed, /bin/rm);
+# a command name the guard must check first ($…, `…`, eval) sends it on to the command words.
+norm=${scan//\\/}; norm=${norm//"''"/}; norm=${norm//'""'/}
+P='(^|[;&|[:space:](`])([^[:space:];&|()`]*/)?'
+WRITES="(>|${P}(sed|perl)[[:space:]].*-[a-z]*i|${P}(tee|cp|mv|rm|rmdir|touch|truncate|patch|install|ln)([[:space:]]|$)|${P}git[[:space:]]([^;&|]*[[:space:]])?(apply|am|checkout|restore|stash|rm|mv|clean|reset)([[:space:]]|$))"
+writes=false; [[ $norm =~ $WRITES ]] && writes=true
+case "$raw" in *'$'* | *'`'* | *eval*) ;; *) case "$norm" in *eval*) ;; *) $writes || [ -n "$pre" ] || exit 0 ;; esac ;; esac
+
+# The command words (the first word of each simple command, inside $( ), backticks and <( ) too). eval runs
+# text the guard can't read, and a name made when the command runs ($EDITOR, $(printf c)d) could be cd, sed
+# -i or rm: both refused. A name followed by a plain last part ($HOME/bin/tool) runs a program by its path,
+# in a child process: allowed. A shell function, alias or sourced file (source, ., or a name that is no
+# keyword, builtin or program here) may change folder, so it counts as a cd (below).
+CDLIKE=false; CDNAME=""
+known() {   # known NAME -> 0 if NAME is a keyword, a builtin or a program, or a zsh builtin that doesn't change folder
+  case "$1" in
+    if | then | else | elif | fi | case | esac | for | select | while | until | do | done | in | function | time | coproc | '{' | '}' | '!' | '[[' | ']]') return 0 ;;
+    print | setopt | unsetopt | autoload | whence | where | which | rehash | noglob | emulate | zmodload | typeset | functions | bindkey | compdef | zstyle) return 0 ;;
+  esac
+  type -P -- "$1" >/dev/null 2>&1 && return 0
+  case "$(type -t -- "$1" 2>/dev/null)" in builtin | keyword) return 0 ;; esac
+  return 1
+}
+ev=false
+while IFS=$'\t' read -r kind w; do
+  case "$kind" in
+    R) pre+="- $w: a command name made when the command runs; the guard can't tell what it runs (cd, sed -i, rm …). Write the command's name; a path to a program is fine."$'\n' ;;
+    N) case "$w" in
+         eval) $ev || pre+="- eval: it runs text the guard can't read, which could change folder or write any file (a work.md too). Run the command itself, without eval."$'\n'; ev=true ;;
+         source | .) $CDLIKE || CDNAME=$w; CDLIKE=true ;;
+         *) $CDLIKE || known "$w" || { CDLIKE=true; CDNAME=$w; } ;;
+       esac ;;
+  esac
+done < <(printf '%s\n' "$raw" | awk -v RS='\001' '
+  # S1: the command words. Input: the command with heredoc bodies dropped and quotes kept (one record).
+  # Prints one line per simple command: its first word: "N\t<name>" (a plain name), "P\t<last part>" (a program
+  # named by a path: it runs in a child process), "R\t<word>" (a name made when the command runs).
+  # Contexts (d): the command itself, $( ), ` `, <( ) and >( ); each has its own word, quote state, and
+  # whether the next word is the first of a command (EX).
+  function push(t) { d++; P0[d] = i + 1; T[d] = t; W[d] = ""; EX[d] = (t != "(("); Q[d] = ""; LS[d] = 0; SK[d] = 0; SUB[d] = 0; AD[d] = 0 }
+  function plain(s) { return !(index(s, "$") || index(s, "`") || index(s, "\\") || index(s, "\047") || index(s, "\"") || s ~ /[ \t\n]/) }
+  # the name the shell reads: backslashes and empty quotes dropped, quotes around plain text dropped
+  function norm(w,   i, n, c, q, body, out) {
+    out = ""; q = ""; n = length(w)
+    for (i = 1; i <= n; i++) {
+      c = substr(w, i, 1)
+      if (q == "") {
+        if (c == "\\") { if (i < n) out = out substr(w, i + 1, 1); i++; continue }
+        if (c == "\047" || c == "\"") { q = c; body = ""; continue }
+        out = out c
+      } else if (c == q) { out = out (plain(body) ? body : q body q); q = ""
+      } else if (q == "\"" && c == "\\" && i < n) { body = body c substr(w, i + 1, 1); i++
+      } else body = body c
+    }
+    if (q != "") out = out q body
+    return out
+  }
+  # the index of the ) matching the ( at i (past the end if none); quoted text and escaped characters do not count
+  function close_of(s, i,   n, k, dp, c, q, e) {
+    n = length(s); dp = 0; q = ""
+    for (k = i; k <= n; k++) {
+      c = substr(s, k, 1)
+      if (q == "\047") { if (c == "\047") q = ""; continue }
+      if (c == "\\") { k++; continue }
+      if (q == "\"") {
+        if (c == "\"") q = ""
+        else if (c == "$" && substr(s, k + 1, 1) == "(") k = close_of(s, k + 1)
+        else if (c == "\140") { e = index(substr(s, k + 1), "\140"); if (e) k += e }   # \140: a backtick
+        continue
+      }
+      if (c == "\047" || c == "\"") { q = c; continue }
+      if (c == "(") dp++
+      else if (c == ")") { dp--; if (dp == 0) return k }
+    }
+    return n + 1
+  }
+  # $(( at i is arithmetic when the ( after $( closes right before the ) that closes $( (bash and zsh);
+  # else it is $( around a subshell: $((echo hi) )
+  function arith_at(i,   k) { k = close_of(s, i + 1); return k <= n && close_of(s, i + 2) == k - 1 }
+  function pop() { d--; W[d] = W[d] substr(s, P0[d + 1], i - P0[d + 1]) }
+  function finish(dd,   w, ls, n, base, tail) {
+    w = W[dd]; ls = LS[dd]; W[dd] = ""; LS[dd] = 0
+    if (w == "" || !EX[dd]) return
+    if (SK[dd]) { SK[dd] = 0; return }
+    if (w ~ /^[0-9]*[<>]/) {   # a redirect; an operator alone takes the next word with it
+      if (w ~ /^[0-9]*(<<<|<<-|<<|<>|<&|<|>>|>&|>\||>)$/) SK[dd] = 1
+      return
+    }
+    if (w ~ /^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=/) return   # an assignment
+    n = norm(w)
+    if (n ~ /^(sudo|command|builtin|env|exec|nohup|if|then|else|elif|do|while|until|\{|!|time)$/ || n ~ /^-/) return
+    EX[dd] = 0
+    gsub(/\n/, " ", w)
+    if (!plain(n)) {
+      if (ls > 0) { tail = norm(substr(w, ls + 1)); if (tail != "" && plain(tail) && index(tail, "/") == 0) { print "P\t" tail; return } }
+      print "R\t" w; return
+    }
+    base = n; sub(/.*\//, "", base)
+    if (index(n, "/")) print "P\t" base; else print "N\t" base
+  }
+  { s = $0; n = length(s); d = 0; T[0] = ""; W[0] = ""; EX[0] = 1; Q[0] = ""; LS[0] = 0; SK[0] = 0; SUB[0] = 0
+    for (i = 1; i <= n; i++) {
+      c = substr(s, i, 1)
+      if (Q[d] == "\047") { W[d] = W[d] c; if (c == "\047") Q[d] = ""; continue }
+      if (c == "\\") { if (substr(s, i + 1, 1) != "\n") W[d] = W[d] c substr(s, i + 1, 1); i++; continue }
+      if (Q[d] == "\"") {
+        W[d] = W[d] c
+        if (c == "\"") Q[d] = ""
+        else if (c == "$" && substr(s, i + 1, 1) == "(" && !(substr(s, i + 2, 1) == "(" && arith_at(i))) { W[d] = W[d] "("; i++; push("$(") }
+        else if (c == "`") push("`")
+        continue
+      }
+      if (c == "\047" || c == "\"") { Q[d] = c; W[d] = W[d] c; continue }
+      if (c == "`") {
+        if (T[d] == "`") { finish(d); pop(); W[d] = W[d] c } else { W[d] = W[d] c; push("`") }
+        continue
+      }
+      # arithmetic, $((…)) and ((…)): a context whose words are never command words ($( ) and ` ` in it are)
+      if (c == "$" && substr(s, i + 1, 2) == "((" && arith_at(i)) { W[d] = W[d] "$(("; i += 2; push("(("); continue }
+      if (T[d] == "((" && c == "(") { AD[d]++; W[d] = W[d] c; continue }
+      if (T[d] == "((" && c == ")") {
+        if (AD[d] > 0) { AD[d]--; W[d] = W[d] c; continue }
+        finish(d); pop(); W[d] = W[d] "))"; if (substr(s, i + 1, 1) == ")") i++
+        continue
+      }
+      if ((c == "$" || ((c == "<" || c == ">") && T[d] != "((")) && substr(s, i + 1, 1) == "(") { W[d] = W[d] c "("; i++; push("$("); continue }
+      if (c == ")") {
+        if (T[d] == "$(") { finish(d); pop(); W[d] = W[d] c; continue }
+        if (SUB[d] > 0) { finish(d); SUB[d]-- } else W[d] = ""   # a subshell ends; else a case pattern
+        EX[d] = 1; continue
+      }
+      if (c == "(") {
+        if (W[d] == "") {
+          if (substr(s, i + 1, 1) == ")") { i++; EX[d] = 1; continue }   # name (): a function definition
+          # ((…)): arithmetic (for ((…)) too), when its )) closes both; ((cd x); y) is two subshells
+          if (substr(s, i + 1, 1) == "(") { k = close_of(s, i); if (k <= n && substr(s, k - 1, 1) == ")" && close_of(s, i + 1) == k - 1) { EX[d] = 0; W[d] = "(("; i++; push("(("); continue } }
+          if (EX[d]) SUB[d]++
+          continue
+        }
+        if (substr(s, i + 1, 1) == ")" && W[d] !~ /=$/) { W[d] = ""; i++; EX[d] = 1; continue }   # name(): a function
+        k = close_of(s, i); W[d] = W[d] substr(s, i, k - i + 1); i = k; continue   # arr=( ), or a zsh group
+      }
+      if (c == " " || c == "\t") { finish(d); continue }
+      if (c == "&" && (W[d] ~ /[<>]$/ || (W[d] == "" && substr(s, i + 1, 1) == ">"))) { W[d] = W[d] c; continue }
+      if (c == "|" && W[d] ~ />$/) { W[d] = W[d] c; continue }
+      if (c == "\n" || c == ";" || c == "&" || c == "|") { finish(d); EX[d] = (T[d] != "(("); SK[d] = 0; continue }
+      if (c == "#" && W[d] == "") { k = index(substr(s, i), "\n"); if (k == 0) break; i = i + k - 2; continue }
+      W[d] = W[d] c
+      if (c == "/") LS[d] = length(W[d])
+    }
+    while (d > 0) { finish(d); d-- }
+    finish(0) }')
+$writes || { [ -z "$pre" ] && exit 0; block "Blocked: this shell command can't be checked by the Oomm process guard.
+$pre
+Don't work around this with another command or tool; write the command so the guard can read it, or ask the user."; }
 
 # Redirect forms the split below would cut (it splits at | and &): >| and >! (clobber) become >, zsh's >>|
 # and >>! become >>, and >&file (stdout and stderr into a file) becomes > file. >&2, 2>&1 and >&- stay.
@@ -87,10 +296,11 @@ scan=$(printf '%s\n' "$scan" | sed -E 's/>>[|!]/>>/g; s/>[|!]/>/g; s/>&([[:space
 # started, and the guard can't tell where it is: the cd may not run, may fail, may run in a child process
 # (env cd) or may go somewhere else (CDPATH). So every relative target (~+ too: it's the folder after the
 # cd) is then judged as "could be any file" (__ANY_CD__: like __ANY__, with its own message), or refused
-# in every phase when its name could be a work.md (__WORKMD_CD__: WORK.md, w*, *); absolute ones and ~/…
-# are judged as written. Spellings the shell reads as cd (\cd, c\d, cd'', cd${IFS}x, {cd,x}) count too,
-# and so does a cd to the folder the command already runs in. Not covered: a cd inside eval, a backtick
-# or a shell function, or one built by expansion ($x"d").
+# in every phase when its name could be a work.md (__WORKMD_CD__: WORK.md, w*, *), or when a folder it
+# removes, moves or replaces could be a work item's or hold them (__FOLDER_CD__: ., .., docs, work, an
+# item's id, or a folder holding a work.md copied there); absolute ones and ~/… are judged as written.
+# Spellings the shell reads as cd (\cd, c\d, cd'', cd${IFS}x, {cd,x}) count too, and so does a cd to the
+# folder the command already runs in, and a shell function, alias or sourced file (CDLIKE above).
 #
 # ~, ~/…, $HOME and ${HOME}/… are the home folder, unless HOME is unset or not absolute, or the command
 # could change it (it names HOME other than as $HOME or ${HOME}): then any file. ~user and ~- are any file.
@@ -100,33 +310,81 @@ case "$scan" in *'~'* | *HOME*)
     printf '%s\n' "$cmd" | sed -e 's/\${HOME}//g' -e 's/\$HOME//g' | grep -Eq '(^|[^A-Za-z0-9_])HOME([^A-Za-z0-9_]|$)' || HOME_OK=true ;;
   esac ;;
 esac
-emit() {   # emit TARGET AFTER_CD [KIND] -> "TARGET" or "TARGET<tab>KIND", with ~ and markers worked out
-  local t=$1 k=${3:+$'\t'$3} last
+# out TARGET [KIND] [FLAGS]: one target line. KIND: n (a folder may land here), g:<source> (git restores it
+# from <source>), c:[x] (git clean), p (a git rm pattern that can't name a work.md). FLAGS: l (a link lands
+# here), f (a folder removed, moved or replaced: the after-cd folder check), w (the folder copied or moved
+# here holds a work.md), a (judged as after a cd: git --git-dir/--work-tree).
+out() { printf '%s\t%s\t%s\n' "$1" "${2:--}" "${3:--}"; }
+emit() {   # emit TARGET AFTER_CD KIND FLAGS -> "TARGET<tab>KIND<tab>FLAGS", with ~, zsh syntax and markers worked out
+  local t=$1 acd=$2 k=${3:--} fl=${4:--} last nm hit c
+  case "$t" in __*) printf '%s\t%s\t%s\n' "$t" "$k" "$fl"; return ;; esac
+  case "$fl" in *a*) acd=true ;; esac
   # the name the shell reads: wor\k.md, work.md"" and work.md'' are work.md
   case "$t" in *\\* | *"''"* | *'""'*) t=$(printf '%s' "$t" | sed -e 's/\\\(.\)/\1/g' -e "s/''//g" -e 's/""//g') ;; esac
   [ -n "$t" ] || return 0
+  # zsh's EXTENDED_GLOB, read as globs: x~y (except: only narrows) is x; X# and X## (any number of X) are *;
+  # a path part holding ^ (anything but) is *
+  case "$t" in ?*[~#^]*) t=$(printf '%s' "$t" | sed -E -e 's@(.)~[^/]*@\1@g' -e 's@[^/]##?@*@g' -e 's@(^|/)[^/]*\^[^/]*@\1*@g') ;; esac
   # a name the guard can't read ($'\x77…'): any file, and its unread part could be any name (*)
   case "$t" in *"\$'_Q_'"*)
-    if $2; then printf '__ANY_CD__%s\n' "$k"; else printf '__ANY__%s\n' "$k"; fi
+    if $acd; then printf '__ANY_CD__\t%s\t%s\n' "$k" "$fl"; else printf '__ANY__\t%s\t%s\n' "$k" "$fl"; fi
     t=${t//"\$'_Q_'"/*} ;;
   esac
   # shellcheck disable=SC2088  # matching the literal words ~/ and $HOME/ that the command carries
   case "$t" in
     '~' | '$HOME' | '${HOME}') if $HOME_OK; then t=$HOME; else t=__ANY__; fi ;;
     '~/'* | '$HOME/'* | '${HOME}/'*) if $HOME_OK; then t="${HOME%/}/${t#*/}"; else t=__ANY__; fi ;;
-    '~+' | '~+/'*) if $2; then t=__ANY_CD__; else t="$PWD${t#\~+}"; fi ;;
-    '~'*) if $2; then t=__ANY_CD__; else t=__ANY__; fi ;;
+    '~+' | '~+/'*) if $acd; then t=__ANY_CD__; else t="$PWD${t#\~+}"; fi ;;
+    '~'*) if $acd; then t=__ANY_CD__; else t=__ANY__; fi ;;
   esac
   case "$t" in
     __ANY__ | __ANY_CD__ | /*) ;;
     "'_Q_'" | '"_Q_"') t=__ANY__ ;;
-    *) if $2; then   # relative after a cd: refused in every phase if its name could be a work.md
-         last=$(lower "${t##*/}" | sed -E 's/\{[^}]*\}/*/g')
+    *) if $acd; then   # relative after a cd: refused in every phase if it could be a work item's folder or a work.md
+         # git checkout/restore of what could be a folder holding work items (., .., docs, work, an item id,
+         # a path through .., a glob or a name the guard can't read): refused while a work.md differs from the
+         # source (__RESTORE_CD__); a name that could be a work.md is __WORKMD_CD__ below
+         case "$k" in g:*)
+           nm=${t%/}; nm=${nm##*/}; hit=false
+           case "/$t/" in */../* | *[*?[]* | *_Q_* | *'$'* | *'`'*) hit=true ;; esac
+           last=$(name_fold "$nm" | sed -E 's/\{[^}]*\}/*/g')
+           case "$last" in "" | . | ..) hit=true ;; esac
+           # shellcheck disable=SC2254  # $last is a pattern on purpose
+           $hit || for c in docs work $ITEM_IDS; do case "$c" in $last) hit=true; break ;; esac; done
+           if $hit; then printf '__RESTORE_CD__\t%s\t-\n' "$k"; fi ;;
+         esac
+         case "$fl" in *f*)
+           nm=${t%/}; nm=${nm##*/}; hit=false
+           case "$fl" in *w*) hit=true ;; esac
+           last=$(name_fold "$nm" | sed -E 's/\{[^}]*\}/*/g')
+           case "$last" in "" | . | ..) hit=true ;; esac
+           # shellcheck disable=SC2254  # $last is a pattern on purpose
+           $hit || for c in docs work $ITEM_IDS; do case "$c" in $last) hit=true; break ;; esac; done
+           if $hit; then printf '__FOLDER_CD__%s\t-\t-\n' "$nm"; return; fi ;;
+         esac
+         last=$(name_fold "${t##*/}" | sed -E 's/\{[^}]*\}/*/g')
          # shellcheck disable=SC2254,SC2194  # $last is a pattern on purpose
          case work.md in $last) t=__WORKMD_CD__ ;; *) t=__ANY_CD__ ;; esac
        fi ;;
   esac
-  printf '%s%s\n' "$t" "$k"
+  printf '%s\t%s\t%s\n' "$t" "$k" "$fl"
+}
+emit_all() {   # emit_all GIT_DIR AFTER_CD AS_CD: emit each "TARGET[<tab>KIND[<tab>FLAGS]]" line on stdin
+  local line t k fl
+  while IFS= read -r line; do
+    t=${line%%$'\t'*}; k=-; fl=-
+    case "$line" in *$'\t'*)
+      line=${line#*$'\t'}; k=${line%%$'\t'*}
+      case "$line" in *$'\t'*) fl=${line#*$'\t'} ;; esac ;;
+    esac
+    # git -C <dir>: its operands are relative to <dir>
+    if [ -n "$1" ]; then
+      # shellcheck disable=SC2088  # matching the literal words ~ and $HOME that the command carries
+      case "$t" in /* | __* | "'_Q_'" | '"_Q_"' | '~'* | '$HOME'* | '${HOME}'*) ;; *) t="$1/$t" ;; esac
+    fi
+    $3 && fl+=a
+    emit "$t" "$2" "$k" "$fl"
+  done
 }
 # is_rev WORD -> 0 if git checkout reads WORD as a branch or commit: no file or folder has that name, and it
 # names a commit or a branch on a remote (git checkout <branch> creates it from origin/<branch>). A glob or a
@@ -144,22 +402,274 @@ may_be_folder() {
   case "$1" in /*) ;; *) $2 && return 0 ;; esac
   [ -d "$1" ] || [ ! -f "$1" ]
 }
+# patch_file NAME BASE -> REPLY: the readable patch file (or mbox folder) NAME names, relative to BASE if
+# given; fails for a name the guard can't read (-, quoted text, $, a glob), one relative to an unknown folder
+# (after a cd), or one that isn't there
+patch_file() {
+  local f=$1
+  case "$f" in - | '' | *_Q_* | *'$'* | *'`'* | *[*?[]*) return 1 ;; esac
+  # shellcheck disable=SC2088  # matching the literal word ~/ that the command carries
+  case "$f" in
+    '~/'*) $HOME_OK || return 1; f="${HOME%/}/${f#\~/}" ;;
+    '~'*) return 1 ;;
+    /*) ;;
+    *) $after_cd && return 1; ${gunk:-false} && return 1; [ -z "$2" ] || f="$2/$f" ;;
+  esac
+  { [ -f "$f" ] || [ -d "$f" ]; } && [ -r "$f" ] || return 1
+  REPLY=$f
+}
+# cap_paths PREFIX BOTH: the paths on stdin (one per line) as targets, PREFIX before each, and also from the
+# repository root if BOTH. Over 1,000 distinct paths: the repository folder as code (__ANY__) plus the paths
+# whose name is a work.md, so the cost stays bounded.
+cap_paths() {
+  local pp p
+  pp=$(sort -u)
+  [ -n "$pp" ] || return 0
+  if [ "$(wc -l <<<"$pp")" -gt 1000 ]; then
+    echo __ANY__
+    pp=$(kfold_stream <<<"$pp" | grep -iE '(^|/)work\.md$')
+  fi
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    p=$1$p
+    if $2; then printf '%s/%s\n' "$ROOT" "$p"; fi
+    printf '%s\n' "$p"
+  done <<<"$pp"
+}
+# The paths a patch names (diff --git, ---, +++ outside hunks, rename and copy lines, Index:), STRIP leading parts
+# removed (-1: every suffix, for patch without -p). Quoted names (git's "a/\303\251") are decoded.
+# shellcheck disable=SC2016  # awk code, not shell
+PATCH_AWK='
+  function unq(p,   o, i, c, n, v, j) {
+    if (substr(p, 1, 1) != "\"") return p
+    p = substr(p, 2); sub(/"$/, "", p); o = ""; n = length(p)
+    for (i = 1; i <= n; i++) {
+      c = substr(p, i, 1)
+      if (c != "\\" || i == n) { o = o c; continue }
+      c = substr(p, ++i, 1)
+      if (c ~ /[0-7]/) { v = 0; for (j = 0; j < 3 && i <= n && substr(p, i, 1) ~ /[0-7]/; j++) v = v * 8 + substr(p, i++, 1); i--; o = o sprintf("%c", v) }
+      else if (c == "t") o = o "\t"; else if (c == "n") o = o "\n"; else o = o c
+    }
+    return o
+  }
+  function pr(p, s,   j, k) {
+    if (substr(p, 1, 1) != "\"") sub(/\t.*/, "", p)
+    p = unq(p); sub(/[ \t\r]+$/, "", p)
+    if (p == "" || p == "/dev/null") return
+    if (s < 0) { while (p != "") { print p; k = index(p, "/"); if (!k) break; p = substr(p, k + 1) }; return }
+    for (j = 0; j < s; j++) { k = index(p, "/"); if (!k) return; p = substr(p, k + 1) }
+    if (p != "") print p
+  }
+  # inside a hunk (the line counts its @@ header gives), a line starting --- or +++ is a removed or added
+  # line, not a file header
+  ho > 0 || hn > 0 {
+    c = substr($0, 1, 1)
+    if (c == " " || c == "") { ho--; hn--; next }
+    if (c == "-") { ho--; next }
+    if (c == "+") { hn--; next }
+    if (c == "\\") next
+    ho = 0; hn = 0
+  }
+  /^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/ {
+    split($2, a, ","); ho = (2 in a) ? a[2] + 0 : 1
+    split($3, a, ","); hn = (2 in a) ? a[2] + 0 : 1
+    next }
+  /^diff --git / { r = substr($0, 12)
+    if (substr(r, 1, 1) == "\"") { k = index(substr(r, 2), "\" "); if (k) { pr(substr(r, 1, k + 1), st); pr(substr(r, k + 3), st) } }
+    else { k = index(r, " b/"); if (k) { pr(substr(r, 1, k - 1), st); pr(substr(r, k + 1), st) } }
+    next }
+  /^(---|\+\+\+) / { pr(substr($0, 5), st); next }
+  /^(rename|copy) (from|to) / { r = $0; sub(/^[a-z]+ [a-z]+ /, "", r); pr(r, 0); pr(r, st); next }
+  /^Index: / { pr(substr($0, 8), 0); pr(substr($0, 8), st) }'
+# patch_out LABEL STRIP DIR BOTH SOURCE…: the files the patches in SOURCE… (files, mbox folders, or __HD__ for
+# this command's heredoc bodies) change, as targets; a source the guard can't read is __PATCH__<LABEL>
+patch_out() {
+  local label=$1 st=$2 dir=$3 both=$4 f
+  shift 4
+  case "$st" in -1) ;; '' | *[!0-9]*) st=1 ;; esac
+  for f in "$@"; do [ "$f" = __UNREAD__ ] && { echo "__PATCH__$label"; return; }; done
+  for f in "$@"; do
+    if [ "$f" = __HD__ ]; then
+      printf '%s\n' "$cmd" | awk '
+        skip { t = $0; gsub(/^[ \t]+/, "", t); if (t == delim) { skip = 0; next }; print; next }
+        { if (match($0, /<<-?[ \t]*["'"'"']?[A-Za-z_][A-Za-z0-9_]*/)) {
+            d = substr($0, RSTART, RLENGTH); gsub(/^<<-?[ \t]*["'"'"']?/, "", d); delim = d; skip = 1 } }'
+    elif [ -d "$f" ]; then find "$f" -type f -exec cat {} + 2>/dev/null
+    else cat -- "$f" 2>/dev/null
+    fi
+  done | LC_ALL=C awk -v st="$st" "$PATCH_AWK" | cap_paths "${dir:+${dir%/}/}" "$both"
+}
+REDIR='^(<<<|<<-|<<|<>|<&|<|>>|>&|>\||>)(.*)$'   # a redirect operator, and the rest of its word
+# < and > inside arithmetic ($((…)), and ((…)) as a command) are comparisons and shifts, not redirects: they
+# become _ for the target parser below. Only arithmetic holding no $( or backtick (where a real redirect could be)
+# is changed; the rest stays as written (read as redirects, which can only add targets).
+case "$scan" in *'(('*)
+  scan=$(printf '%s\n' "$scan" | awk -v RS='\001' '
+    function close_of(s, i,   n, k, dp, c, q) {
+      n = length(s); dp = 0; q = ""
+      for (k = i; k <= n; k++) {
+        c = substr(s, k, 1)
+        if (q == "\047") { if (c == "\047") q = ""; continue }
+        if (c == "\\") { k++; continue }
+        if (q == "\"") { if (c == "\"") q = ""; continue }
+        if (c == "\047" || c == "\"") { q = c; continue }
+        if (c == "(") dp++
+        else if (c == ")") { dp--; if (dp == 0) return k }
+      }
+      return n + 1
+    }
+    { s = $0; n = length(s); out = ""
+      for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1)
+        if (c == "\\") { out = out c substr(s, i + 1, 1); i++; continue }
+        a = 0
+        if (c == "$" && substr(s, i + 1, 2) == "((") a = i + 1
+        else if (c == "(" && substr(s, i + 1, 1) == "(" && (i == 1 || substr(s, i - 1, 1) ~ /[ \t\n;&|]/)) a = i
+        if (a) {
+          k = close_of(s, a)
+          if (k <= n && close_of(s, a + 1) == k - 1) {
+            t = substr(s, a, k - a + 1)
+            if (!index(t, "$(") && !index(t, "\140")) { gsub(/[<>]/, "_", t); out = out substr(s, i, a - i) t; i = k; continue }
+          }
+        }
+        out = out c
+      }
+      printf "%s", out }')
+  ;;
+esac
+# Spellings of cd: join backslash-newlines, drop backslashes and empty quotes, then look for the word next
+# to anything that isn't part of a name (cd${IFS}x, {cd,x}, ${x:-cd}, cd>/dev/null).
+CD_REAL=false
+printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }' \
+  | sed -e 's/\\//g' -e "s/''//g" -e 's/""//g' \
+  | grep -Eq '(^|[^A-Za-z0-9_./%])(cd|pushd|popd)([^A-Za-z0-9_./-]|$)' && CD_REAL=true
+# rm_pattern PATTERN RFL -> REPLY (the target) and PK (its kind): a git rm pattern. Git's * crosses /, and -r
+# (RFL f) removes the folders a pattern matches, so the whole pattern is matched (any letter case, a brace
+# list read as *) against each item's docs/work/<id>/work.md (a generic id too) and, with -r, against docs,
+# docs/work and docs/work/<id>; where the folder it is relative to is unknown (after a cd, git -C the guard
+# can't read, --git-dir, --work-tree), against every tail of those. None matches: p (it can't name a work.md).
+# One matches: the repository folder (refused: it holds work items) or, where the folder is unknown,
+# __WORKMD_CD__ / __FOLDER_CD__. .. in the pattern, or a folder the guard can't place, counts as a match.
+rm_pattern() {
+  local pat unk=false pre="" c id hit=false fhit=false cands="" fcands=""
+  { $after_cd || $gacd; } && unk=true
+  pat=${1//\\/}; pat=${pat//"''"/}; pat=${pat//'""'/}
+  case "$pat" in /*) case "$pat" in "$ROOT"/*) pat=${pat#"$ROOT"/}; unk=false ;; *) hit=true ;; esac ;; esac
+  if ! $unk && ! $hit; then   # relative to the folder the command runs in, then to git -C's
+    case "$1" in /*) ;; *)
+      case "$gdir" in
+        "$ROOT") ;;
+        "$ROOT"/*) pre=${gdir#"$ROOT"/}/ ;;
+        /*) hit=true ;;
+        *) [ -z "$gdir" ] || pre=$gdir/
+           if ! [ "$PWD" -ef "$ROOT" ]; then
+             case "$PWD" in "$ROOT"/*) pre=${PWD#"$ROOT"/}/$pre ;; *) hit=true ;; esac
+           fi ;;
+      esac
+      pat=$pre$pat ;;
+    esac
+  fi
+  while :; do case "$pat" in ./*) pat=${pat#./} ;; */./*) pat=${pat/\/.\//\/} ;; *) break ;; esac; done
+  pat=${pat%/}
+  case "/$pat/" in */../*) hit=true ;; esac
+  pat=$(name_fold "$pat" | sed -E 's/\{[^}]*\}/*/g')
+  for id in $ITEM_IDS x; do
+    $unk && { cands+=" work.md $id/work.md work/$id/work.md"; fcands+=" $id work/$id"; }
+    cands+=" docs/work/$id/work.md"; fcands+=" docs/work/$id"
+  done
+  fcands+=" docs/work docs"; $unk && fcands+=" work"
+  if ! $hit; then
+    # shellcheck disable=SC2254  # $pat is a pattern on purpose
+    for c in $cands; do case "$c" in $pat) hit=true; break ;; esac; done
+  fi
+  if ! $hit && [ "$2" = f ]; then
+    # shellcheck disable=SC2254  # $pat is a pattern on purpose
+    for c in $fcands; do case "$c" in $pat) hit=true; fhit=true; break ;; esac; done
+  fi
+  PK=-
+  if ! $hit; then
+    if $after_cd; then REPLY=$1; else REPLY=$ROOT; PK=p; fi
+  elif $unk; then
+    if $fhit; then REPLY=__FOLDER_CD__${1##*/}; else REPLY=__WORKMD_CD__; fi
+  else REPLY=$ROOT
+  fi
+}
 list_targets() {
-  local after_cd=false
-  # Spellings: join backslash-newlines, drop backslashes and empty quotes, then look for the word next
-  # to anything that isn't part of a name (cd${IFS}x, {cd,x}, ${x:-cd}, cd>/dev/null).
-  printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }' \
-    | sed -e 's/\\//g' -e "s/''//g" -e 's/""//g' \
-    | grep -Eq '(^|[^A-Za-z0-9_./%])(cd|pushd|popd)([^A-Za-z0-9_./-]|$)' && after_cd=true
+  local after_cd=$CD_REAL w
+  $CDLIKE && after_cd=true
+  # the ids of the work items (folder names the shell may not remove, move or replace after a cd; names a
+  # git rm pattern may match), when a cd or git is in the command
+  ITEM_IDS=""
+  if $after_cd || case "$scan" in *git* | *GIT_*) true ;; *) false ;; esac; then
+    kfold "$(for w in "$ROOT"/docs/work/*/work.md; do [ -f "$w" ] && { w=${w%/*}; printf '%s\n' "${w##*/}"; }; done | tr '[:upper:]' '[:lower:]')"
+    ITEM_IDS=$REPLY
+  fi
   printf '%s\n' "$scan" | tr ';&|()' '\n\n\n\n\n' | while IFS= read -r part; do
     set -f   # never expand globs in the command being parsed (this loop runs in a subshell)
     set -- $part
+    # Redirect words aren't operands (cp x docs/y.md 2>/dev/null copies to docs/y.md): a word that is or
+    # starts a redirect is dropped, and an operator standing alone takes the next word with it. Their
+    # targets are read from the text below. A < file input is kept: patch and git apply may read it.
+    infile=""; ops=(); skipr=""
+    for a in "$@"; do
+      if [ -n "$skipr" ]; then
+        case "$skipr" in '<') infile=$a ;; '<<' | '<<-') infile=__HEREDOC__ ;; '<<<') infile=__HERESTR__ ;; esac
+        skipr=""; continue
+      fi
+      case "$a" in
+        *[\<\>]*)
+          pre_r=${a%%[<>]*}; rest=${a#"$pre_r"}; pre_r=${pre_r%&}
+          case "$pre_r" in *[!0-9]*) ops+=("$pre_r") ;; esac
+          if [[ $rest =~ $REDIR ]]; then
+            if [ -z "${BASH_REMATCH[2]}" ]; then skipr=${BASH_REMATCH[1]}
+            else case "${BASH_REMATCH[1]}" in '<') infile=${BASH_REMATCH[2]} ;; '<<' | '<<-') infile=__HEREDOC__ ;; '<<<') infile=__HERESTR__ ;; esac
+            fi
+          fi
+          continue ;;
+      esac
+      ops+=("$a")
+    done
+    set -- ${ops[@]+"${ops[@]}"}
     # wrappers and shell keywords before the command (then sed -i …, do rm …, time cp …)
-    while [ $# -gt 0 ]; do case "$1" in sudo | command | builtin | env | *=* | if | then | else | elif | do | while | until | "{" | "!" | time) shift ;; *) break ;; esac; done
+    genv=false
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        GIT_DIR=* | GIT_WORK_TREE=*) genv=true; shift ;;
+        sudo | command | builtin | env | exec | *=* | if | then | else | elif | do | while | until | "{" | "!" | time) shift ;;
+        *) break ;;
+      esac
+    done
+    # the name the shell reads: \rm, s''ed and /bin/rm are rm
     verb=${1:-}; [ $# -gt 0 ] && shift
-    {
+    verb=${verb//\\/}; verb=${verb//"''"/}; verb=${verb//'""'/}; verb=${verb##*/}
+    # git's global options come before the subcommand: -C <dir> (its operands are relative to <dir>), -c,
+    # --git-dir and --work-tree (then the guard can't tell where its operands are: as after a cd), …
+    # A -C folder the guard can't read (quoted text, $, `, a glob): judged as after a cd (gunk).
+    gdir=""; gacd=$genv; gunk=false; gsub=""; gitmv=false
+    if [ "$verb" = git ]; then
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          -C | -C?*)
+            if [ "$1" = -C ]; then w=${2:-.}; shift; [ $# -gt 0 ] && shift; else w=${1#-C}; shift; fi
+            case "$w" in
+              *_Q_* | *'$'* | *'`'* | *[*?[]*) gdir=""; gunk=true ;;
+              /*) gdir=$w; gunk=false ;;
+              *) $gunk || gdir=${gdir:+$gdir/}$w ;;
+            esac ;;
+          --git-dir | --work-tree) gacd=true; shift; [ $# -gt 0 ] && shift ;;
+          --git-dir=* | --work-tree=*) gacd=true; shift ;;
+          -c | --namespace | --config-env | --exec-path) shift; [ $# -gt 0 ] && shift ;;
+          -*) shift ;;
+          *) break ;;
+        esac
+      done
+      $gunk && gacd=true
+      gsub=${1:-}; [ $# -gt 0 ] && shift
+      [ "$gsub" = mv ] && { verb="mv"; gitmv=true; }
+    fi
     # redirections: > file and >> file (not >&2)
-    printf '%s\n' "$part" | grep -oE '[0-9]?>>?[[:space:]]*[^[:space:]&>|;<]+' | sed -E 's/^[0-9]?>>?[[:space:]]*//'
+    printf '%s\n' "$part" | grep -oE '[0-9]?>>?[[:space:]]*[^[:space:]&>|;<]+' | sed -E 's/^[0-9]?>>?[[:space:]]*//' | emit_all "" "$after_cd" false
+    {
     case "$verb" in
       sed | perl)
         case " $* " in
@@ -181,137 +691,329 @@ list_targets() {
               prev=$a
             done ;;
         esac ;;
-      tee | touch | truncate | rm) for a in "$@"; do case "$a" in -* | "''" | '""') ;; "'_Q_'" | '"_Q_"') echo "__ANY__" ;; *) echo "$a" ;; esac; done ;;
+      tee | touch | truncate | rm | rmdir)
+        # rm -r / -d and rmdir remove folders: f (after a cd, refused for a work item's folder or one holding
+        # them). rmdir only removes empty folders: judged only after a cd.
+        fl=-
+        case "$verb" in
+          rmdir) fl=f ;;
+          rm) for a in "$@"; do case "$a" in --recursive | --dir) fl=f ;; --*) ;; -*[rRd]*) fl=f ;; esac; done ;;
+        esac
+        if [ "$verb" != rmdir ] || $after_cd; then
+          for a in "$@"; do case "$a" in -* | "''" | '""') ;; "'_Q_'" | '"_Q_"') out __ANY__ - "$fl" ;; *) out "$a" - "$fl" ;; esac; done
+        fi ;;
       cp | mv | install | ln)
-        # The destination is -t's value, else the last operand; the other operands are sources (an option's
-        # value read as a source only adds a target). Into a folder (an existing one, one ending in /, -t's,
-        # or with several sources; not with -T) the shell writes <folder>/<name of each source>; a source
-        # ending in / or /., ., a glob or a name we can't read copies contents, so the folder itself is a
-        # target too. mv removes its sources: they're targets as well. A place that a folder (mv, ln, cp -R)
-        # may land on is marked n: there it can't be a work item's folder, docs/work or docs/work/<x>.
-        dest=""; tdir=false; notdir=false; skip=false; dd=false; srcs=""; n=0; folders=false
+        # The destination is -t's value, else the last operand; the other operands are sources (the values of
+        # install -m/-o/-g and of -S are skipped: as sources they'd make the destination look like a folder).
+        # Into a folder (an existing one, one ending in /, -t's, or with several sources; not with -T) the
+        # shell writes <folder>/<name of each source>; a source ending in / or /., ., a glob or a name we
+        # can't read copies contents, so the folder itself is a target too. A destination that isn't there yet may be a folder an earlier command made (mkdir x &&
+        # cp a x): <destination>/<name> is a target too. mv removes its sources: they're targets as well, and
+        # a hard link (ln, cp -l) shares its source, so writing either changes both: its sources too. A
+        # place that a folder (mv, ln, cp -R) may land on is marked n: there it can't be a work item's folder,
+        # docs/work or docs/work/<x>. A place a link lands on (ln, cp -s/-l, a symlink moved or copied) is
+        # marked l: nothing else the command writes may be at or under it.
+        dest=""; tdir=false; notdir=false; skip=false; skipo=false; dd=false; srcs=""; n=0; folders=false; link=false; hard=false; dry=false
         case "$verb" in mv | ln) folders=true ;; esac
+        [ "$verb" = ln ] && { link=true; hard=true; }
         for a in "$@"; do
           if $skip; then skip=false; dest=$a; tdir=true; continue; fi
+          if $skipo; then skipo=false; continue; fi
           if ! $dd; then
-            case "$a" in
-              --recursive | --archive | -[rRa]* | -[!-]*[rRa]*) [ "$verb" = cp ] && folders=true ;;
+            case "$verb:$a" in
+              cp:--recursive | cp:--archive | cp:-[rRa]* | cp:-[!-]*[rRa]*) folders=true ;;
             esac
+            case "$verb:$a" in
+              cp:--link) link=true; hard=true ;;
+              cp:--symbolic-link) link=true ;;
+              ln:--symbolic) hard=false ;;
+              *:--*) ;;
+              ln:-*s*) hard=false ;;
+              cp:-*l*) link=true; hard=true ;;
+              cp:-*s*) link=true ;;
+            esac
+            if $gitmv; then case "$a" in -n | --dry-run | -[!-]*n*) dry=true ;; esac; fi
             case "$a" in
               --) dd=true; continue ;;
               -t | --target-directory) skip=true; continue ;;
               --target-directory=*) dest=${a#*=}; tdir=true; continue ;;
               -T | --no-target-directory) notdir=true; continue ;;
+              --suffix | --mode | --owner | --group) skipo=true; continue ;;   # a value follows: no source
               --*) continue ;;
               -t?*) dest=${a#-t}; tdir=true; continue ;;
               -[!-]*t) skip=true; continue ;;
               -[!-]*T*) notdir=true; continue ;;
+            esac
+            # an option's value (install -m/-o/-g, -S: a backup suffix) is no source
+            case "$verb:$a" in install:-*[mogS] | cp:-*S | mv:-*S | ln:-*S) skipo=true; continue ;; esac
+            case "$a" in
               -?*) continue ;;
             esac
           fi
           srcs+="$a"$'\n'; n=$((n + 1))
         done
-        if ! $tdir; then
-          # shellcheck disable=SC2106  # continue moves on to the next command part (the | while loop above)
-          [ "$n" -gt 0 ] || continue
+        if ! $tdir && [ "$n" -gt 0 ]; then
           dest=$(printf '%s' "$srcs" | tail -n 1); srcs=$(printf '%s' "$srcs" | sed '$d'); n=$((n - 1))
           [ -n "$srcs" ] && srcs+=$'\n'
         fi
-        # shellcheck disable=SC2106  # continue moves on to the next command part (the | while loop above)
-        [ -n "$dest" ] || continue
-        into=false; at=false; dx=$dest   # dx: where it is, with ~ and $HOME worked out, for the -d test
-        if $HOME_OK; then
-          # shellcheck disable=SC2088  # matching the literal words ~/ and $HOME/ that the command carries
+        if [ -n "$dest" ] && ! $dry; then
+          into=false; at=false; dx=$dest   # dx: where it is, with ~ and $HOME worked out, for the -d test
+          if $HOME_OK; then
+            # shellcheck disable=SC2088  # matching the literal words ~/ and $HOME/ that the command carries
+            case "$dest" in
+              '~' | '$HOME' | '${HOME}') dx=$HOME ;;
+              '~/'* | '$HOME/'* | '${HOME}/'*) dx="${HOME%/}/${dest#*/}" ;;
+            esac
+          fi
           case "$dest" in
-            '~' | '$HOME' | '${HOME}') dx=$HOME ;;
-            '~/'* | '$HOME/'* | '${HOME}/'*) dx="${HOME%/}/${dest#*/}" ;;
+            "'_Q_'" | '"_Q_"') ;;
+            */) $notdir || into=true
+                # into only because of the /: a folder that doesn't exist yet becomes the destination itself
+                $tdir || [ "$n" -ne 1 ] || [ -d "$dx" ] || at=true ;;
+            *) if ! $notdir && { $tdir || [ "$n" -gt 1 ] || [ -d "$dx" ]; }; then into=true; fi ;;
           esac
-        fi
-        case "$dest" in
-          "'_Q_'" | '"_Q_"') ;;
-          */) $notdir || into=true
-              # into only because of the /: a folder that doesn't exist yet becomes the destination itself
-              $tdir || [ "$n" -ne 1 ] || [ -d "$dx" ] || at=true ;;
-          *) if ! $notdir && { $tdir || [ "$n" -gt 1 ] || [ -d "$dx" ]; }; then into=true; fi ;;
-        esac
-        while IFS= read -r s; do
-          [ -n "$s" ] || continue
-          [ "$verb" = mv ] && echo "$s"
-          nk=""; $folders && may_be_folder "$s" "$after_cd" && nk=$'\tn'
-          if ! $into; then echo "$dest$nk"; continue; fi
-          $at && echo "${dest%/}$nk"
-          case "$s" in */ | */. | . | "'_Q_'" | '"_Q_"' | *[*?[]*) echo "$dest$nk" ;; esac
-          case "$s" in "'_Q_'" | '"_Q_"') continue ;; esac
-          b=${s%/}; b=${b##*/}; [ -n "$b" ] && echo "${dest%/}/$b$nk"
-        done <<<"$srcs"
-        $into || [ -n "$srcs" ] || echo "$dest" ;;
-      patch) echo "__ANY__" ;;
+          while IFS= read -r s; do
+            [ -n "$s" ] || continue
+            nk=-; fl=""
+            $folders && may_be_folder "$s" "$after_cd" && nk=n
+            if $link || { $folders && [ -L "${s%/}" ]; }; then fl+=l; fi
+            $folders && fl+=f
+            if $folders && { case "$s" in /*) true ;; *) ! $after_cd ;; esac; } && [ -f "${s%/}/work.md" ]; then fl+=w; fi
+            sfx=$'\t'$nk$'\t'${fl:--}
+            [ "$verb" = mv ] && out "$s" - f
+            $hard && echo "$s"
+            if ! $into; then
+              echo "$dest$sfx"
+              if ! $notdir && [ "$n" -eq 1 ] && [ ! -e "$dx" ]; then
+                b=${s%/}; b=${b##*/}
+                case "$b" in "" | . | .. | "'_Q_'" | '"_Q_"') ;; *) echo "${dest%/}/$b$sfx" ;; esac
+              fi
+              continue
+            fi
+            $at && echo "${dest%/}$sfx"
+            case "$s" in */ | */. | . | "'_Q_'" | '"_Q_"' | *[*?[]*) echo "$dest$sfx" ;; esac
+            case "$s" in "'_Q_'" | '"_Q_"') continue ;; esac
+            b=${s%/}; b=${b##*/}; [ -n "$b" ] && echo "${dest%/}/$b$sfx"
+          done <<<"$srcs"
+          $into || [ -n "$srcs" ] || echo "$dest"
+        fi ;;
+      patch)
+        # The files the patch names (with -p; without it, every suffix of each), under -d; the file to patch
+        # (first operand), -o and -r files. The patch: -i, the second operand, a < file input or a heredoc;
+        # standard input or a file the guard can't read: __PATCH__ (refused).
+        st=-1; pdir=""; write=true; pos=(); pin=""; skipv=""; dd=false
+        for a in "$@"; do
+          if [ -n "$skipv" ]; then
+            case "$skipv" in p) st=$a ;; d) pdir=$a ;; i) pin=$a ;; o) echo "$a" ;; esac
+            skipv=""; continue
+          fi
+          if ! $dd; then
+            case "$a" in
+              --) dd=true; continue ;;
+              --dry-run) write=false; continue ;;
+              -p) skipv=p; continue ;;
+              -p*) st=${a#-p}; continue ;;
+              --strip=*) st=${a#*=}; continue ;;
+              -d) skipv=d; continue ;;
+              -d*) pdir=${a#-d}; continue ;;
+              --directory=*) pdir=${a#*=}; continue ;;
+              -i) skipv=i; continue ;;
+              -i*) pin=${a#-i}; continue ;;
+              --input=*) pin=${a#*=}; continue ;;
+              -o | -r) skipv=o; continue ;;
+              -o* | -r*) echo "${a#-?}"; continue ;;
+              --output=* | --reject-file=*) echo "${a#*=}"; continue ;;
+              -B | -D | -F | -V | -Y | -g | -z) skipv=x; continue ;;
+              -*) continue ;;
+            esac
+          fi
+          pos+=("$a")
+        done
+        if $write; then
+          [ ${#pos[@]} -gt 0 ] && echo "${pdir:+${pdir%/}/}${pos[0]}"
+          [ -z "$pin" ] && [ ${#pos[@]} -gt 1 ] && pin=${pos[1]}
+          [ -z "$pin" ] && pin=$infile
+          case "$pin" in
+            __HEREDOC__) src=__HD__ ;;
+            *) if patch_file "$pin" ""; then src=$REPLY; else src=__UNREAD__; fi ;;
+          esac
+          patch_out patch "$st" "$pdir" false "$src"
+        fi ;;
       git)
-        case "${1:-}" in
-          apply | am) echo "__ANY__" ;;
-          stash) case "${2:-}" in pop | apply) echo "__ANY__" ;; esac ;;
-          checkout | restore)
+        case "$gsub" in
+          apply | am)
+            # The files the patches name (-p<n>, default 1; --directory), judged from the repository root and
+            # from the folder git runs in. git apply --check/--stat/--numstat/--summary (without --apply) and
+            # --cached (without --index) write no file; git am --continue/--skip/--abort use a patch git kept:
+            # any file. Patches: file operands, else a < file input or a heredoc; standard input, - or a file
+            # the guard can't read: __PATCH__ (refused).
+            st=1; pdir=""; info=false; apply=false; cached=false; index=false; ctl=""; files=(); skipv=""; dd=false
+            for a in "$@"; do
+              if [ -n "$skipv" ]; then case "$skipv" in p) st=$a ;; d) pdir=$a ;; esac; skipv=""; continue; fi
+              if ! $dd; then
+                case "$a" in
+                  --) dd=true; continue ;;
+                  -p) skipv=p; continue ;;
+                  -p*) st=${a#-p}; continue ;;
+                  --directory) skipv=d; continue ;;
+                  --directory=*) pdir=${a#*=}; continue ;;
+                  --check | --stat | --numstat | --summary) info=true; continue ;;
+                  --apply) apply=true; continue ;;
+                  --cached) cached=true; continue ;;
+                  --index | -3 | --3way) index=true; continue ;;
+                  --continue | -r | --resolved | --skip | --abort) ctl=any; continue ;;
+                  --quit | --show-current-patch*) ctl=none; continue ;;
+                  -*) continue ;;
+                esac
+              fi
+              files+=("$a")
+            done
+            if [ "$ctl" = any ]; then echo __ANY__
+            elif [ -z "$ctl" ] && { ! $info || $apply; } && { ! $cached || $index; }; then
+              srcs_p=()
+              for a in ${files[@]+"${files[@]}"}; do
+                if patch_file "$a" "$gdir"; then srcs_p+=("$REPLY"); else srcs_p+=(__UNREAD__); fi
+              done
+              if [ ${#srcs_p[@]} -eq 0 ]; then
+                case "$infile" in
+                  __HEREDOC__) srcs_p=(__HD__) ;;
+                  *) if patch_file "$infile" ""; then srcs_p=("$REPLY"); else srcs_p=(__UNREAD__); fi ;;
+                esac
+              fi
+              both=true; [ -z "$gdir" ] && [ "$PWD" -ef "$ROOT" ] && both=false
+              patch_out "git $gsub" "$st" "$pdir" "$both" "${srcs_p[@]}"
+            fi ;;
+          stash)
+            # pop, apply (and branch) write what the stash holds: the files it changed and its untracked ones
+            case "${1:-}" in pop | apply | branch)
+              ssub=$1; shift; ref=""; bn=""
+              for a in "$@"; do case "$a" in -*) ;; *) if [ "$ssub" = branch ] && [ -z "$bn" ]; then bn=$a; else ref=$a; fi ;; esac; done
+              case "$ref" in "") ref='stash@{0}' ;; *[!0-9]*) ;; *) ref="stash@{$ref}" ;; esac
+              case "$ref" in
+                *_Q_* | *'$'*) echo __ANY__ ;;
+                *) if git -C "$ROOT" rev-parse -q --verify "$ref^{commit}" >/dev/null 2>&1; then
+                     { git -C "$ROOT" diff --name-only -z "$ref^1" "$ref" -- 2>/dev/null
+                       if git -C "$ROOT" rev-parse -q --verify "$ref^3" >/dev/null 2>&1; then git -C "$ROOT" ls-tree -r -z --name-only "$ref^3" 2>/dev/null; fi
+                     } | tr '\0' '\n' | cap_paths "$ROOT/" false
+                   fi ;;
+              esac ;;
+            esac ;;
+          reset)
+            # --hard, --merge and --keep write the worktree: the repository folder, restored from the commit
+            # (refused while it would undo a work.md not committed); --soft, --mixed and paths write no file
+            mode=""; commit=""
+            for a in "$@"; do
+              case "$a" in --hard | --merge | --keep) mode=$a ;; --) break ;; -*) ;; *) [ -n "$commit" ] || commit=$a ;; esac
+            done
+            [ -z "$mode" ] || out "$ROOT" "g:${commit:-HEAD}" ;;
+          clean)
+            # The paths (none: the repository folder), kind c: a folder holding work items is refused only if
+            # the clean could remove a work.md (an untracked one). -n writes nothing.
+            dry=false; x=""; paths=""; skipv=false; dd=false
+            for a in "$@"; do
+              if $skipv; then skipv=false; continue; fi
+              if ! $dd; then
+                case "$a" in
+                  --) dd=true; continue ;;
+                  --dry-run) dry=true; continue ;;
+                  --exclude) skipv=true; continue ;;
+                  --*) continue ;;
+                  -*) o=${a#-}; o=${o%%e*}
+                      case "$o" in *n*) dry=true ;; esac
+                      case "$o" in *[xX]*) x=x ;; esac
+                      [ "${a#-"$o"}" = e ] && skipv=true
+                      continue ;;
+                esac
+              fi
+              case "$a" in "'_Q_'" | '"_Q_"' | :* | /*[*?[]*) a=$ROOT ;; *[*?[]*) $after_cd || a=$ROOT ;; esac
+              paths+="$a"$'\n'
+            done
+            if ! $dry; then
+              [ -n "$paths" ] || paths="$ROOT"$'\n'
+              printf '%s' "$paths" | while IFS= read -r a; do out "$a" "c:$x" f; done
+            fi ;;
+          checkout | restore | rm)
             # After --, every operand is a path; before it, only checkout's first operand can be a branch
             # or commit (then it's the source). Paths are judged whether or not they exist; a pattern (a
-            # glob, quoted text, :/ magic) as the repository folder. The source decides whether a folder's
-            # work.md files would change. git restore --staged (-S) without --worktree (-W) only changes
-            # the index: no file is written; with both and no source, it restores from HEAD. Git takes a
-            # unique prefix of a long option (--so, --st, --w).
-            sub=$1; shift; dd=false; skipv=""; first=true; src=""; paths=""; staged=false; wtree=false
+            # glob, quoted text, :/ magic, --pathspec-from-file) as the repository folder. The source decides
+            # whether a folder's work.md files would change. git restore --staged (-S) without --worktree (-W)
+            # only changes the index: no file is written; with both and no source, it restores from HEAD. Git
+            # takes a unique prefix of a long option (--so, --st, --w). git rm --cached and -n write no file;
+            # a folder holding work items is refused, unless the operand is a pattern that can't name a work.md.
+            sub=$gsub; dd=false; skipv=""; first=true; src=""; paths=""; staged=false; wtree=false; nowrite=false; rfl=-
             for a in "$@"; do
               if [ -n "$skipv" ]; then [ "$skipv" = s ] && src=$a; skipv=""; continue; fi
               if ! $dd; then
                 case "$a" in
                   --) dd=true; continue ;;
-                  --so*=*) src=${a#*=}; continue ;;
-                  -s | --so*) skipv=s; continue ;;
-                  -b | -B | --orphan) skipv=b; continue ;;
-                  --st*) staged=true; continue ;;
-                  --w*) wtree=true; continue ;;
-                  -[!-]*)   # short options, maybe combined (-SW); -s takes the rest as its value
-                    o=${a#-}; o=${o%%s*}
-                    case "$o" in *S*) staged=true ;; esac
-                    case "$o" in *W*) wtree=true ;; esac
-                    case "${a#-}" in "$o"s) skipv=s ;; "$o"s?*) src=${a#-"$o"s} ;; esac
-                    continue ;;
-                  -*) continue ;;
+                  --pathspec-fr*=*) paths+="$ROOT"$'\t-\n'; continue ;;
+                  --pathspec-fr*) paths+="$ROOT"$'\t-\n'; skipv=p; continue ;;
                 esac
-                if $first && [ "$sub" = checkout ]; then
-                  first=false
-                  if is_rev "$a"; then src=$a; continue; fi
+                if [ "$sub" = rm ]; then
+                  case "$a" in
+                    --cached | --dry-run) nowrite=true ;;
+                    --*) ;;
+                    -*) case "$a" in *n*) nowrite=true ;; esac; case "$a" in *r*) rfl=f ;; esac ;;
+                  esac
+                  case "$a" in -*) continue ;; esac
+                else
+                  case "$a" in
+                    --so*=*) src=${a#*=}; continue ;;
+                    -s | --so*) skipv=s; continue ;;
+                    -b | -B | --orphan) skipv=b; continue ;;
+                    --st*) staged=true; continue ;;
+                    --w*) wtree=true; continue ;;
+                    -[!-]*)   # short options, maybe combined (-SW); -s takes the rest as its value
+                      o=${a#-}; o=${o%%s*}
+                      case "$o" in *S*) staged=true ;; esac
+                      case "$o" in *W*) wtree=true ;; esac
+                      case "${a#-}" in "$o"s) skipv=s ;; "$o"s?*) src=${a#-"$o"s} ;; esac
+                      continue ;;
+                    -*) continue ;;
+                  esac
+                  if $first && [ "$sub" = checkout ]; then
+                    first=false
+                    if is_rev "$a"; then src=$a; continue; fi
+                  fi
                 fi
               fi
-              first=false
+              first=false; pk=-
               case "$a" in
                 "'_Q_'" | '"_Q_"' | :*) a=$ROOT ;;
-                /*[*?[]*) a=$ROOT ;;
-                *[*?[]*) $after_cd || a=$ROOT ;;
+                *[*?[]*)
+                  if [ "$sub" = rm ]; then pk='?'   # a pattern: worked out below, once -r is known
+                  else case "$a" in /*) a=$ROOT ;; *) $after_cd || a=$ROOT ;; esac
+                  fi ;;
               esac
-              paths+="$a"$'\n'
+              paths+="$a"$'\t'"$pk"$'\n'
             done
-            if [ "$sub" = restore ] && $staged; then
-              if $wtree; then src=${src:-HEAD}; else paths=""; fi
-            fi
-            printf '%s' "$paths" | while IFS= read -r a; do printf '%s\tg:%s\n' "$a" "$src"; done ;;
+            if [ "$sub" = rm ]; then
+              $nowrite || printf '%s' "$paths" | while IFS=$'\t' read -r a pk; do
+                [ "$pk" = '?' ] && { rm_pattern "$a" "$rfl"; a=$REPLY; pk=$PK; }
+                out "$a" "$pk" "$rfl"
+              done
+            else
+              if [ "$sub" = restore ] && $staged; then
+                if $wtree; then src=${src:-HEAD}; else paths=""; fi
+              fi
+              printf '%s' "$paths" | while IFS=$'\t' read -r a pk; do out "$a" "g:$src"; done
+            fi ;;
         esac ;;
     esac
-    } | while IFS= read -r t; do
-      case "$t" in *$'\t'*) emit "${t%%$'\t'*}" "$after_cd" "${t#*$'\t'}" ;; *) emit "$t" "$after_cd" ;; esac
-    done
+    } | emit_all "$gdir" "$after_cd" "$gacd"
   done | grep -vE '^(/dev/|&|$)' | sort -u
 }
 targets=$(list_targets)
-$ANY_BYTE && targets+=$'\n__ANY__'
-[ -n "$targets" ] || exit 0
+[ -n "$targets" ] || [ -n "$pre" ] || exit 0
 root_phys
 
-reasons=""
+reasons=$pre
 add() { reasons+="$1"$'\n'; }
-# Caches, so that judging many paths (a brace list's words) stays cheap. PD: where each folder really is.
-# For paths primed by prime_paths (one git call and one grep per path rule for all of them): which ones git
-# ignores, and which rules each matches. edit_allowed's answer depends on the path only through the rules
-# it matches (always-editable paths, the tiers' path rules), so paths that match the same ones share it.
-PD_CACHE=$'\n'; IGN_PRIMED=$'\n'; IGN_YES=$'\n'; EA_KEYS=$'\n'; EA_K=(); EA_R=(); EA_W=()
+# Caches, so that judging many paths (a brace list's words, a patch's paths) stays cheap. PD: where each
+# folder really is. For paths primed by prime_paths (two git calls for all of them): which ones git ignores.
+# edit_allowed's answer depends on a normalised path only through the path rules it matches (always-editable
+# paths, the tiers' path rules: RULES, loaded by prime_paths), so paths that match the same ones share it.
+PD_CACHE=$'\n'; IGN_PRIMED=$'\n'; IGN_YES=$'\n'; RULES=(); EA_K=(); EA_R=(); EA_W=()
 physdir_c() {   # physdir_c FOLDER -> REPLY: _physdir FOLDER, cached
   local v
   case "$PD_CACHE" in *$'\n'"$1"$'\001'*) v=${PD_CACHE#*$'\n'"$1"$'\001'}; REPLY=${v%%$'\n'*}; return ;; esac
@@ -324,33 +1026,38 @@ paths_of() {   # paths_of ABS -> PATHS: physpath ABS, without a subshell unless 
   if [ -L "$p" ]; then PATHS=$(physpath "$1"); else PATHS=$p; fi
 }
 prime_paths() {   # prime_paths RELS (one per line, normalised)
-  local rels=$1 x rule m bits rel
+  local rels=$1 x rule m rel
   [ -n "$rels" ] || return 0
   # git check-ignore exits 1 when nothing is ignored; anything else leaves the paths unprimed
   if x=$(while IFS= read -r rel; do printf '%s\0%s/\0' "$rel" "$rel"; done <<<"$rels" |
          git -C "$ROOT" check-ignore -z --stdin 2>/dev/null | tr '\0' '\n'; exit "${PIPESTATUS[1]}") || [ $? -eq 1 ]; then
     IGN_PRIMED+=$rels$'\n'
-    while IFS= read -r rel; do [ -n "$rel" ] && IGN_YES+="${rel%/}"$'\n'; done <<<"$x"
+    x=$(while IFS= read -r rel; do [ -n "$rel" ] && printf '%s\n' "${rel%/}"; done <<<"$x" | sort -u)
+    if [ -n "$x" ]; then
+      # git check-ignore leaves tracked paths out, but not rel/ (not in the index): a tracked file under an
+      # ignore rule (src/keep.log with *.log) is reported through it. One git ls-files for all of them.
+      m=$'\n'$(while IFS= read -r rel; do printf ':(literal)%s\0' "$rel"; done <<<"$x" | xargs -0 git -C "$ROOT" ls-files -z -- 2>/dev/null | tr '\0' '\n')$'\n'
+      while IFS= read -r rel; do case "$m" in *$'\n'"$rel"$'\n'*) ;; *) IGN_YES+=$rel$'\n' ;; esac; done <<<"$x"
+    fi
   fi
-  bits=()
-  while IFS= read -r rule; do
-    m=$'\n'$(grep -E "$rule" <<<"$rels")$'\n'
-    x=0; while IFS= read -r rel; do
-      case "$m" in *$'\n'"$rel"$'\n'*) bits[x]="${bits[x]:-}1" ;; *) bits[x]="${bits[x]:-}0" ;; esac; x=$((x + 1))
-    done <<<"$rels"
-  done < <(printf '%s\n' "$EXEMPT_REGEX" "$DEFAULT_TEST_PATHS"
-           cfg --arg ts "$TIERS" '($ts | split(" ")) as $t | (.process.path_rules // {}) | .[$t[]] // empty')
-  x=0; while IFS= read -r rel; do EA_KEYS+="$rel"$'\001'"${bits[x]}"$'\n'; x=$((x + 1)); done <<<"$rels"
+  [ ${#RULES[@]} -gt 0 ] && return 0
+  while IFS= read -r rule; do [ -n "$rule" ] && RULES+=("$rule"); done < <(printf '%s\n' "$EXEMPT_REGEX" "$DEFAULT_TEST_PATHS"
+    cfg --arg ts "$TIERS" '($ts | split(" ")) as $t | (.process.path_rules // {}) | .[$t[]] // empty')
 }
-ignored() {   # ignored REL -> 0 if git ignores REL (or a folder of that name)
+ignored() {   # ignored REL -> 0 if git ignores REL (or a folder of that name) and doesn't track it
   case "$IGN_PRIMED" in *$'\n'"$1"$'\n'*)
     case "$IGN_YES" in *$'\n'"$1"$'\n'*) return 0 ;; *) return 1 ;; esac ;;
   esac
-  git -C "$ROOT" check-ignore -- "$1" "$1/" >/dev/null 2>&1
+  git -C "$ROOT" check-ignore -- "$1" "$1/" >/dev/null 2>&1 || return 1
+  [ -z "$(git -C "$ROOT" ls-files -- ":(literal)$1" 2>/dev/null)" ]
 }
 allowed() {   # allowed REL -> EA_RC and EA_WHY: edit_allowed's answer, shared by paths with the same key
-  local key="" v i=0
-  case "$EA_KEYS" in *$'\n'"$1"$'\001'*) v=${EA_KEYS#*$'\n'"$1"$'\001'}; key=${v%%$'\n'*} ;; esac
+  local key="" r i=0
+  if [ ${#RULES[@]} -gt 0 ]; then
+    case "/$1/" in *//* | */./* | */../*) ;; *)
+      for r in "${RULES[@]}"; do if [[ $1 =~ $r ]]; then key+="1"; else key+="0"; fi; done ;;
+    esac
+  fi
   if [ -n "$key" ]; then
     while [ "$i" -lt "${#EA_K[@]}" ]; do
       if [ "${EA_K[i]}" = "$key" ]; then EA_RC=${EA_R[i]}; EA_WHY=${EA_W[i]}; return; fi
@@ -363,12 +1070,12 @@ allowed() {   # allowed REL -> EA_RC and EA_WHY: edit_allowed's answer, shared b
 # holds_items REL PHYS -> 0 if the folder holds work items' records (a work.md under docs/work)
 holds_items() {
   local l w
-  l=$(lower "$1")
+  l=$(name_fold "$1")
   case "$l" in
     "" | docs | docs/work) for w in "$ROOT_PHYS"/docs/work/*/work.md; do [ -f "$w" ] && return 0; done; return 1 ;;
     docs/work/*/*) return 1 ;;
     docs/work/*) [ -f "$2/work.md" ] ;;
-    *)   # another spelling the file system folds to docs, docs/work or an item (KELVIN SIGN for k on APFS)
+    *)   # another spelling the file system folds to docs, docs/work or an item (one fold doesn't cover)
       case "$l" in */*/*/*) return 1 ;; esac
       if [ "$2" -ef "$ROOT_PHYS/docs" ] || [ "$2" -ef "$ROOT_PHYS/docs/work" ]; then holds_items docs "$2"; return; fi
       [ "${2%/*}" -ef "$ROOT_PHYS/docs/work" ] && [ -f "$2/work.md" ] ;;
@@ -381,27 +1088,41 @@ workmd_fs() {
   local d=${1%/*}
   [ -e "$1" ] && [ "$1" -ef "$d/work.md" ] && [ "${d%/*}" -ef "$ROOT_PHYS/docs/work" ]
 }
+# restore_changes SOURCE REL -> REPLY: the work.md files under REL (empty: the repository) that git checkout /
+# restore from SOURCE would change (from a source, those that differ from it in the worktree or the index;
+# from the index, those that differ in the worktree); empty if none
+restore_changes() {
+  local src=$1 rel=$2 changed
+  case "$src" in
+    -* | *_Q_*) REPLY="its work.md files (the guard can't read the source)"; return ;;
+  esac
+  if changed=$(git -C "$ROOT" diff --name-only ${src:+"$src"} -- "${rel:-.}" 2>/dev/null) &&
+     { [ -z "$src" ] || changed+=$'\n'$(git -C "$ROOT" diff --cached --name-only "$src" -- "${rel:-.}" 2>/dev/null); }; then
+    REPLY=$(grep -Ei '^docs/work/[^/]+/work\.md$' <<<"$changed" | sort -u | tr '\n' ' ' | sed 's/ $//')
+  else
+    REPLY="its work.md files (git couldn't compare it with the source)"
+  fi
+}
 # judge_folder PHYS REL KIND: a folder is judged by what it holds
 judge_folder() {
-  local p=$1 rel=$2 kind=$3 shown=${2:-the repository folder} src changed why
+  local p=$1 rel=$2 kind=$3 shown=${2:-the repository folder} src changed why xs
   if holds_items "$rel" "$p"; then
     case "$kind" in
-      g:*)   # git checkout / restore: refused only if it would change a work.md (from a source, one that
-             # differs from it in the worktree or the index; from the index, one that differs in the worktree)
-        src=${kind#g:}
-        case "$src" in
-          -* | *_Q_*) changed="its work.md files (the guard can't read the source)" ;;
-          *) if changed=$(git -C "$ROOT" diff --name-only ${src:+"$src"} -- "${rel:-.}" 2>/dev/null) &&
-                { [ -z "$src" ] || changed+=$'\n'$(git -C "$ROOT" diff --cached --name-only "$src" -- "${rel:-.}" 2>/dev/null); }; then
-               changed=$(grep -Ei '^docs/work/[^/]+/work\.md$' <<<"$changed" | sort -u | tr '\n' ' ' | sed 's/ $//')
-             else
-               changed="its work.md files (git couldn't compare it with the source)"
-             fi ;;
-        esac
+      g:*)   # git checkout / restore: refused only if it would change a work.md
+        restore_changes "${kind#g:}" "$rel"; changed=$REPLY
         if [ -n "$changed" ]; then
           add "- $shown: restoring it would undo uncommitted changes to $changed (records only .oomm/oomm.sh writes): commit them first, or name the files you mean."
           return
         fi ;;
+      c:*)   # git clean: refused only if it could remove a work.md (an untracked one; ignored ones with -x/-X)
+        xs=--exclude-standard; [ "$kind" = c:x ] && xs=""
+        changed=$(git -C "$ROOT" ls-files -o -z ${xs:+"$xs"} -- "${rel:-.}" 2>/dev/null | tr '\0' '\n' |
+          kfold_stream | grep -iE '^docs/work/[^/]+/work\.md$' | sort -u | tr '\n' ' ' | sed 's/ $//')
+        if [ -n "$changed" ]; then
+          add "- $shown: git clean would remove $changed (work items' records not yet committed). Commit them first, or name the files to clean."
+          return
+        fi ;;
+      p) ;;   # a git rm pattern that can't name a work.md
       *)
         add "- $shown: holds work items' records (work.md); this command would replace or remove them. Change an item's phase and approvals with .oomm/oomm.sh and its other files one by one with the file edit tool. No oomm.sh command removes a work item: ask the user to do it."
         return ;;
@@ -425,12 +1146,12 @@ judge() {
     else continue   # outside the repository: temp files, the home folder
     fi
     if [ "$2" = n ] && [ -n "$rel" ]; then
-      lr=$(lower "$rel"); nw=false
+      lr=$(name_fold "$rel"); nw=false
       case "$lr" in
         docs/work/*/*) ;;
         docs/work | docs/work/*) nw=true ;;
         */*/*/*) ;;
-        *)   # another spelling the file system folds to docs/work (KELVIN SIGN for k on APFS)
+        *)   # another spelling the file system folds to docs/work (one fold doesn't cover)
           { [ -e "$p" ] && [ "$p" -ef "$ROOT_PHYS/docs/work" ]; } || [ "${p%/*}" -ef "$ROOT_PHYS/docs/work" ] && nw=true ;;
       esac
       if $nw; then
@@ -495,9 +1216,21 @@ judge_glob() {
 # glob_matches ABS KIND: each match gets cheap checks only (a work.md name, a folder that may hold work items
 # or contain the repository, a symlink after the literal part); one that hits is judged in full. With **
 # (any depth in zsh) the literal folder before it is judged as a folder target.
+BRACE_RE='\{([^{}]*)\}'
 glob_matches() {
-  local pat lit rest m b q r hit
+  local pat lit rest m b q r hit w
   local m1=$'\001'
+  # a brace list not expanded that holds / or .. could name any file (tests/{../src/a.js,x}): refused
+  case "$1" in *\{*,*\}*)
+    w=$1
+    while [[ $w =~ $BRACE_RE ]]; do
+      case "${BASH_REMATCH[1]}" in *,*/* | */*,* | *,*..* | *..*,*)
+        add "- ${1#"$PWD"/}: a brace list the guard didn't expand (this command's lists make more than 64 words) holds / or .., so it could name any file, a work.md too. Split the command, or name the files."
+        return ;;
+      esac
+      w=${w/"${BASH_REMATCH[0]}"/@}
+    done ;;
+  esac
   case "$1" in
     *[{}]*) pat=$(printf '%s' "$1" | sed -E "s/\\\$\\{[^}]*\\}/$m1/g; s/\\{[^}]*\\}/$m1/g; s/$m1+/$m1/g; s/\\*$m1/*/g; s/$m1\\*/*/g; s/$m1/*/g") ;;
     *) pat=$1 ;;
@@ -509,10 +1242,10 @@ glob_matches() {
   case "$rest" in *'**'*) judge "${lit:-/}" "$2" ;; esac
   glob_list "$lit" "$rest"
   for m in ${MATCHES[@]+"${MATCHES[@]}"}; do
-    hit=false; b=${m##*/}
+    hit=false; kfold "$m"; b=${REPLY##*/}
     case "$b" in [wW][oO][rR][kK].[mM][dD]) hit=true ;; esac
     if ! $hit && [ -d "$m" ]; then
-      case "$m" in *[dD][oO][cC][sS] | *[dD][oO][cC][sS]/[wW][oO][rR][kK] | *[dD][oO][cC][sS]/[wW][oO][rR][kK]/*) hit=true ;; esac
+      case "$REPLY" in *[dD][oO][cC][sS] | *[dD][oO][cC][sS]/[wW][oO][rR][kK] | *[dD][oO][cC][sS]/[wW][oO][rR][kK]/*) hit=true ;; esac
       $hit || ! contains_root "$m" || hit=true
     fi
     if ! $hit; then
@@ -535,28 +1268,110 @@ glob_list() {
   $ng || shopt -u nullglob; $nc || shopt -u nocaseglob
 }
 
+# Links this command makes (l): no other target may be at or under the place one lands, since the guard
+# resolves paths before the command runs. A place it can't read (quoted text, $, a glob) leaves every other
+# target unknown. Plain targets are primed in one batch when there are many (patch and stash paths).
+PLACES=$'\n'; UNREAD_PLACE=false; rels=""; nt=0
 while IFS= read -r line; do
-  t=${line%%$'\t'*}; kind=""
-  case "$line" in *$'\t'*) kind=${line#*$'\t'} ;; esac
+  t=${line%%$'\t'*}; fl=${line##*$'\t'}
+  case "$fl" in
+    *l*)
+      case "$t" in
+        __ANY_CD__ | __WORKMD_CD__ | __FOLDER_CD__*) ;;
+        __* | *'$'* | *_Q_* | *[*?[]*) UNREAD_PLACE=true ;;
+        *) case "$t" in /*) a=$t ;; *) a="$PWD/$t" ;; esac
+           paths_of "$a"; PLACES+=$(name_fold "${PATHS%%$'\n'*}")$'\n' ;;
+      esac ;;
+    *) case "$t" in __* | *["*?[{"]*) ;; *) nt=$((nt + 1)) ;; esac ;;
+  esac
+done <<<"$targets"
+if [ "$nt" -ge 8 ]; then
+  while IFS= read -r line; do
+    t=${line%%$'\t'*}
+    case "$t" in __* | *["*?[{"]*) continue ;; /*) a=$t ;; *) a="$PWD/$t" ;; esac
+    paths_of "$a"
+    while IFS= read -r p; do
+      rel=$(in_root "$p") && [ -n "$rel" ] || continue
+      case "/$rel/" in *//* | */./* | */../*) ;; *) rels+=$rel$'\n' ;; esac
+    done <<<"$PATHS"
+  done <<<"$targets"
+  prime_paths "$(sort -u <<<"${rels%$'\n'}")"
+fi
+# through_link ABS -> 0 if ABS is at or under a place a link made by this command lands (WHERE: that place)
+through_link() {
+  local p pl
+  $UNREAD_PLACE && { WHERE="a name the guard can't read"; return 0; }
+  [ "$PLACES" != $'\n' ] || return 1
+  paths_of "$1"
+  while IFS= read -r p; do
+    p=$(name_fold "$p")
+    while IFS= read -r pl; do
+      [ -n "$pl" ] || continue
+      case "$p" in "$pl" | "$pl"/*) WHERE=$pl; return 0 ;; esac
+    done <<<"$PLACES"
+  done <<<"$PATHS"
+  return 1
+}
+
+# How the messages name the unknown folder: after a cd, or after a word that may be a function, alias or
+# sourced file (CDNAME), or under git options the guard can't place
+if $CD_REAL; then AFTER="after a cd"
+elif $CDLIKE; then AFTER="after $CDNAME (it may be a shell function, alias or sourced file that changes folder)"
+else AFTER="under git -C, --git-dir or --work-tree with a folder the guard can't read"
+fi
+while IFS= read -r line; do
+  t=${line%%$'\t'*}; line=${line#*$'\t'}; kind=${line%%$'\t'*}; fl=${line#*$'\t'}
+  [ "$kind" = - ] && kind=""
   case "$t" in "" | "''" | '""' | "'_Q_'" | '"_Q_"') continue ;; esac
-  if [ "$t" = "__ANY__" ]; then
-    why=$(edit_allowed "__any_code_file__") || add "- this command can change code:"$'\n'"$why"
-    continue
+  # a target other than a link's own place, while this command makes links
+  chk=false
+  case "$fl:$t" in
+    *l*:*) ;;
+    *:__*) chk=$UNREAD_PLACE ;;
+    *) { $UNREAD_PLACE || [ "$PLACES" != $'\n' ]; } && chk=true ;;
+  esac
+  if $chk; then
+    case "$t" in /* | __*) abs=$t ;; *) abs="$PWD/$t" ;; esac
+    if through_link "$abs"; then
+      add "- ${t#__}: written through a link this command makes ($WHERE); the guard checks paths before the command runs, so it can't tell where this lands. Make the link in one command and use it in the next (the guard then follows the link)."
+      continue
+    fi
   fi
-  if [ "$t" = "__WORKMD_CD__" ]; then
-    add "- a name that could be a work.md, after a cd: change a work item's phase and approvals with .oomm/oomm.sh, and its other parts with the file edit tool, not the shell (if it isn't a work item's, write it as an absolute path)."
-    continue
-  fi
-  if [ "$t" = "__ANY_CD__" ]; then
-    why=$(edit_allowed "__any_code_file__") || add "- a relative path after a cd: the guard can't tell which file it names, so it counts as code. Write it as an absolute path ($ROOT/…); that is not a work-around:"$'\n'"$why"
-    continue
-  fi
+  case "$t" in
+    __ANY__)
+      why=$(edit_allowed "__any_code_file__") || add "- this command can change code:"$'\n'"$why"
+      continue ;;
+    __WORKMD_CD__)
+      add "- a name that could be a work.md, $AFTER: change a work item's phase and approvals with .oomm/oomm.sh, and its other parts with the file edit tool, not the shell (if it isn't a work item's, write it as an absolute path)."
+      continue ;;
+    __FOLDER_CD__*)
+      add "- ${t#__FOLDER_CD__}, $AFTER: it could be a work item's folder or one holding them, which the shell may not remove, move or replace. If it isn't one, write it as an absolute path."
+      continue ;;
+    __ANY_CD__)
+      if ! $CD_REAL && $CDLIKE; then
+        why=$(edit_allowed "__any_code_file__") || add "- a relative path: $CDNAME may be a shell function, alias or sourced file that changes folder, so the guard can't tell which file the path names and it counts as code. Use an absolute path ($ROOT/…); that is not a work-around:"$'\n'"$why"
+      else
+        why=$(edit_allowed "__any_code_file__") || add "- a relative path $AFTER: the guard can't tell which file it names, so it counts as code. Write it as an absolute path ($ROOT/…); that is not a work-around:"$'\n'"$why"
+      fi
+      continue ;;
+    __RESTORE_CD__)
+      restore_changes "${kind#g:}" ""
+      if [ -n "$REPLY" ]; then
+        src=${kind#g:}
+        if [ -n "$src" ]; then what="overwrite $REPLY, which differs from $src"; else what="undo uncommitted changes to $REPLY"; fi
+        add "- a relative path $AFTER: it could be a folder holding work items, and git checkout/restore of it could $what (records only .oomm/oomm.sh writes). Commit them first, or write the path as an absolute path."
+      fi
+      continue ;;
+    __PATCH__*)
+      add "- ${t#__PATCH__}: reads a patch the guard can't see (standard input, or a file that isn't there yet), so it could change any file, a work.md too. Save the patch to a file and apply that file."
+      continue ;;
+  esac
   case "$t" in /*) abs=$t ;; *) abs="$PWD/$t" ;; esac
   judge "$abs" "$kind"
   case "$t" in *[*?[]* | {*,*}* | *[!$]{*,*}* | {*..*}* | *[!$]{*..*}*) judge_glob "$abs" "$kind" ;; esac
 done <<<"$targets"
 
 [ -z "$reasons" ] && exit 0
-block "Blocked: this shell command changes files the Oomm process doesn't allow yet on branch '$(current_branch)'.
+block "Blocked: this shell command changes files the Oomm process doesn't allow yet on branch '$(current_branch)', or can't be checked.
 $reasons
 Don't work around this with another command or tool; finish the missing step first, or ask the user."

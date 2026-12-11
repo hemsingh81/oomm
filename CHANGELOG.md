@@ -19,6 +19,29 @@ review the diff and commit it. A release that needs you to do something says so 
   keywords (`if`, `then`, `else`, `do`, `while`, `{`, `!`, `time` and the like) are now checked too.
   Code in a repository that lives in a temp folder (`/tmp`, `$TMPDIR`) is no longer mistaken for a temp file
   (any spelling of its path counts: see the next entry).
+- **Fix: the shell guard's remaining gaps.** It now also judges:
+  - `git rm`, `git mv`, `git clean`, `git reset --hard`/`--merge`/`--keep`, `git stash pop`/`apply`, `patch`,
+    `git apply` and `git am`, by the files they touch, also after git's global options (`git -C`, `-c`).
+  - Commands spelled another way (`\rm`, `/bin/rm`, `s''ed`), hard links, readable zsh glob syntax, and
+    tracked files that match an ignore rule (no longer treated as ignored).
+  - `work.md` and `docs` spelled with letters macOS folds (U+212A for `k`, U+017F for `s`), before the file
+    exists, in the shell guard and the edit guard.
+  - Redirects such as `2>/dev/null` after the files of `sed -i`, `cp` or `install`, which were read as files
+    (a wrong block, and with `cp` a way to overwrite a `work.md`).
+  - A shell function, alias, `source` or `.`, which counts as a `cd`.
+
+  **New refusals, in every phase,** each with a message saying what to write instead:
+  - `eval` (`eval "$(ssh-agent -s)"` included).
+  - A command name made when the command runs (`$EDITOR file`, `$(which python3) x.py`): write the name out.
+  - A patch piped in (`git diff | git apply`): save it to a file first.
+  - A write through a link the same command makes.
+  - A zsh group the guard can't read.
+  - A raw `\001` byte.
+  - `..` or `/` in a brace list past the guard's 64-word budget.
+  - After a `cd`, removing, moving or copying a relative `.`, `..`, `docs`, `work` or an item id.
+
+  Still known issues: links made by other programs, targets built at run time, `bash -c`, `find -delete`,
+  `git stash` (push), and the edit hook reading patch text.
 - **Tests: no more random `related` failures.** After a commit, git 2.5x may start a repack in the
   background; on a busy machine several overlapped the speed test's 200 commits and deleted objects they
   still needed ("could not parse HEAD"). The test suites now turn git's auto maintenance off. Nothing
@@ -74,8 +97,7 @@ review the diff and commit it. A release that needs you to do something says so 
   file straight into `docs/work/`, a `$'…'` name with escapes that could match a folder holding work
   items (`echo x > $'\x61'` at the repository's top), a `$'…'` name with escapes even outside the
   repository while code may not change (`echo x > /tmp/$'x\ty'`: it counts as "could be any file"), and
-  escaped glob or brace characters in a target (`a\*.js`, `\{a,b\}`), which are judged as a glob. A `cd` hidden in `eval`, a backtick or a function is
-  still a known issue.
+  escaped glob or brace characters in a target (`a\*.js`, `\{a,b\}`), which are judged as a glob.
 
 ## v1.2.8 (2026-12-09)
 

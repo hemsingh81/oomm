@@ -55,6 +55,12 @@ default_tier_phases() {
 block() { echo "$1" >&2; exit 2; }                       # exit 2 = hook blocks and shows the message
 in_list() { case " $2 " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+# kfold TEXT -> REPLY: TEXT with the two letters case-insensitive APFS folds to ASCII replaced by them
+# (U+212A KELVIN SIGN is k, U+017F LATIN SMALL LETTER LONG S is s); no subshell. name_fold TEXT: that, lower
+# case. kfold_stream: kfold for each line on stdin.
+kfold() { REPLY=${1//$'\342\204\252'/k}; REPLY=${REPLY//$'\305\277'/s}; }
+name_fold() { kfold "$1"; lower "$REPLY"; }
+kfold_stream() { LC_ALL=C sed -e $'s/\342\204\252/k/g' -e $'s/\305\277/s/g'; }
 relpath() { echo "${1#"$ROOT"/}"; }
 # normpath PATH -> PATH with //, . and .. collapsed, without touching the disk ("docs/../src/a" -> "src/a").
 normpath() {
@@ -551,8 +557,10 @@ contains_root() {
   while [ -n "$a" ]; do [ "$a" -ef "$1" ] && return 0; a=${a%/*}; done
   [ / -ef "$1" ]
 }
-# is_workmd RELPATH -> 0 if it names a work item's work.md (in any letter case)
+# is_workmd RELPATH -> 0 if it names a work item's work.md (in any letter case, and with the letters APFS
+# folds: wor<KELVIN SIGN>.md, doc<LONG S>/work/…)
 is_workmd() {   # ^docs/work/[^/]+/work\.md$ without a grep: the shell guard calls it for every path it judges
-  case "$1" in [dD][oO][cC][sS]/[wW][oO][rR][kK]/?*/[wW][oO][rR][kK].[mM][dD]) ;; *) return 1 ;; esac
-  local m=${1:10}; m=${m%/*}; case "$m" in */*) return 1 ;; esac
+  kfold "$1"
+  case "$REPLY" in [dD][oO][cC][sS]/[wW][oO][rR][kK]/?*/[wW][oO][rR][kK].[mM][dD]) ;; *) return 1 ;; esac
+  local m=${REPLY:10}; m=${m%/*}; case "$m" in */*) return 1 ;; esac
 }

@@ -52,7 +52,7 @@ sequenceDiagram
 | 4 | `oomm-init`, `oomm-status`, `oomm-sync` at the start route straight to their skill | `template/.oomm/hooks/prompt-context.sh:22-28` | |
 | 5 | First use: `detect --write` saves detected commands and `initialized: auto` | `template/.oomm/hooks/prompt-context.sh:30-44`, `template/.oomm/oomm.sh:801-911` | |
 | 6 | Note if this clone has no git hook; say who is at the keyboard and their roles | `template/.oomm/hooks/prompt-context.sh:46-56` | Roles only in team mode |
-| 7 | Match the prompt to work items on any branch: ids (score 100) or shared significant words | `template/.oomm/hooks/prompt-context.sh:58-90`, `template/.oomm/lib.sh:410-429` | Cache `oomm-items.tsv` refreshed in the background when older than 10 min; this checkout wins over it |
+| 7 | Match the prompt to work items on any branch: ids (score 100) or shared significant words | `template/.oomm/hooks/prompt-context.sh:58-90`, `template/.oomm/lib.sh:416-435` | Cache `oomm-items.tsv` refreshed in the background when older than 10 min; this checkout wins over it |
 | 8 | Classify intent by ordered regexes (agent, status, knowledge, question, approve, release, test, review, incident, deploy, implement, bug, feasible, work) | `template/.oomm/hooks/prompt-context.sh:92-158` | Negated verbs removed first (`:96`); misroutes go in `.oomm/evals/routing.tsv` |
 | 9 | Describe this branch's active items, their next skill and model class; follow-ups from other branches | `template/.oomm/hooks/prompt-context.sh:160-207` | |
 | 10 | `run.sh` returns the text in the tool's format | `template/.oomm/hooks/run.sh:49-61` | |

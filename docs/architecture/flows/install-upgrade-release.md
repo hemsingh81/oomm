@@ -81,7 +81,7 @@ sequenceDiagram
 | 13 | `tools sync`: `generate_all` writes each enabled tool's files; removes files it generated before but no longer does; rewrites `.oomm/generated.txt` | `template/.oomm/tools.sh:135-313`, `:347-363` | Shared files (`CLAUDE.md`, `GEMINI.md`, settings JSON) get only a marked block or Oomm's hooks merged in (`:66-101`) |
 | 14 | `doctor` checks bash, git, jq, config, line endings, git hook, tool files, tracker credentials, newer release | `template/.oomm/tools.sh:522-568` | |
 | 15 | First install at a terminal offers `oomm.sh init` | `install.sh:220-232` | `--init` / `--no-init` override |
-| 16 | `oomm.sh upgrade [<version>]` execs `.oomm/install.sh <root> --upgrade` with `OOMM_REPO` from `updates.source` | `template/.oomm/oomm.sh:1172-1185`, `template/.oomm/lib.sh:164` | `upgrade --check` prints a notice when a newer release exists (`lib.sh:182-190`); the daily CI report includes it (`template/.oomm/ci/oomm-due.sh:10`) |
+| 16 | `oomm.sh upgrade [<version>]` execs `.oomm/install.sh <root> --upgrade` with `OOMM_REPO` from `updates.source` | `template/.oomm/oomm.sh:1172-1185`, `template/.oomm/lib.sh:170` | `upgrade --check` prints a notice when a newer release exists (`lib.sh:189-196`); the daily CI report includes it (`template/.oomm/ci/oomm-due.sh:10`) |
 | 17 | Release workflow on `v*` tags: version and changelog checks | `.github/workflows/release.yml:5-7`, `:19-25` | |
 | 18 | Run every suite with shellcheck required | `.github/workflows/release.yml:26-29` | |
 | 19 | Build archive with `git archive` and its `SHA256SUMS`; attest provenance | `.github/workflows/release.yml:33-41` | Permissions `id-token`, `attestations` (`:9-12`) |
