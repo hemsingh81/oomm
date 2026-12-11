@@ -19,13 +19,14 @@ review the diff and commit it. A release that needs you to do something says so 
     `find -exec` or `/usr/bin/env`, and `env -S`, `-S'…'`, `-iS` or `--split-string`), and a heredoc fed to a shell (`bash <<EOF`): their commands
     are read. A pipe into a shell and a script file stay programs.
   - Targets made when the command runs (`f=docs/work/F-1/work.md; echo x >> "$f"`, `> "$OUT"`, `xargs rm`).
-  - `nohup`, and wrappers with options (`nice -n 5`, `timeout 5`, `sudo -u x`, `sudo --user x`, `env -i`,
+  - `nohup`, and wrappers with options (`nice -n 5`, `timeout 5`, `sudo -u x`, `sudo --user x`, `sudo -nu x`, `env -iu X`, `timeout -vs KILL 5`, `env -i`,
     `command -p`, `time -p`, `stdbuf -oL`, `exec -a`), also named by a path (`/usr/bin/env`), which hid the
     command after them in every phase; GNU `time -o <file>` writes its file (`-f FORMAT` is a value).
 
   Values the guard can work out are used, so these are no longer blocked by mistake: `tmp=$(mktemp); … >
   "$tmp"`, `> "$(mktemp)"`, `> "$TMPDIR/x"`, `> "$PWD/docs/n.md"`, `> "docs/log-$(date +%F).md"`, `for f in
-  docs/*.md; do sed -i '' … "$f"; done` (each word judged on its own, up to 64 copies in all), a quoted variable set
+  docs/*.md; do sed -i '' … "$f"; done` (each word judged on its own, up to 64 copies in all; past that, as a name made
+  when the command runs), a quoted variable set
   earlier in the command (where it is surely set: not after `&&` or `||`, inside `( )`, a function, `if` or a
   loop, or as `f=x cmd`),
   and a name after a
@@ -41,7 +42,7 @@ review the diff and commit it. A release that needs you to do something says so 
     `BUILD_DIR` not set in the command), unless it is a `mktemp -d` folder.
   - A shell `-c` string the guard can't read (`bash -c "$CMD"`, `$'…'` with escapes, more than three nested
     shells): write the commands themselves in a quoted string.
-  - A name the guard uses for its own marks (`__SH1__`, `${__CS1__}`, `__ANY__` and the like): use another name.
+  - A raw `\002` control byte, which the guard uses to mark what it works out (as a raw `\001` already is).
 
   Still known issues: links made by other programs, a run-time value that climbs out of a temp folder with
   `..`, the output of file-listing commands (refused rather than read), pipes into a shell, programs

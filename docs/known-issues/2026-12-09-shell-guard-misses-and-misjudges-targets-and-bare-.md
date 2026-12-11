@@ -56,7 +56,7 @@ numbered item and the issues split off from it (lists below). What's left:
     its last part: refused in every phase when it could be a
     `work.md` or a folder holding work items, otherwise code.
 26. **`xargs`, `nohup` and wrappers with options** (`nice -n 5`, `timeout 5`, `sudo -u x`, `env -i`,
-    `command -p`, `time -p`, `stdbuf -oL`, `exec -a`, and long options with a value such as `sudo --user
+    `command -p`, `time -p`, `stdbuf -oL`, `exec -a`, bundles such as `env -iu X` or `sudo -nu root`, and long options with a value such as `sudo --user
     root` or `timeout --signal KILL 5`), also named by a path (`/usr/bin/env`, `/usr/bin/xargs`) or spelled
     `\nohup`, no longer hide the command after them. `env -S'…'`, `-iS` and `--split-string` strings are read.
 27. **Over 1,000 paths** (a big patch, a stash, a `find`): exempt paths and untracked ignored ones no longer
