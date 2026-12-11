@@ -52,10 +52,12 @@ uses a gawk reserved name. Full suite: e2e 900/0.
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R3-B1 | blocking | per-word `for` loop copies are capped per simple command, not per command (VAR_AWK `copies :1320-1328`): a 2,360-character loop with 90 segments takes 35 s, past the hook's 30 s timeout, so a `work.md` write after it goes through | |
-| R3-S1 | should-fix | the command-word pass skips `__SH<n>__`/`__SPL<n>__` (`:619`), so a user-typed `__SH1__` (or an alias of that name) escapes the "unknown command is a cd" rule | |
-| R3-S2 | should-fix | `env` with bundled flags before `-S` (`env -iS '…'`, `env -vS'…'`) isn't read (`PREP_AWK :216-217`) | |
-| R3-S3 | should-fix | `find … -exec rsync … {}` sets `rmd` but `one_part` has no `rsync` case, so nothing is judged; the CHANGELOG and R2-B1 outcome claim it | |
-| R3-N1 | nit | function bodies are taken as definite assignments, and `time f=…` isn't counted | |
-| R3-N2 | nit | loop copies keep the segment's leading keyword (`do echo …; do echo …`) | |
-| R3-N3 | nit | drift lists the closed `2026-12-09-…relative-paths…` issue (noted for release) | |
+| R3-B1 | blocking | per-word `for` loop copies are capped per simple command, not per command (VAR_AWK `copies :1320-1328`): a 2,360-character loop with 90 segments takes 35 s, past the hook's 30 s timeout, so a `work.md` write after it goes through |  Fixed: one budget of 64 copies per command, then the brace list; 90 segments now 3.5 s |
+| R3-S1 | should-fix | the command-word pass skips `__SH<n>__`/`__SPL<n>__` (`:619`), so a user-typed `__SH1__` (or an alias of that name) escapes the "unknown command is a cd" rule |  Fixed: a command typing any guard marker name is refused in every phase (also closed `${__CS1__}` posing as a temp path) |
+| R3-S2 | should-fix | `env` with bundled flags before `-S` (`env -iS '…'`, `env -vS'…'`) isn't read (`PREP_AWK :216-217`) |  Fixed |
+| R3-S3 | should-fix | `find … -exec rsync … {}` sets `rmd` but `one_part` has no `rsync` case, so nothing is judged; the CHANGELOG and R2-B1 outcome claim it |  rsync dropped and listed as a residual |
+| R3-N1 | nit | function bodies are taken as definite assignments, and `time f=…` isn't counted |  Fixed |
+| R3-N2 | nit | loop copies keep the segment's leading keyword (`do echo …; do echo …`) |  Fixed |
+| R3-N3 | nit | drift lists the closed `2026-12-09-…relative-paths…` issue (noted for release) |  Noted for release |
+
+CI on 0361878 (round 2 code) passed on Ubuntu (gawk, shellcheck 0.11) and macOS. Fixes in c503556 (tests failed first on a0cc111), e19afb6 (guard), 447d021 (docs): e2e 908/0, full suite passes on /bin/bash 3.2.
