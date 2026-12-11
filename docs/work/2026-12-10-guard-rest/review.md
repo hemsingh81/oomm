@@ -36,3 +36,13 @@ and each is now refused or allowed as it should be. Full suite: e2e 606/0. Timin
 | R2-S2 | should-fix | `lib.sh` line references in the living pages are off by 1–4 after the round 1 fixes |  Fixed: references regenerated from the function lines |
 
 Fixes in 999a996, tests first (9 new cases failed before): e2e 617/0, full suite passes on /bin/bash 3.2.
+
+## Round 3: changes required
+The `reviewer` subagent reviewed a36bede on 2026-12-11. R2-B1, R2-S1 and R2-S2 are fixed, and probing the new arithmetic
+context found no wrong blocks. Full suite: e2e 617/0.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R3-B1 | blocking | `$((` is always read as arithmetic, but bash and zsh run `$((…) )` as a command substitution around a subshell: `x=$((eval "…work.md") )` is allowed at implement (`guard-bash.sh:242`) | |
+| R3-B2 | blocking | `close_of` (`guard-bash.sh:193-202`) counts parentheses inside quotes, so a quoted `))` makes nested subshells look like arithmetic: `((eval "… #))") )` | |
+| R3-N1 | nit | `>` inside arithmetic is read as a redirect (`if (( x > 2 )); then …` is blocked when code is; also on `main`) | |
