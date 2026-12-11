@@ -24,3 +24,13 @@ The independent `reviewer` subagent reviewed 17dc934 against `main` on 2026-12-1
 `test-strategy.md` should come from QA.
 
 Fixes in 59d14fa, tests first (30 new cases failed before): e2e 606/0, full suite passes on /bin/bash 3.2.
+
+## Round 2: changes required
+The `reviewer` subagent ran on 2026-12-11 against the round 1 fixes. It probed every round 1 finding again,
+and each is now refused or allowed as it should be. Full suite: e2e 606/0. Timings are unchanged.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R2-B1 | blocking | An `eval` or a run-time command name inside `$((…))` or `((…))` is never read, because the arithmetic skip (`guard-bash.sh:241`, `:252`) hides the `$( )` and backticks inside it: `(( $(eval "…work.md") ))` is allowed at implement | |
+| R2-S1 | should-fix | Checkout/restore after a `cd` is refused whenever any `work.md` differs from the source, even when committed (`cd src && git checkout HEAD~1 -- a.js`, `cd web && git checkout main -- package.json`) | |
+| R2-S2 | should-fix | `lib.sh` line references in the living pages are off by 1–4 after the round 1 fixes | |
