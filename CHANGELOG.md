@@ -11,12 +11,12 @@ review the diff and commit it. A release that needs you to do something says so 
     `<( )` and `>( )` are read as commands, quoted or not.
   - `<<` inside arithmetic (`$((1<<x))`), quotes, a here-string or a comment, which hid the lines after it.
   - `find -delete`, `-exec`, `-execdir`, `-ok` and `-fprint`: judged by the files `find` could match (tests
-    after the action don't narrow it; `-exec` of `rm -r`, `rmdir`, `mv`, `git mv`, `cp -R`, `ln` or `rsync`
-    judges the folders it matches too), so
+    after the action don't narrow it; `-exec` of `rm -r`, `rmdir`, `mv`, `git mv`, `cp -R` or `ln` judges
+    the folders it matches too), so
     `find . -name '*.pyc' -delete` stays allowed when only ignored files match.
   - `git stash` (push, `save`, `-u`, `-a`): judged by the files it rewrites or removes, like `git checkout`.
   - `bash -c '…'` and `sh -c '…'` (also `"bash" -c`, `bash -c -- '…'`, `bash --rcfile X -c`, after `xargs`,
-    `find -exec` or `/usr/bin/env`, and `env -S`, `-S'…'` or `--split-string`), and a heredoc fed to a shell (`bash <<EOF`): their commands
+    `find -exec` or `/usr/bin/env`, and `env -S`, `-S'…'`, `-iS` or `--split-string`), and a heredoc fed to a shell (`bash <<EOF`): their commands
     are read. A pipe into a shell and a script file stay programs.
   - Targets made when the command runs (`f=docs/work/F-1/work.md; echo x >> "$f"`, `> "$OUT"`, `xargs rm`).
   - `nohup`, and wrappers with options (`nice -n 5`, `timeout 5`, `sudo -u x`, `sudo --user x`, `env -i`,
@@ -25,8 +25,9 @@ review the diff and commit it. A release that needs you to do something says so 
 
   Values the guard can work out are used, so these are no longer blocked by mistake: `tmp=$(mktemp); … >
   "$tmp"`, `> "$(mktemp)"`, `> "$TMPDIR/x"`, `> "$PWD/docs/n.md"`, `> "docs/log-$(date +%F).md"`, `for f in
-  docs/*.md; do sed -i '' … "$f"; done` (each word judged on its own), a quoted variable set earlier in the
-  command (where it is surely set: not after `&&` or `||`, inside `( )`, `if` or a loop, or as `f=x cmd`),
+  docs/*.md; do sed -i '' … "$f"; done` (each word judged on its own, up to 64 copies in all), a quoted variable set
+  earlier in the command (where it is surely set: not after `&&` or `||`, inside `( )`, a function, `if` or a
+  loop, or as `f=x cmd`),
   and a name after a
   folder outside the repository (`> "/tmp/oomm-$name.log"`). A big patch, stash or `find` (over 1,000
   paths) of `docs/` or ignored files no longer counts as code.
@@ -40,10 +41,11 @@ review the diff and commit it. A release that needs you to do something says so 
     `BUILD_DIR` not set in the command), unless it is a `mktemp -d` folder.
   - A shell `-c` string the guard can't read (`bash -c "$CMD"`, `$'…'` with escapes, more than three nested
     shells): write the commands themselves in a quoted string.
+  - A name the guard uses for its own marks (`__SH1__`, `${__CS1__}`, `__ANY__` and the like): use another name.
 
   Still known issues: links made by other programs, a run-time value that climbs out of a temp folder with
-  `..`, the output of file-listing commands (refused rather than read), pipes into a shell, and programs
-  such as `flock`, `watch` or `parallel` that run a command.
+  `..`, the output of file-listing commands (refused rather than read), pipes into a shell, programs
+  such as `flock`, `watch` or `parallel` that run a command, and `rsync`'s destination.
 - **Fix: Slack and Teams webhook address no longer on the command line.** `oomm.sh notify` used to pass
   the webhook address to `curl` as an argument, where anyone who can list processes on the machine or
   runner could read it. It now goes to `curl` on standard input, as the tracker's token already does.

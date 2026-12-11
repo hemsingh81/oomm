@@ -29,7 +29,7 @@ The `reviewer` subagent reviewed 76f188d on 2026-12-12. Every round 1 finding re
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R2-B1 | blocking | `find … -exec mv {} …` (and `git mv`) of a matched folder moves an item folder or `docs/work` in every phase (`find_targets` action loop `:946-950`; only `rm -r`/`rmdir` list folders) |  Fixed: `mv`, `git mv`, `ln`, `rsync`, `rmdir`, `cp -r/-R/-a` list matched folders |
+| R2-B1 | blocking | `find … -exec mv {} …` (and `git mv`) of a matched folder moves an item folder or `docs/work` in every phase (`find_targets` action loop `:946-950`; only `rm -r`/`rmdir` list folders) |  Fixed: `mv`, `git mv`, `ln`, `rmdir`, `cp -r/-R/-a` list matched folders (`rsync` dropped in round 3, R3-S3) |
 | R2-S1 | should-fix | regression from S5: `xargs --eof` and `--max-lines` take an optional value only with `=`, so `ls \| xargs --eof rm -rf` is allowed (WRAP_AWK `:80`, one_part `:1411`) |  Fixed |
 | R2-S2 | should-fix | `env -S'…'`, `-S"…"`, `--split-string=…` and `--split-string …` aren't read (`PREP_AWK :213`) |  Fixed |
 | R2-S3 | should-fix | GNU `time -f FORMAT` / `--format FORMAT` hides the command (also on `main`) |  Fixed |
