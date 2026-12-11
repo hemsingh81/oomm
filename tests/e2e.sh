@@ -460,6 +460,10 @@ for c in 'ls | xargs --eof rm -rf' 'ls | xargs --max-lines rm -rf' "env -S'rm sr
   t "bash: $c blocked" 2 "$(gbash "$c")"
 done
 t "bash: for f in <two docs files>; > \"\$f\" allowed" 0 "$(gbash 'for f in docs/n.md docs/sub/n.md; do echo x > "$f"; done')"
+# review round 3
+t "bash: a typed __SH1__ marker before a write blocked" 2 "$(gbash '__SH1__; echo x > docs/n.md')"
+t "bash: env -iS '…' blocked" 2 "$(gbash "env -iS 'rm src/a.js'")"
+t "bash: env -vS'…' blocked" 2 "$(gbash "env -vS'rm src/a.js'")"
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
@@ -891,6 +895,15 @@ t "bash: bash -c '… \"\$f\"' before f=… refused" 2 "$(gbash "bash -c 'echo x
 t "bash: f=…; \"\$(… >> \$f)\" allowed" 0 "$(gbash 'f=docs/n.md; echo "$(echo x >> $f)"')"
 t "bash: f=…; bash -c \"… \$f\" allowed" 0 "$(gbash 'f=docs/n.md; bash -c "echo x >> $f"')"
 t "bash: for f in <notes> <work.md>; >> \"\$f\" refused" 2 "$(gbash 'for f in docs/work/F-1/notes.md docs/work/F-1/work.md; do echo x >> "$f"; done')"
+# review round 3
+t "bash: a typed \${__CS1__} marker refused" 2 "$(gbash 't=$(mktemp); echo x >> ${__CS1__}docs/work/F-1/work.md')"
+t "bash: g() { f=…; }; >> \"\$f\" refused" 2 "$(gbash 'g() { f=docs/n.md; }; echo x >> "$f"')"
+t "bash: time f=…work.md; >> \"\$f\" refused" 2 "$(gbash 'f=docs/n.md; time f=docs/work/F-1/work.md; echo x >> "$f"')"
+c='for f in'; for i in $(seq 1 64); do c+=" w$i"; done; c+='; do'
+for j in $(seq 1 100); do c+=" echo x > src/\$f-$j.js;"; done
+c+=' done; echo x >> docs/work/F-1/work.md'; s0=$SECONDS; r=$(gbash "$c")
+t "bash: a 64-word loop over 100 writes, then a work.md write, refused" 2 "$r"
+t "bash: a 64-word loop over 100 writes judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
 ln -s work/F-1/work.md docs/l.md
 t "bash: git apply of 1,000 docs files and a link to work.md refused" 2 "$(gbash "git apply $W/big-link.patch")"
 rm docs/l.md
