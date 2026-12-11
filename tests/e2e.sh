@@ -4,11 +4,12 @@
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 R=$W/repo; new_repo "$R"; cd "$R" || exit 1
-mkdir -p src tests; echo x > src/a.js; echo t > tests/a.test.js; printf 'dist/\n' > .gitignore
+mkdir -p src tests build; echo x > src/a.js; echo t > tests/a.test.js; printf 'dist/\n*.log\nbuild/\n' > .gitignore
+echo k > src/keep.log; echo k > build/keep.js   # tracked files that match an ignore rule (committed with -f)
 cat > package.json <<'EOF'
 { "name": "invoicer", "scripts": { "test": "jest", "lint": "eslint .", "build": "tsc -p ." } }
 EOF
-git add -A; git commit -qm init
+git add -A; git add -f src/keep.log build/keep.js; git commit -qm init
 export CLAUDE_PROJECT_DIR="$R"; H=.oomm/hooks
 O() { $B .oomm/oomm.sh "$@"; }
 guard() { echo "{\"tool_input\":{\"file_path\":\"$R/$1\"}}" | $B $H/guard-edit.sh >/dev/null 2>&1; echo $?; }
@@ -193,6 +194,115 @@ RU=$(printf '%s' "$R" | tr '[:lower:]' '[:upper:]')
 if [ "$R" -ef "$RU" ]; then   # case-insensitive file system (macOS)
   t "bash: the repository path in another case, code blocked" 2 "$(gbash "echo x > $RU/src/a.js")"
 fi
+# ---------- the shell guard: forms it couldn't see or misread (docs/work/2026-12-10-guard-rest)
+# Patches are written at run time with the path in a variable: a literal patch header in this file would be
+# read as a target by the edit hook.
+mkpatch() { printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-x\n+y\n' "$2" "$2" "$2" "$2" > "$1"; }
+mkpatch "$W/docs.patch" docs/n.md; mkpatch "$W/src.patch" src/a.js; p=docs/work/F-1/work.md; mkpatch "$W/wm.patch" "$p"
+printf 'src/a.js\n' > "$W/list.txt"; mkdir -p "$W/e"; printf -- '---\nid: N8\n---\n' > "$W/e/work.md"
+gmsg() { jq -n --arg c "$1" '{tool_input:{command:$c}}' | $B $H/guard-bash.sh 2>&1 | grep -m 1 -c -- "$2"; }
+# eval, and command names made when the command runs: refused in every phase
+t "bash: eval of a cd refused" 2 "$(gbash "eval 'cd docs'; echo x > ../src/a.js")"
+t "bash: eval of a write refused" 2 "$(gbash "eval 'echo x > src/a.js'")"
+t "bash: eval \"\$(ssh-agent -s)\" refused" 2 "$(gbash 'eval "$(ssh-agent -s)"')"
+t "bash: eval's message says to run it without eval" 1 "$(gmsg 'eval "$(ssh-agent -s)"' 'without eval')"
+t "bash: a command name from backticks refused" 2 "$(gbash '`printf c`d docs; echo x > ../src/a.js')"
+t "bash: a command name from \$(…) refused" 2 "$(gbash '$(printf c)d docs; echo x > ../src/a.js')"
+t "bash: a command name from a variable refused" 2 "$(gbash 'x=c; $x"d" docs; echo x > ../src/a.js')"
+t "bash: a command name from \${1} refused" 2 "$(gbash '${1}d docs; echo x > ../src/a.js')"
+t "bash: a command name from \$'…' refused" 2 "$(gbash "\$'\\x63d' docs; echo x > ../src/a.js")"
+t "bash: \$EDITOR refused" 2 "$(gbash '$EDITOR docs/n.md')"
+t "bash: a command name made at run time: its message" 1 "$(gmsg '$EDITOR docs/n.md' 'a command name made when the command runs')"
+# a shell function, alias or sourced file counts as a cd
+t "bash: a function, then ../src blocked" 2 "$(gbash 'oomm_nofn docs && echo x > ../src/a.js')"
+t "bash: . file, then ../src blocked" 2 "$(gbash '. ./env.sh && echo x > ../src/a.js')"
+t "bash: source file, then ../src blocked" 2 "$(gbash 'source ./env.sh && echo x > ../src/a.js')"
+t "bash: a function writing nothing allowed" 0 "$(gbash 'oomm_nofn docs')"
+t "bash: source, then an absolute temp file allowed" 0 "$(gbash 'source .venv/bin/activate && pytest > /tmp/oomm-out.txt')"
+t "bash: a program by a path made at run time allowed" 0 "$(gbash '"$(git rev-parse --show-toplevel)"/scripts/x.sh > /tmp/oomm-o')"
+t "bash: \$HOME/bin/tool allowed" 0 "$(gbash '$HOME/bin/tool > /tmp/oomm-o')"
+t "bash: \$(date) as an argument allowed" 0 "$(gbash 'echo $(date) > docs/n.md')"
+t "bash: an array assignment allowed" 0 "$(gbash 'arr=(a b); echo x > docs/n.md')"
+t "bash: a function definition allowed" 0 "$(gbash 'f() { :; }; echo x > docs/n.md')"
+t "bash: a case statement allowed" 0 "$(gbash 'case $x in a) echo a ;; b) echo b ;; esac > docs/n.md')"
+t "bash: cd; then ../src still blocked" 2 "$(gbash 'cd docs; echo x > ../src/a.js')"
+t "bash: \`echo cd\` still blocked" 2 "$(gbash '`echo cd` docs; echo x > ../src/a.js')"
+# writer commands spelled another way
+t "bash: \\sed -i on code blocked" 2 "$(gbash "\\sed -i '' s/a/b/ src/a.js")"
+t "bash: /usr/bin/sed -i on code blocked" 2 "$(gbash "/usr/bin/sed -i '' s/a/b/ src/a.js")"
+t "bash: s''ed -i on code blocked" 2 "$(gbash "s''ed -i '' s/a/b/ src/a.js")"
+t "bash: \\rm of code blocked" 2 "$(gbash '\rm src/a.js')"
+t "bash: /bin/rm of code blocked" 2 "$(gbash '/bin/rm src/a.js')"
+t "bash: /bin/cp into code blocked" 2 "$(gbash '/bin/cp /tmp/x src/a.js')"
+# git's global options before the subcommand
+t "bash: git -C . checkout -- src blocked" 2 "$(gbash 'git -C . checkout -- src')"
+t "bash: git -c k=v restore src blocked" 2 "$(gbash 'git -c core.x=y restore src')"
+t "bash: git --no-pager checkout -- src blocked" 2 "$(gbash 'git --no-pager checkout -- src')"
+t "bash: git -C docs checkout -- . allowed (docs)" 0 "$(gbash 'git -C docs checkout -- .')"
+# links made earlier in the same command
+t "bash: a symlink made, then written through, blocked" 2 "$(gbash "ln -s $R $W/l9 && echo x > $W/l9/src/a.js")"
+t "bash: a symlink in docs, then written through, blocked" 2 "$(gbash 'ln -s ../src docs/l9 && echo x > docs/l9/a.js')"
+t "bash: a symlinked folder made, then copied into, blocked" 2 "$(gbash "ln -s $R/src $W/l9d && cp /tmp/x $W/l9d/")"
+t "bash: a write through a link made in the command: its message" 1 "$(gmsg "ln -s $R/src $W/l9d && cp /tmp/x $W/l9d/" 'written through a link this command makes')"
+t "bash: a hard link to code, then written, blocked" 2 "$(gbash "ln $R/src/a.js $W/h9 && echo x >> $W/h9")"
+t "bash: a hard link to code blocked" 2 "$(gbash "ln $R/src/a.js $W/h9")"
+t "bash: a folder made, then a temp file in it allowed" 0 "$(gbash "mkdir -p $W/o && echo x > $W/o/log")"
+t "bash: a symlink to docs, then read, allowed" 0 "$(gbash "ln -s $R/docs $W/d && ls $W/d")"
+t "bash: a symlink between temp files allowed" 0 "$(gbash "ln -s $W/a $W/b")"
+t "bash: a copy, then an append to it, allowed" 0 "$(gbash 'cp docs/sub/n.md docs/b.md && echo x >> docs/b.md')"
+# git rm, mv, clean, reset; patches
+t "bash: git rm of code blocked" 2 "$(gbash 'git rm src/a.js')"
+t "bash: git rm -q -- of code blocked" 2 "$(gbash 'git rm -q -- src/a.js')"
+t "bash: git rm --cached allowed" 0 "$(gbash 'git rm --cached src/a.js')"
+t "bash: git rm -n allowed" 0 "$(gbash 'git rm -n src/a.js')"
+t "bash: git mv of code blocked" 2 "$(gbash 'git mv src/a.js src/b.js')"
+t "bash: git mv of docs allowed" 0 "$(gbash 'git mv docs/a.md docs/b.md')"
+t "bash: git clean -fd blocked" 2 "$(gbash 'git clean -fd')"
+t "bash: git clean -fdx blocked" 2 "$(gbash 'git clean -fdx')"
+t "bash: git clean -f src blocked" 2 "$(gbash 'git clean -f src')"
+t "bash: git clean -n allowed" 0 "$(gbash 'git clean -n')"
+t "bash: git clean -fdn allowed" 0 "$(gbash 'git clean -fdn')"
+t "bash: git clean -fd docs allowed" 0 "$(gbash 'git clean -fd docs')"
+t "bash: git reset --hard blocked" 2 "$(gbash 'git reset --hard')"
+t "bash: git reset --hard HEAD~1 blocked" 2 "$(gbash 'git reset --hard HEAD~1')"
+t "bash: git reset --merge HEAD~1 blocked" 2 "$(gbash 'git reset --merge HEAD~1')"
+t "bash: git reset --soft HEAD~1 allowed" 0 "$(gbash 'git reset --soft HEAD~1')"
+t "bash: git reset HEAD~1 allowed" 0 "$(gbash 'git reset HEAD~1')"
+t "bash: git apply of a docs patch allowed" 0 "$(gbash "git apply $W/docs.patch")"
+t "bash: patch -p1 < a docs patch allowed" 0 "$(gbash "patch -p1 < $W/docs.patch")"
+t "bash: git apply of a code patch blocked" 2 "$(gbash "git apply $W/src.patch")"
+t "bash: git apply of a patch that isn't there: its message" 1 "$(gmsg 'git apply fix.patch' 'reads a patch the guard can')"
+# --pathspec-from-file
+t "bash: git restore --pathspec-from-file= blocked" 2 "$(gbash "git restore --pathspec-from-file=$W/list.txt")"
+t "bash: git restore --pathspec-from-file <file> blocked" 2 "$(gbash "git restore --pathspec-from-file $W/list.txt")"
+# a tracked file that matches an ignore rule is not ignored
+t "bash: a tracked file matching an ignore rule blocked" 2 "$(gbash 'echo x > src/keep.log')"
+t "bash: a tracked file in an ignored folder blocked" 2 "$(gbash 'echo x > build/keep.js')"
+t "bash: an untracked ignored file allowed" 0 "$(gbash 'echo x > src/new.log')"
+t "bash: an untracked file in an ignored folder allowed" 0 "$(gbash 'echo x > build/new.js')"
+t "bash: rm -rf of an untracked ignored folder allowed" 0 "$(gbash 'rm -rf build/new')"
+t "bash: rm -rf of an ignored folder holding a tracked file blocked" 2 "$(gbash 'rm -rf build')"
+# a new work.md spelled with a letter the file system folds (APFS: KELVIN SIGN is k, LONG S is s)
+K=$(printf '\342\204\252')
+if [ -d "docs/wor$K" ]; then
+  t "bash: a new wor<KELVIN>.md in a new item folder refused" 2 "$(gbash "mkdir docs/work/N8; echo x > docs/work/N8/wor$K.md")"
+  t "bash: docs/wor<KELVIN>/<new id>/work.md refused" 2 "$(gbash "echo x > docs/wor$K/N9/work.md")"
+  t "edit: a new wor<KELVIN>.md refused" 2 "$(guard "docs/work/N8/wor$K.md")"
+  t "edit: docs/wor<KELVIN>/<new id>/work.md refused" 2 "$(guard "docs/wor$K/N9/work.md")"
+else
+  echo "note: case-sensitive file system, Unicode case folding cases skipped"; pass=$((pass + 4))
+fi
+# a raw \001 byte: refused with its own message
+t "bash: a \\001 byte: its own message" 1 "$(gmsg "$(printf "echo '\001' > docs/x.md")" 'control byte')"
+# redirect words aren't operands
+t "bash: sed -i on docs with 2>/dev/null allowed" 0 "$(gbash "sed -i '' s/a/b/ docs/x.md 2>/dev/null")"
+t "bash: sed -i on docs with 2> /dev/null allowed" 0 "$(gbash "sed -i '' s/a/b/ docs/x.md 2> /dev/null")"
+t "bash: cp into docs with 2>/dev/null allowed" 0 "$(gbash 'cp /tmp/x docs/y.md 2>/dev/null')"
+t "bash: rm -f of a doc with 2>/dev/null allowed" 0 "$(gbash 'rm -f docs/y.md 2>/dev/null')"
+t "bash: touch of a doc with 2>/dev/null allowed" 0 "$(gbash 'touch docs/y.md 2>/dev/null')"
+t "bash: tee into docs with >/dev/null allowed" 0 "$(gbash 'echo x | tee docs/y.md >/dev/null')"
+t "bash: git checkout -- docs 2>/dev/null allowed" 0 "$(gbash 'git checkout -- docs 2>/dev/null')"
+t "bash: sed -i on code with 2>/dev/null still blocked" 2 "$(gbash "sed -i '' s/a/b/ src/a.js 2>/dev/null")"
 rm docs/link
 
 # ---------- reserved words and intent
@@ -326,6 +436,126 @@ t "bash: cd, then WORK.md refused" 2 "$(gbash 'cd docs/work/F-1 && echo x >> WOR
 t "bash: cd, then w* refused" 2 "$(gbash 'cd docs/work/F-1 && echo x >> w*')"
 t "bash: a glob matching other docs allowed" 0 "$(gbash "sed -i '' 's/a/b/' docs/work/F-1/req*.md")"
 t "bash: a glob matching nothing allowed" 0 "$(gbash 'echo x >> docs/work/F-1/notes.m*')"
+# ---------- the shell guard at implement: forms it couldn't see or misread (docs/work/2026-12-10-guard-rest)
+git add -A; git commit -qm 'f1 records'
+t "bash: eval appending to work.md refused" 2 "$(gbash "eval 'echo x >> docs/work/F-1/work.md'")"
+t "bash: \$(…)d into the item, then work.md refused" 2 "$(gbash '$(printf c)d docs/work/F-1 && echo x >> work.md')"
+t "bash: a function into the item, then work.md refused" 2 "$(gbash 'oomm_nofn docs/work/F-1 && echo x >> work.md')"
+t "bash: . file, then a relative code write allowed once code may change" 0 "$(gbash '. ./env.sh && echo y > ../src/a.js')"
+t "bash: \\sed -i on work.md refused" 2 "$(gbash "\\sed -i '' s/a/b/ docs/work/F-1/work.md")"
+t "bash: \\rm -rf of an item refused" 2 "$(gbash '\rm -rf docs/work/F-1')"
+t "bash: /bin/rm -rf of an item refused" 2 "$(gbash '/bin/rm -rf docs/work/F-1')"
+# links and folders made earlier in the same command
+t "bash: a symlink to an item, then work.md through it, refused" 2 "$(gbash "ln -s $R/docs/work/F-1 $W/l9b && echo x >> $W/l9b/work.md")"
+t "bash: a hard link to work.md refused" 2 "$(gbash "ln docs/work/F-1/work.md $W/h9c")"
+t "bash: a hard link to work.md, then written, refused" 2 "$(gbash "ln $R/docs/work/F-1/work.md $W/h9b && echo x >> $W/h9b")"
+t "bash: a folder made, then a work.md copied into it, refused" 2 "$(gbash "mkdir -p docs/work/N8 && cp $W/e/work.md docs/work/N8")"
+t "bash: a hard link to code allowed once code may change" 0 "$(gbash "ln src/a.js $W/h9d")"
+# folders after a cd: ., .., docs, work or an item id
+t "bash: cd docs/work, then rm -rf of an item refused" 2 "$(gbash 'cd docs/work && rm -rf F-1')"
+t "bash: cd docs/work, then mv of a folder holding a work.md refused" 2 "$(gbash "cd docs/work && mv $W/e G-9")"
+t "bash: cd into an item, then cp -R into . refused" 2 "$(gbash "cd docs/work/F-1 && cp -R $W/e/. .")"
+t "bash: cd into an item, then rm -rf ../<item> refused" 2 "$(gbash 'cd docs/work/F-1 && rm -rf ../F-1')"
+t "bash: cd docs, then rm -rf work refused" 2 "$(gbash 'cd docs && rm -rf work')"
+t "bash: a folder after a cd: its message" 1 "$(gmsg 'cd docs && rm -rf work' 'after a cd: it could be a work item')"
+t "bash: cd build, then rm -rf out allowed" 0 "$(gbash 'cd build && rm -rf out')"
+t "bash: a function, then rm -rf of an item refused" 2 "$(gbash 'oomm_nofn docs/work && rm -rf F-1')"
+# git rm, mv, clean, reset, apply, am, stash; patch
+t "bash: git rm of work.md refused" 2 "$(gbash 'git rm docs/work/F-1/work.md')"
+t "bash: git rm -r -q of an item refused" 2 "$(gbash 'git rm -r -q docs/work/F-1')"
+t "bash: git rm -r docs refused" 2 "$(gbash 'git rm -r docs')"
+t "bash: git rm of an item's other file allowed" 0 "$(gbash 'git rm docs/work/F-1/notes.md')"
+t "bash: git mv of an item refused" 2 "$(gbash 'git mv docs/work/F-1 docs/work/G-1')"
+t "bash: git mv of code allowed" 0 "$(gbash 'git mv src/a.js src/b.js')"
+t "bash: git apply of a work.md patch refused" 2 "$(gbash "git apply $W/wm.patch")"
+t "bash: patch -p1 < a work.md patch refused" 2 "$(gbash "patch -p1 < $W/wm.patch")"
+t "bash: git am of a work.md patch refused" 2 "$(gbash "git am $W/wm.patch")"
+t "bash: git -C docs apply of a work.md patch refused" 2 "$(gbash "git -C docs apply $W/wm.patch")"
+t "bash: a heredoc patch to work.md refused" 2 "$(gbash "git apply <<'EOF'
+$(cat "$W/wm.patch")
+EOF")"
+t "bash: git apply of a code patch allowed" 0 "$(gbash "git apply $W/src.patch")"
+t "bash: git apply of a docs patch allowed" 0 "$(gbash "git apply $W/docs.patch")"
+t "bash: git apply --check of a work.md patch allowed" 0 "$(gbash "git apply --check $W/wm.patch")"
+t "bash: git apply from a pipe refused" 2 "$(gbash 'git diff HEAD~1 | git apply')"
+t "bash: git apply --stat from a pipe allowed" 0 "$(gbash 'git diff HEAD~1 | git apply --stat')"
+t "bash: git clean -fd with nothing untracked allowed" 0 "$(gbash 'git clean -fd')"
+t "bash: git reset --hard with the records committed allowed" 0 "$(gbash 'git reset --hard')"
+t "bash: git reset --soft HEAD~1 allowed" 0 "$(gbash 'git reset --soft HEAD~1')"
+mkdir -p docs/work/N1; echo x > docs/work/N1/work.md
+t "bash: git clean -fd with an untracked item refused" 2 "$(gbash 'git clean -fd')"
+t "bash: git clean -fd docs with an untracked item refused" 2 "$(gbash 'git clean -fd docs')"
+t "bash: git clean of an untracked item: its message" 1 "$(gmsg 'git clean -fd' 'git clean would remove docs/work/N1/work.md')"
+rm -rf docs/work/N1
+printf '\n' >> docs/work/F-1/work.md
+t "bash: git reset --hard with an uncommitted work.md refused" 2 "$(gbash 'git reset --hard')"
+t "bash: git restore --pathspec-from-file with an uncommitted work.md refused" 2 "$(gbash "git restore --pathspec-from-file=$W/list.txt")"
+t "bash: git restore . with an uncommitted work.md still refused" 2 "$(gbash 'git restore .')"
+git stash -q
+t "bash: git stash pop of a work.md change refused" 2 "$(gbash 'git stash pop')"
+t "bash: git stash apply stash@{0} of a work.md change refused" 2 "$(gbash 'git stash apply stash@{0}')"
+git stash pop -q; git checkout -q -- docs/work/F-1/work.md
+# zsh glob syntax
+t "bash: work.md(.) still refused" 2 "$(gbash 'echo x >> docs/work/F-1/work.md(.)')"
+t "bash: (#i)WORK.md still refused" 2 "$(gbash "sed -i '' s/a/b/ docs/work/F-1/(#i)WORK.md")"
+t "bash: cp into docs/work/(F-1)/ refused" 2 "$(gbash "cp $W/e/work.md docs/work/(F-1)/")"
+t "bash: cp into docs/work/(F-1|x)/ refused" 2 "$(gbash "cp $W/e/work.md docs/work/(F-1|x)/")"
+t "bash: rm -rf docs/work/(F-1|x) still refused" 2 "$(gbash 'rm -rf docs/work/(F-1|x)')"
+t "bash: w(o)rk.md refused" 2 "$(gbash 'echo x >> docs/work/F-1/w(o)rk.md')"
+t "bash: @(work).md refused" 2 "$(gbash 'echo x >> docs/work/F-1/@(work).md')"
+t "bash: wor#k.md refused" 2 "$(gbash 'echo x >> docs/work/F-1/wor#k.md')"
+t "bash: ^plan.md refused" 2 "$(gbash 'echo x >> docs/work/F-1/^plan.md')"
+t "bash: work.md~x refused" 2 "$(gbash 'echo x >> docs/work/F-1/work.md~x')"
+t "bash: w*~x refused" 2 "$(gbash 'echo x >> docs/work/F-1/w*~x')"
+t "bash: rm -rf docs/work/F-<-> refused" 2 "$(gbash 'rm -rf docs/work/F-<->')"
+t "bash: rm -rf docs/work/<-> refused" 2 "$(gbash 'rm -rf docs/work/<->')"
+t "bash: docs/work/F-<->/work.md refused" 2 "$(gbash 'echo x >> docs/work/F-<->/work.md')"
+t "bash: [w]ork.md still refused" 2 "$(gbash 'echo x >> docs/work/F-1/[w]ork.md')"
+t "bash: rm -rf docs/work/F-? still refused" 2 "$(gbash 'rm -rf docs/work/F-?')"
+t "bash: rm -rf docs/wor? still refused" 2 "$(gbash 'rm -rf docs/wor?')"
+t "bash: a zsh group with a space refused" 2 "$(gbash 'echo x >> docs/work/(F-1 x)/n.md')"
+t "bash: a zsh group the guard can't read: its message" 1 "$(gmsg 'echo x >> docs/work/(F-1 x)/n.md' 'zsh pattern syntax')"
+t "bash: notes.md~ allowed" 0 "$(gbash 'echo x >> docs/work/F-1/notes.md~')"
+t "bash: \$(date) into an item's notes allowed" 0 "$(gbash 'echo $(date) >> docs/work/F-1/notes.md')"
+# a new work.md spelled with a letter the file system folds
+S=$(printf '\305\277')
+if [ -d "docs/wor$K" ] && [ -d "doc$S" ]; then
+  t "bash: a new wor<KELVIN>.md refused once code may change" 2 "$(gbash "mkdir docs/work/N8; echo x > docs/work/N8/wor$K.md")"
+  t "bash: doc<LONG S>/work/<new id>/work.md refused" 2 "$(gbash "echo x > doc$S/work/N9/work.md")"
+  t "bash: an existing wor<KELVIN>.md still refused" 2 "$(gbash "echo x >> docs/work/F-1/wor$K.md")"
+  t "edit: phase: done in an existing wor<KELVIN>.md refused" 2 "$(gedit "$R/docs/work/F-1/wor$K.md" '{"new_string":"phase: done"}')"
+  t "edit: a new work.md still refused" 2 "$(guard docs/work/N8/work.md)"
+else
+  echo "note: case-sensitive file system, Unicode case folding cases skipped"; pass=$((pass + 5))
+fi
+# a raw \001 byte, in every phase
+t "bash: a \\001 byte hiding a link refused" 2 "$(gbash "$(printf 'ln -s docs/work/F-1 "a\001b"; echo x > "a\001b/work.md"')")"
+t "bash: a \\001 byte in text refused" 2 "$(gbash "$(printf "echo 'a\001b' > docs/x.md")")"
+# .. inside a brace list the guard doesn't expand
+c="tee docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}0.md src/{x,../docs/work/F-1/work.md}"
+t "bash: .. in an unexpanded brace list refused" 2 "$(gbash "$c")"
+t "bash: .. in an unexpanded brace list: its message" 1 "$(gmsg "$c" 'a brace list the guard didn')"
+c="tee docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}0.md docs/work/F-1/{x,../F-1/work.md}"
+t "bash: .. in an unexpanded brace list of an item still refused" 2 "$(gbash "$c")"
+# redirect words aren't the destination
+t "bash: cp over work.md with 2>/dev/null refused" 2 "$(gbash "cp $W/e/work.md docs/work/F-1/work.md 2>/dev/null")"
+t "bash: cp over work.md with >/dev/null refused" 2 "$(gbash "cp $W/e/work.md docs/work/F-1/work.md >/dev/null")"
+t "bash: cp over work.md with > /dev/null refused" 2 "$(gbash "cp $W/e/work.md docs/work/F-1/work.md > /dev/null")"
+t "bash: install over work.md with 2>/dev/null refused" 2 "$(gbash "install $W/e/work.md docs/work/F-1/work.md 2>/dev/null")"
+# cost: a large patch and a large untracked tree
+for i in $(seq 1 2000); do printf 'diff --git a/src/g/%s.js b/src/g/%s.js\n--- a/src/g/%s.js\n+++ b/src/g/%s.js\n@@ -1 +1 @@\n-x\n+y\n' "$i" "$i" "$i" "$i"; done > "$W/big.patch"
+s0=$SECONDS; r=$(gbash "git apply $W/big.patch")
+t "bash: a 2,000-file code patch allowed" 0 "$r"
+t "bash: a 2,000-file patch judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+head -n 3000 "$W/big.patch" > "$W/mid.patch"   # 500 files: each path judged
+s0=$SECONDS; r=$(gbash "git apply $W/mid.patch")
+t "bash: a 500-file code patch allowed" 0 "$r"
+t "bash: a 500-file patch judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+mkdir -p src/u; for i in $(seq 1 2000); do : > "src/u/$i.js"; done
+s0=$SECONDS; r=$(gbash 'git clean -fd')
+t "bash: git clean -fd with 2,000 untracked files allowed" 0 "$r"
+t "bash: git clean -fd with 2,000 untracked files judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+rm -rf src/u
 ho F-1; t "stop ok" 0 "$(stopc)"
 for d in review security qa release; do touch docs/work/F-1/$d.md; done
 t "advance --to qa" qa "$(O advance F-1 --to qa >/dev/null; ph F-1)"
@@ -371,6 +601,10 @@ t "test tier: a brace list over 64 words naming code refused" 2 "$(gbash "$c")"
 l=a; for i in $(seq 1 70); do l+=",w$i"; done
 c="tee docs/{$l}.md"
 t "test tier: a brace list over 64 words of docs allowed" 0 "$(gbash "$c")"
+c="tee docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}0.md tests/{../src/a.js,x}"
+t "test tier: .. in an unexpanded brace list refused" 2 "$(gbash "$c")"
+c="tee docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}0.md tests/{x,y}"
+t "test tier: an unexpanded brace list of tests allowed" 0 "$(gbash "$c")"
 # Unicode case folding (APFS): worK.md with K = U+212A KELVIN SIGN is work.md there
 K=$(printf '\342\204\252')
 if [ -e docs/work/Q-1/WORK.md ]; then
