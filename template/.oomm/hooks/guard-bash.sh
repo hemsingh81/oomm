@@ -574,7 +574,7 @@ case "$raw" in *'$'* | *'`'* | *eval*) ;; *) case "$norm" in *eval*) ;; *) $writ
 # -i or rm: both refused. A name followed by a plain last part ($HOME/bin/tool) runs a program by its path,
 # in a child process: allowed. A shell function, alias or sourced file (source, ., or a name that is no
 # keyword, builtin or program here) may change folder, so it counts as a cd (below).
-CDLIKE=false; CDNAME=""
+CDLIKE=false; CDNAME=""; UNKS=" "   # UNKS: every such name (VAR_AWK: it may set any variable)
 known() {   # known NAME -> 0 if NAME is a keyword, a builtin or a program, or a zsh builtin that doesn't change folder
   case "$1" in
     if | then | else | elif | fi | case | esac | for | select | while | until | do | done | in | function | time | coproc | '{' | '}' | '!' | '[[' | ']]') return 0 ;;
@@ -591,7 +591,7 @@ while IFS=$'\t' read -r kind w; do
     N) case "$w" in
          eval) $ev || pre+="- eval: it runs text the guard can't read, which could change folder or write any file (a work.md too). Run the command itself, without eval."$'\n'; ev=true ;;
          source | .) $CDLIKE || CDNAME=$w; CDLIKE=true ;;
-         *) $CDLIKE || known "$w" || { CDLIKE=true; CDNAME=$w; } ;;
+         *) known "$w" || { UNKS+="$w "; $CDLIKE || CDNAME=$w; CDLIKE=true; } ;;
        esac ;;
   esac
 done < <(printf '%s\n' "$raw" | awk -v RS='\001' "$CLOSE_AWK$WRAP_AWK"'
@@ -1239,10 +1239,13 @@ printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }
 # a region whose token comes after it. A for loop over plain words or globs (for f in docs/*.md a.md) gives its
 # variable those words: a simple command using it is repeated once per word (64 copies at most in the whole
 # command; past that, the words as a brace list). In a loop's body its variable is that loop's words, even
-# when another loop sets it (unless the body sets it too). A name kept is written braced (${HO}), so a
-# value after it can't join onto it. A variable set twice, or also by read, getopts, mapfile, readarray,
-# select or printf -v (after prefixes like IFS= and keywords like while !), stays as written: a name made at
-# run time.
+# when another loop sets it, unless anything in the body may set it too (in any region). A name kept is
+# written braced (${HO}), so a value after it can't join onto it. Whenever the guard can't be sure, the
+# variable stays as written: a name made at run time (refused, never a hole). So: a variable set twice, or
+# also by read, getopts, mapfile, readarray, select or printf -v (after prefixes like IFS=, keywords like
+# while !, builtin or command, and as written \read or "read"); every variable after ., source, eval or a
+# name that may be a function or alias (UNKS, VAR_UNK); and every variable once a nameref is declared
+# (declare, local or typeset -n).
 # shellcheck disable=SC2016  # awk code, not shell
 VAR_AWK='
   function asg(w, pos, def,   nm, v) {
@@ -1275,7 +1278,7 @@ VAR_AWK='
     if (kw || CD > 0) def = 0
     if (WD[k] == "case") { CD++; return }
     if ((WD[k] == "for" || WD[k] == "select") && WD[k + 1] ~ /^[A-Za-z_][A-Za-z0-9_]*$/) {
-      CD++; nm = WD[k + 1]; C[nm]++; AP[nm] = WP[k]; AR[nm] = RG; v = ""; lit = (WD[k] == "for" && WD[k + 2] == "in")
+      CD++; nm = WD[k + 1]; C[nm]++; AP[nm] = WP[k]; AR[nm] = RG; APL[nm] = APL[nm] " " WP[k]; v = ""; lit = (WD[k] == "for" && WD[k + 2] == "in")
       for (x = k + 3; x <= NW; x++) { if (WD[x] == "do") break; if (WD[x] !~ /^[]A-Za-z0-9_.\/@:+=*?[-]+$/) lit = 0; v = v (v == "" ? "" : ",") WD[x] }
       if (!lit || v == "") { C[nm]++; v = "" } else { V[nm] = v; if (index(v, ",")) MW[nm] = 1 }
       # the loop, for the uses in its body (do … done): LN name, LV words, LB where the body starts, LE its done
@@ -1283,8 +1286,17 @@ VAR_AWK='
       return
     }
     for (x = k; x <= NW && WD[x] ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/; x++) ;
+    # the command name as the shell reads it (\read, "read"), after builtin and command (not command -v)
+    for (y = x; y <= NW; y++) { ND[y] = WD[y]; gsub(/[\\"\047]/, "", ND[y]) }
+    while (x < NW && (ND[x] == "builtin" || (ND[x] == "command" && ND[x + 1] !~ /^-[A-Za-z]*[vV]/))) { x++; while (x < NW && ND[x] ~ /^-/) x++ }
+    WD[x] = ND[x]
     pre = (x <= NW && WD[x] !~ /^(export|local|declare|typeset|readonly)$/)   # f=x cmd: only for cmd
-    for (y = k; y < x; y++) asg(WD[y], WP[y], def && !pre)
+    for (y = k; y < x; y++) if (WD[y] ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) asg(WD[y], WP[y], def && !pre)
+    # ., source, eval, or a name that may be a function or alias: it may set any variable, for the commands
+    # after it (ALLP: where it ends)
+    if (WD[x] ~ /^(\.|source|eval)$/ || (WD[x] != "" && index(UNK, " " WD[x] " "))) { NALL++; ALLP[NALL] = st + length(t); return }
+    # a nameref (declare -n, local -n, typeset -n): any name may change, so none is known
+    if (WD[x] ~ /^(declare|local|typeset)$/) for (y = x + 1; y <= NW; y++) if (ND[y] ~ /^-[A-Za-z]*n/) NREF = 1
     if (WD[x] ~ /^(read|getopts|mapfile|readarray|select)$/) { for (x++; x <= NW; x++) if (WD[x] ~ /^[A-Za-z_][A-Za-z0-9_]*$/) { C[WD[x]] += 2; APL[WD[x]] = APL[WD[x]] " " WP[x] }; return }
     if (WD[x] == "printf" && WD[x + 1] == "-v") { C[WD[x + 2]] += 2; APL[WD[x + 2]] = APL[WD[x + 2]] " " WP[x]; return }
     if (WD[x] ~ /^(export|local|declare|typeset|readonly)$/) for (x++; x <= NW; x++) if (WD[x] ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) asg(WD[x], WP[x], def)
@@ -1318,30 +1330,41 @@ VAR_AWK='
     if (TK[r] <= 0 || dep > 20) return -1
     return origin(TK[r], dep + 1)
   }
-  function ok(nm, p,   r, o) {
+  function ok(nm, p,   r, o, i) {
     if (!(nm in R) || substr(s, p - 1, 1) == "\\") return 0
     r = region(p)
-    if (r == AR[nm]) return p > AP[nm]
-    if (AR[nm] != 0) return 0
-    o = origin(p, 0)
-    return o > AP[nm]
+    if (r == AR[nm]) o = p
+    else if (AR[nm] != 0) return 0
+    else o = origin(p, 0)
+    if (o <= AP[nm]) return 0
+    for (i = 1; i <= NALL; i++) if (inside(ALLP[i], AP[nm], o, AR[nm])) return 0   # a ., source or function between
+    return 1
   }
-  # reasg(nm, a, b): nm is set again between a and b
-  function reasg(nm, a, b,   P, i, n) {
-    n = split(APL[nm], P, " ")
-    for (i = 1; i <= n; i++) if (P[i] + 0 > a && P[i] + 0 < b) return 1
+  # inside(x, a, b, ra): x (any region) stands between a and b of region ra; unsure: 1
+  function inside(x, a, b, ra,   o) {
+    if (region(x) == ra) return x > a && x < b
+    if (ra != 0) return 1
+    o = origin(x, 0)
+    return o < 0 || (o > a && o < b)
+  }
+  # reasg(nm, a, b, ra): nm may be set again between a and b of region ra (by any setter, a nested loop, ., a
+  # function), in any region
+  function reasg(nm, a, b, ra,   P, i, k) {
+    k = split(APL[nm], P, " ")
+    for (i = 1; i <= k; i++) if (inside(P[i] + 0, a, b, ra)) return 1
+    for (i = 1; i <= NALL; i++) if (inside(ALLP[i], a, b, ra)) return 1
     return 0
   }
   # valof(nm, p): the value of $nm used at p, or "" (VK: its key; VM: the words of a loop). In the body of a for loop over plain words
   # that sets nm and nothing else sets it in that body: the loop words (the innermost such loop); else the
   # value set once in the command (ok)
   function valof(nm, p,   r, q, k, b) {
-    if (substr(s, p - 1, 1) == "\\") return ""
+    if (substr(s, p - 1, 1) == "\\" || NREF) return ""
     r = region(p); b = 0
     for (k = 1; k <= NL; k++) {
       if (LN[k] != nm || LV[k] == "") continue
       q = (r == LR[k]) ? p : (LR[k] == 0 ? origin(p, 0) : -1)
-      if (q > LB[k] && (LE[k] == 0 || q < LE[k]) && (b == 0 || LB[k] > LB[b]) && !reasg(nm, LB[k], LE[k] ? LE[k] : n + 1)) b = k
+      if (q > LB[k] && (LE[k] == 0 || q < LE[k]) && (b == 0 || LB[k] > LB[b]) && !reasg(nm, LB[k], LE[k] ? LE[k] : n + 1, LR[k])) b = k
     }
     if (b) { VK = nm "_" b; MV[VK] = LV[b]; VM = index(LV[b], ",") > 0; return LV[b] }
     if (ok(nm, p)) { VK = nm; MV[VK] = R[nm]; VM = (nm in MW); return R[nm] }
@@ -1379,7 +1402,7 @@ VAR_AWK='
     for (j = 1; j <= n; j++) { x = t; gsub("\005" nm "\006", A[j], x); r = r (j > 1 ? ";" : "") copies(x) }
     return r
   }
-  { s = $0; n = length(s); NRG = 0; RA[0] = 1; p = 1; BUD = 64
+  { s = $0; n = length(s); NRG = 0; RA[0] = 1; p = 1; BUD = 64; UNK = ENVIRON["VAR_UNK"]
     gsub("\005", "_", s); gsub("\006", "_", s)
     while (p <= n) {   # the marker lines
       e = index(substr(s, p), "\n"); L = e ? e - 1 : n - p + 1; ln = substr(s, p, L)
@@ -1391,7 +1414,7 @@ VAR_AWK='
     }
     RB[NRG] = n
     for (r = 0; r <= NRG; r++) walk(r, 1)
-    for (nm in C) if (C[nm] == 1 && V[nm] != "") R[nm] = V[nm]
+    if (!NREF) for (nm in C) if (C[nm] == 1 && V[nm] != "") R[nm] = V[nm]
     O = ""
     for (r = 0; r <= NRG; r++) {
       walk(r, 2)
@@ -1443,7 +1466,7 @@ resolve_known() {
   $ok_tmp && sx+=(-e "s#\\\$\\{TMPDIR\\}#$tbase#g" -e "s#\\\$TMPDIR([^A-Za-z0-9_]|\$)#$tbase\\1#g")
   $ok_pwd && sx+=(-e "s#\\\$\\{PWD\\}#$PWD#g" -e "s#\\\$PWD([^A-Za-z0-9_]|\$)#$PWD\\1#g")
   re='[A-Za-z0-9_]=|(^|[^A-Za-z0-9_])(for|read|getopts|mapfile|readarray|select|printf)[[:space:]]'
-  [[ $scan =~ $re ]] && scan=$(printf '%s' "$scan" | awk -v RS='\001' "$VAR_AWK")
+  [[ $scan =~ $re ]] && scan=$(printf '%s' "$scan" | VAR_UNK=$UNKS awk -v RS='\001' "$VAR_AWK")
   re='[$][{]?(RANDOM|SECONDS|EPOCH|BASHPID|PPID|UID|EUID|LINENO|TMPDIR|PWD|#)|[$][$!?#-]|[$][{]'"$MK"'__(AR|CS)'
   if [[ $scan =~ $re ]]; then scan=$(printf '%s\n' "$scan" | sed -E "${sx[@]}"); fi
   return 0
@@ -1512,7 +1535,10 @@ list_targets() {
   fi
   # find's \; \( \) (written \; ';' or ";") stay words: the split below would cut the command there
   printf '%s\n' "$scan" | sed -e "s/\\\\;/ ${MK}__SEMI__ /g" -e "s/\\\\(/ ${MK}__LP__ /g" -e "s/\\\\)/ ${MK}__RP__ /g" | tr ';&|()' '\n\n\n\n\n' |
-    while IFS= read -r part; do one_part "$part"; done | grep -vE '^(/dev/|&|$)' | sort -u
+    while IFS= read -r part; do
+      case "$part" in "$MK"__LIFT*__ | "$MK"__SPL*__) continue ;; esac   # the region marks (VAR_AWK)
+      one_part "$part"
+    done | grep -vE '^(/dev/|&|$)' | sort -u
 }
 # one_part PART: the targets of one simple command, emitted (find -exec runs it again for its command; lines
 # written to fd 3 are already emitted)
@@ -1642,7 +1668,9 @@ one_part() {
       [ "$gsub" = mv ] && { verb="mv"; gitmv=true; }
     fi
     # redirections: > file and >> file (not >&2)
-    printf '%s\n' "$part" | grep -oE '[0-9]?>>?[[:space:]]*[^[:space:]&>|;<]+' | sed -E 's/^[0-9]?>>?[[:space:]]*//' | emit_all "" "$after_cd" false
+    case "$part" in *'>'*)
+      printf '%s\n' "$part" | grep -oE '[0-9]?>>?[[:space:]]*[^[:space:]&>|;<]+' | sed -E 's/^[0-9]?>>?[[:space:]]*//' | emit_all "" "$after_cd" false ;;
+    esac
     {
     printf '%s' "$wt"
     case "$verb" in
