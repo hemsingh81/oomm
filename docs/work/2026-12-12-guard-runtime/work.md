@@ -3,7 +3,7 @@ id: 2026-12-12-guard-runtime
 title: Shell guard: run-time targets, bash -c, find -delete, git stash, quoted substitutions, << in arithmetic, nohup/xargs
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-12-guard-runtime
-phase: requirement   # one of the tier's phases, or done
+phase: plan   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -43,8 +43,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Created as a bug; phase requirement.
-- **Next step:** Author writes requirement.md (repro table per issue, on main) and plan.md; then Hem approves the plan.
+- **State:** Phase plan since 2026-12-11. Last: Requirement: 8 items reproduced on main; plan drafted with Q1-Q9.
+- **Next step:** Hem answers plan questions Q1-Q9 (plan.md) and approves the plan.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
