@@ -37,6 +37,9 @@ numbered item and the issues split off from it (lists below). What's left:
   sed -i ''`) isn't read: it is a name made when the command runs, refused in every phase when it could be a
   `work.md`. Use a glob or `find … -exec`, which the guard judges by what they match (Q3 (a); reading it is
   `docs/improvements/2026-12-12-shell-guard-read-the-output-of-file-listing-comman.md`).
+- **Variables set in ways the guard doesn't track**: an array element (`f[0]=docs/n.md`), a nameref
+  (`declare -n f=g`) or a default (`${f:=docs/n.md}`) doesn't mark a variable as set at run time, so a
+  later `"$f"` set once elsewhere in the command could be judged by that other value.
 
 ### Fixed or refused by docs/work/2026-12-12-guard-runtime/
 20. **A redirect inside `"$(…)"`**: command substitutions, quoted or not, are read as commands.
@@ -46,13 +49,15 @@ numbered item and the issues split off from it (lists below). What's left:
 24. **Shell `-c` strings and heredocs fed to a shell** are read as commands; one the guard can't read
     (`bash -c "$CMD"`, `$'…'` with escapes, more than three nested shells) is refused in every phase.
 25. **Targets made when the command runs.** Values the guard can know are worked out (a variable set once
-    in the command, `$TMPDIR`, `$PWD`, `$(pwd)`, `$(mktemp)`, values without `/`, `for` loops over plain
-    words or globs); any other is judged by its last part: refused in every phase when it could be a
+    in the command where it is surely set, for the uses after it, in `$(…)` and `bash -c` strings too,
+    `$TMPDIR`, `$PWD`, `$(pwd)`, `$(mktemp)`, values without `/`, `for` loops over plain
+    words or globs, one word at a time); any other, and a `~` or `$HOME` the guard can't place, is judged by
+    its last part: refused in every phase when it could be a
     `work.md` or a folder holding work items, otherwise code.
 26. **`xargs`, `nohup` and wrappers with options** (`nice -n 5`, `timeout 5`, `sudo -u x`, `env -i`,
     `command -p`, `time -p`, `stdbuf -oL`, `exec -a`, and long options with a value such as `sudo --user
     root` or `timeout --signal KILL 5`), also named by a path (`/usr/bin/env`, `/usr/bin/xargs`) or spelled
-    `\nohup`, no longer hide the command after them.
+    `\nohup`, no longer hide the command after them. `env -S'…'` and `--split-string` strings are read.
 27. **Over 1,000 paths** (a big patch, a stash, a `find`): exempt paths and untracked ignored ones no longer
     count as code.
 

@@ -11,20 +11,23 @@ review the diff and commit it. A release that needs you to do something says so 
     `<( )` and `>( )` are read as commands, quoted or not.
   - `<<` inside arithmetic (`$((1<<x))`), quotes, a here-string or a comment, which hid the lines after it.
   - `find -delete`, `-exec`, `-execdir`, `-ok` and `-fprint`: judged by the files `find` could match (tests
-    after the action don't narrow it; `-exec rm -r` and `rmdir` judge the folders it matches too), so
+    after the action don't narrow it; `-exec` of `rm -r`, `rmdir`, `mv`, `git mv`, `cp -R`, `ln` or `rsync`
+    judges the folders it matches too), so
     `find . -name '*.pyc' -delete` stays allowed when only ignored files match.
   - `git stash` (push, `save`, `-u`, `-a`): judged by the files it rewrites or removes, like `git checkout`.
   - `bash -c '…'` and `sh -c '…'` (also `"bash" -c`, `bash -c -- '…'`, `bash --rcfile X -c`, after `xargs`,
-    `find -exec` or `/usr/bin/env`, and `env -S`), and a heredoc fed to a shell (`bash <<EOF`): their commands
+    `find -exec` or `/usr/bin/env`, and `env -S`, `-S'…'` or `--split-string`), and a heredoc fed to a shell (`bash <<EOF`): their commands
     are read. A pipe into a shell and a script file stay programs.
   - Targets made when the command runs (`f=docs/work/F-1/work.md; echo x >> "$f"`, `> "$OUT"`, `xargs rm`).
   - `nohup`, and wrappers with options (`nice -n 5`, `timeout 5`, `sudo -u x`, `sudo --user x`, `env -i`,
     `command -p`, `time -p`, `stdbuf -oL`, `exec -a`), also named by a path (`/usr/bin/env`), which hid the
-    command after them in every phase; GNU `time -o <file>` writes its file.
+    command after them in every phase; GNU `time -o <file>` writes its file (`-f FORMAT` is a value).
 
   Values the guard can work out are used, so these are no longer blocked by mistake: `tmp=$(mktemp); … >
   "$tmp"`, `> "$(mktemp)"`, `> "$TMPDIR/x"`, `> "$PWD/docs/n.md"`, `> "docs/log-$(date +%F).md"`, `for f in
-  docs/*.md; do sed -i '' … "$f"; done`, a quoted variable set earlier in the command, and a name after a
+  docs/*.md; do sed -i '' … "$f"; done` (each word judged on its own), a quoted variable set earlier in the
+  command (where it is surely set: not after `&&` or `||`, inside `( )`, `if` or a loop, or as `f=x cmd`),
+  and a name after a
   folder outside the repository (`> "/tmp/oomm-$name.log"`). A big patch, stash or `find` (over 1,000
   paths) of `docs/` or ignored files no longer counts as code.
 
