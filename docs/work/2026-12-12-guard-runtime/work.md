@@ -37,6 +37,7 @@ expedite_confirmed_by:
      If it isn't written here or in a document, the rest of the team doesn't know it. -->
 | Date | Decision or context | Who | Source |
 |------|---------------------|-----|--------|
+| 2026-12-11 | Plan questions: Q3 refuse lister output now, judging it by folders recorded as an improvement ("Refuse now (Recommended)"); Q1, Q2, Q4–Q9 the recommended option (a) ("Accept all (Recommended)"). | Hem Singh | chat |
 | 2026-12-11 | Scope: every parseable open shell guard known issue: a redirect inside a double-quoted `$(…)`, `<<` inside arithmetic, `find -delete`/`-exec rm`, `git stash` push, `bash -c`/`sh -c` strings, run-time targets (`$f`, `$(…)`), `nohup rm`/`xargs rm`, and the 1,000-path docs-only wrong block. Links made by other programs and pre-existing hard links stay documented. | Hem Singh | chat: "All parseable ones (Recommended)" |
 | 2026-12-11 | A target the guard can't know until the command runs counts as "could be any file": refused while code is blocked, and refused in every phase when it could reach a `work.md`, with a message saying to write the path literally (same rule as `eval`). | Hem Singh | chat: "Refuse if it could hit records (Recommended)" |
 
