@@ -485,6 +485,9 @@ c='for f in'; for i in $(seq 1 100); do c+=" n$i"; done; c+='; do echo x > docs/
 t "bash: a 100-word loop writing docs/\$f.md allowed" 0 "$(gbash "$c")"
 c='for f in a b c d e f g h i j; do'; for j in 1 2 3 4 5 6 7; do c+=" echo x > docs/\$f/$j.md;"; done; c+=' done'
 t "bash: a 10-word loop with seven docs/\$f/… writes allowed" 0 "$(gbash "$c")"
+# review round 6
+t "bash: f=docs/…; ls; > \"\$f\" allowed" 0 "$(gbash 'f=docs/n.md; ls; echo x > "$f"')"
+t "bash: f=docs/…; git status; > \"\$f\" allowed" 0 "$(gbash 'f=docs/n.md; git status; echo x > "$f"')"
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
@@ -947,6 +950,27 @@ t "bash: patch -p1 < a patch naming a \\002 path (a link to an item) refused" 2 
 t "bash: patch -p1 -i a patch naming a \\002 path refused" 2 "$(gbash "patch -p1 -i $W/raw3.patch")"
 t "bash: git apply of a patch naming a \\002 path refused" 2 "$(gbash "git apply $W/raw3.patch")"
 rm "${mk}__ANY_RT__"
+# review round 6
+W1=docs/work/F-1/work.md
+for c in "for f in a b; do for f in $W1; do :; done; echo x >> \$f; done" \
+  "for f in a b; do for f in $W1 x; do break; done; echo x >> \$f; done" \
+  "for f in a b; do select f in $W1; do break; done; echo x >> \$f; done" \
+  "for f in a b; do select f in $W1; do break; done <<< 1; echo x >> \$f; done" \
+  "for f in a b; do sh -c 'f=$W1; echo x >> \$f'; done" \
+  "for f in a b; do echo \"\$(f=$W1; echo x >> \$f)\"; done" \
+  "for f in a b; do echo \$(f=$W1; echo x >> \$f); done" \
+  "f=docs/n.md; command read f < /tmp/l; echo x >> \$f" "f=docs/n.md; builtin read f < /tmp/l; echo x >> \$f" \
+  "f=docs/n.md; \\read f < /tmp/l; echo x >> \$f" "f=docs/n.md; builtin declare f=$W1; echo x >> \$f" \
+  "f=docs/n.md; command export f=$W1; echo x >> \$f" "f=docs/n.md; \\export f=$W1; echo x >> \$f" \
+  "f=docs/n.md; builtin printf -v f %s $W1; echo x >> \$f" "f=docs/n.md; command mapfile -t f < /tmp/l; echo x >> \$f" \
+  "f=docs/n.md; builtin getopts ab f; echo x >> \$f" "f=docs/n.md; declare -n r=f; r=$W1; echo x >> \$f" \
+  "f=docs/n.md; local -n r=f; r=$W1; echo x >> \$f" "f=docs/n.md; typeset -n r=f; r=$W1; echo x >> \$f" \
+  "f=docs/n.md; declare -gn r=f; r=$W1; echo x >> \$f" \
+  "f=docs/n.md; . /tmp/s.sh; echo x >> \$f" "f=docs/n.md; source /tmp/s.sh; echo x >> \$f" \
+  "f=docs/n.md; myfn; echo x >> \$f" "for f in a b; do . /tmp/s.sh; echo x >> \$f; done"; do
+  t "bash: $c refused" 2 "$(gbash "$c")"
+done
+t "bash: f=…; myfn after the write allowed" 0 "$(gbash 'f=docs/n.md; echo x > "$f"; myfn')"
 ln -s work/F-1/work.md docs/l.md
 t "bash: git apply of 1,000 docs files and a link to work.md refused" 2 "$(gbash "git apply $W/big-link.patch")"
 rm docs/l.md
