@@ -2,11 +2,11 @@
 id: 2026-12-11-shell-guard-inside-arithmetic-is-read-as-a-heredoc
 title: Shell guard: << inside arithmetic is read as a heredoc and hides the next lines
 severity: medium          # critical | high | medium | low
-status: open              # open | workaround | fixed | wont-fix
+status: fixed             # open | workaround | fixed | wont-fix
 owner: Hem Singh <hemsingh81@gmail.com>
 created: 2026-12-11
 found_in: v1.2.8 (also main)
-work_item:                # docs/work/<id>/ once someone picks it up
+work_item: docs/work/2026-12-12-guard-runtime/
 sources: template/.oomm/hooks/guard-bash.sh
 ---
 
@@ -31,3 +31,6 @@ None in the guard. AGENTS.md forbids working around it.
 The heredoc-dropping awk at the top of `template/.oomm/hooks/guard-bash.sh` matches `<<-?word` without excluding
 arithmetic. Fix: skip `<<` inside `$((…))` or a `((…))` command, using the same `arith_at` test. Found during
 review round 4 of `docs/work/2026-12-10-guard-rest/`.
+
+## Fixed
+In `docs/work/2026-12-12-guard-runtime/`: The heredoc pass now walks the command once, tracking quotes, comments, `$( )`, backticks and arithmetic: `<<` starts a heredoc only outside them, and not as part of `<<<`. The quoted (`echo "a<<b"`), here-string (`cat <<<x`) and comment (`# <<x`) forms that hid the next lines the same way are fixed too (Q6 (a)).

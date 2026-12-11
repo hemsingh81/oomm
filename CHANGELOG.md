@@ -5,6 +5,38 @@ review the diff and commit it. A release that needs you to do something says so 
 
 ## Unreleased
 
+- **Fix: the shell guard reads what a command makes when it runs.** These used to get a write past the
+  guard, a `work.md` too:
+  - A redirect inside a quoted command substitution (`echo "$(echo x > src/a.js)"`): `$( )`, backticks,
+    `<( )` and `>( )` are read as commands, quoted or not.
+  - `<<` inside arithmetic (`$((1<<x))`), quotes, a here-string or a comment, which hid the lines after it.
+  - `find -delete`, `-exec`, `-execdir`, `-ok` and `-fprint`: judged by the files `find` could match, so
+    `find . -name '*.pyc' -delete` stays allowed when only ignored files match.
+  - `git stash` (push, `save`, `-u`, `-a`): judged by the files it rewrites or removes, like `git checkout`.
+  - `bash -c '…'` and `sh -c '…'` (also after `xargs` or `find -exec`, and `env -S`), and a heredoc fed to a
+    shell (`bash <<EOF`): their commands are read. A pipe into a shell and a script file stay programs.
+  - Targets made when the command runs (`f=docs/work/F-1/work.md; echo x >> "$f"`, `> "$OUT"`, `xargs rm`).
+  - `nohup`, and wrappers with options (`nice -n 5`, `timeout 5`, `sudo -u x`, `env -i`, `command -p`,
+    `time -p`, `stdbuf -oL`, `exec -a`), which hid the command after them in every phase.
+
+  Values the guard can work out are used, so these are no longer blocked by mistake: `tmp=$(mktemp); … >
+  "$tmp"`, `> "$(mktemp)"`, `> "$TMPDIR/x"`, `> "$PWD/docs/n.md"`, `> "docs/log-$(date +%F).md"`, `for f in
+  docs/*.md; do sed -i '' … "$f"; done`, a quoted variable set earlier in the command, and a name after a
+  folder outside the repository (`> "/tmp/oomm-$name.log"`). A big patch, stash or `find` (over 1,000
+  paths) of `docs/` or ignored files no longer counts as code.
+
+  **New refusals, in every phase,** each with a message saying what to write instead:
+  - A file name made when the command runs that could be a `work.md` (`xargs rm`, `sed -i '' … $(grep -rl
+    …)`, `> "$1"`, `> "$OUT"` with `OUT` not set in the command): write the path out, set the variable to a
+    plain path in the same command, or use a glob or `find … -exec`, which are judged by what they match.
+    Other such names count as code (blocked while code is).
+  - Removing, moving or replacing a folder named when the command runs (`rm -rf "$BUILD_DIR"` with
+    `BUILD_DIR` not set in the command), unless it is a `mktemp -d` folder.
+  - A shell `-c` string the guard can't read (`bash -c "$CMD"`, `$'…'` with escapes, more than three nested
+    shells): write the commands themselves in a quoted string.
+
+  Still known issues: links made by other programs, a run-time value that climbs out of a temp folder with
+  `..`, the output of file-listing commands (refused rather than read), and pipes into a shell.
 - **Fix: Slack and Teams webhook address no longer on the command line.** `oomm.sh notify` used to pass
   the webhook address to `curl` as an argument, where anyone who can list processes on the machine or
   runner could read it. It now goes to `curl` on standard input, as the tracker's token already does.
@@ -40,8 +72,8 @@ review the diff and commit it. A release that needs you to do something says so 
   - `..` or `/` in a brace list past the guard's 64-word budget.
   - After a `cd`, removing, moving or copying a relative `.`, `..`, `docs`, `work` or an item id.
 
-  Still known issues: links made by other programs, targets built at run time, `bash -c`, `find -delete`,
-  `git stash` (push), and the edit hook reading patch text.
+  Still known issues: links made by other programs, and the edit hook reading patch text (targets built
+  at run time, `bash -c`, `find -delete` and `git stash` push are fixed in the entry above).
 - **Tests: no more random `related` failures.** After a commit, git 2.5x may start a repack in the
   background; on a busy machine several overlapped the speed test's 200 commits and deleted objects they
   still needed ("could not parse HEAD"). The test suites now turn git's auto maintenance off. Nothing
