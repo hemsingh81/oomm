@@ -189,17 +189,28 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' '
     if (q != "") out = out q body
     return out
   }
-  # the index of the ) matching the ( at i (or the end)
-  function close_of(s, i,   n, k, dp, c) {
-    n = length(s); dp = 0
+  # the index of the ) matching the ( at i (past the end if none); quoted text and escaped characters do not count
+  function close_of(s, i,   n, k, dp, c, q, e) {
+    n = length(s); dp = 0; q = ""
     for (k = i; k <= n; k++) {
       c = substr(s, k, 1)
+      if (q == "\047") { if (c == "\047") q = ""; continue }
       if (c == "\\") { k++; continue }
+      if (q == "\"") {
+        if (c == "\"") q = ""
+        else if (c == "$" && substr(s, k + 1, 1) == "(") k = close_of(s, k + 1)
+        else if (c == "\140") { e = index(substr(s, k + 1), "\140"); if (e) k += e }   # \140: a backtick
+        continue
+      }
+      if (c == "\047" || c == "\"") { q = c; continue }
       if (c == "(") dp++
       else if (c == ")") { dp--; if (dp == 0) return k }
     }
-    return n
+    return n + 1
   }
+  # $(( at i is arithmetic when the ( after $( closes right before the ) that closes $( (bash and zsh);
+  # else it is $( around a subshell: $((echo hi) )
+  function arith_at(i,   k) { k = close_of(s, i + 1); return k <= n && close_of(s, i + 2) == k - 1 }
   function pop() { d--; W[d] = W[d] substr(s, P0[d + 1], i - P0[d + 1]) }
   function finish(dd,   w, ls, n, base, tail) {
     w = W[dd]; ls = LS[dd]; W[dd] = ""; LS[dd] = 0
@@ -229,7 +240,7 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' '
       if (Q[d] == "\"") {
         W[d] = W[d] c
         if (c == "\"") Q[d] = ""
-        else if (c == "$" && substr(s, i + 1, 1) == "(" && substr(s, i + 2, 1) != "(") { W[d] = W[d] "("; i++; push("$(") }
+        else if (c == "$" && substr(s, i + 1, 1) == "(" && !(substr(s, i + 2, 1) == "(" && arith_at(i))) { W[d] = W[d] "("; i++; push("$(") }
         else if (c == "`") push("`")
         continue
       }
@@ -239,7 +250,7 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' '
         continue
       }
       # arithmetic, $((…)) and ((…)): a context whose words are never command words ($( ) and ` ` in it are)
-      if (c == "$" && substr(s, i + 1, 2) == "((") { W[d] = W[d] "$(("; i += 2; push("(("); continue }
+      if (c == "$" && substr(s, i + 1, 2) == "((" && arith_at(i)) { W[d] = W[d] "$(("; i += 2; push("(("); continue }
       if (T[d] == "((" && c == "(") { AD[d]++; W[d] = W[d] c; continue }
       if (T[d] == "((" && c == ")") {
         if (AD[d] > 0) { AD[d]--; W[d] = W[d] c; continue }
@@ -256,7 +267,7 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' '
         if (W[d] == "") {
           if (substr(s, i + 1, 1) == ")") { i++; EX[d] = 1; continue }   # name (): a function definition
           # ((…)): arithmetic (for ((…)) too), when its )) closes both; ((cd x); y) is two subshells
-          if (substr(s, i + 1, 1) == "(") { k = close_of(s, i); if (substr(s, k - 1, 1) == ")" && close_of(s, i + 1) == k - 1) { EX[d] = 0; W[d] = "(("; i++; push("(("); continue } }
+          if (substr(s, i + 1, 1) == "(") { k = close_of(s, i); if (k <= n && substr(s, k - 1, 1) == ")" && close_of(s, i + 1) == k - 1) { EX[d] = 0; W[d] = "(("; i++; push("(("); continue } }
           if (EX[d]) SUB[d]++
           continue
         }
@@ -489,6 +500,43 @@ patch_out() {
   done | LC_ALL=C awk -v st="$st" "$PATCH_AWK" | cap_paths "${dir:+${dir%/}/}" "$both"
 }
 REDIR='^(<<<|<<-|<<|<>|<&|<|>>|>&|>\||>)(.*)$'   # a redirect operator, and the rest of its word
+# < and > inside arithmetic ($((…)), and ((…)) as a command) are comparisons and shifts, not redirects: they
+# become _ for the target parser below. Only arithmetic holding no $( or backtick (where a real redirect could be)
+# is changed; the rest stays as written (read as redirects, which can only add targets).
+case "$scan" in *'(('*)
+  scan=$(printf '%s\n' "$scan" | awk -v RS='\001' '
+    function close_of(s, i,   n, k, dp, c, q) {
+      n = length(s); dp = 0; q = ""
+      for (k = i; k <= n; k++) {
+        c = substr(s, k, 1)
+        if (q == "\047") { if (c == "\047") q = ""; continue }
+        if (c == "\\") { k++; continue }
+        if (q == "\"") { if (c == "\"") q = ""; continue }
+        if (c == "\047" || c == "\"") { q = c; continue }
+        if (c == "(") dp++
+        else if (c == ")") { dp--; if (dp == 0) return k }
+      }
+      return n + 1
+    }
+    { s = $0; n = length(s); out = ""
+      for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1)
+        if (c == "\\") { out = out c substr(s, i + 1, 1); i++; continue }
+        a = 0
+        if (c == "$" && substr(s, i + 1, 2) == "((") a = i + 1
+        else if (c == "(" && substr(s, i + 1, 1) == "(" && (i == 1 || substr(s, i - 1, 1) ~ /[ \t\n;&|]/)) a = i
+        if (a) {
+          k = close_of(s, a)
+          if (k <= n && close_of(s, a + 1) == k - 1) {
+            t = substr(s, a, k - a + 1)
+            if (!index(t, "$(") && !index(t, "\140")) { gsub(/[<>]/, "_", t); out = out substr(s, i, a - i) t; i = k; continue }
+          }
+        }
+        out = out c
+      }
+      printf "%s", out }')
+  ;;
+esac
 # Spellings of cd: join backslash-newlines, drop backslashes and empty quotes, then look for the word next
 # to anything that isn't part of a name (cd${IFS}x, {cd,x}, ${x:-cd}, cd>/dev/null).
 CD_REAL=false
