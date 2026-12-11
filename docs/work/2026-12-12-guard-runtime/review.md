@@ -91,3 +91,14 @@ and busybox awk. Full suite: e2e 931/0 (the timing test printed 2 s).
 | R5-N1 | nit | the raw `\002` refusal message suggests `printf '\001'` (`:40-41`) |  Fixed |
 
 CI on 3429e5f (round 4 code) passed on Ubuntu and macOS. Fixes in 550c5c7 (tests failed first on e84a85d), d61f876 (guard), df9bbb3 (docs): e2e 939/0, full suite passes on /bin/bash 3.2. The 90-segment worst case is back to 3.5 s (brace list).
+
+## Round 6: changes required
+The `reviewer` subagent reviewed df9bbb3 on 2026-12-12. R5-B1 (the whole class of paths read from files or git
+output), R5-S1 and R5-S2 re-probe as fixed. Timing targets are met (mean of 30–40 interleaved calls): read-only
+commands within −5 to 0 ms; writes within +19 ms, the `$(…)` forms having the least headroom. Full suite: e2e 939/0.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R6-B1 | blocking | per-body loop scoping (`valof :1338-1347`, `reasg :1330-1334`) misses a nested `for`/`select` of the same name and assignments in a `-c` string or lifted `$( )` inside the body, so `for f in a b; do for f in docs/work/F-1/work.md; do :; done; echo x >> $f; done` writes the record at implement | |
+| R6-B2 | blocking | "set once, so known" misses setters behind `command`/`builtin`/`\`, namerefs (`declare -n`), and `.`/`source`/unknown commands, so `f=docs/n.md; command read f < /tmp/l; echo x >> $f` writes the record at implement (predates round 5) | |
+| R6-N1 | nit | the redirect scan forks `printf \| grep \| sed` for every part, marker lines included (`:1645`); guarding it with a `>` test saves about 7 ms on `$(…)` writes | |
