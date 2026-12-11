@@ -14,6 +14,7 @@ removed once released; git history and the work items that name them keep the re
 | [Shell guard: find -delete and find -exec rm are not parsed](2026-12-11-shell-guard-find-delete-and-find-exec-rm-are-not-p.md) | medium | open |  |
 | [Shell guard: bash -c and sh -c strings are not read](2026-12-11-shell-guard-bash-c-and-sh-c-strings-are-not-read.md) | medium | open |  |
 | [Shell guard: a target made when the command runs](2026-12-11-shell-guard-a-target-made-when-the-command-runs.md) | medium | open |  |
+| [Shell guard: a redirect inside a double-quoted command substitution is not read](2026-12-11-shell-guard-a-redirect-inside-a-double-quoted-comm.md) | medium | open |  |
 | [Edit hook reads patch headers in a Write's text as targets](2026-12-11-edit-hook-reads-patch-headers-in-a-write-s-text-as.md) | low | open |  |
 | [Slack and Teams webhook address is passed on the curl command line](2026-12-09-slack-and-teams-webhook-address-is-passed-on-the-c.md) | medium | fixed | docs/work/2026-12-10-webhook-on-stdin/ |
 | [Shell guard resolves relative paths without the command's earlier cd](2026-12-09-shell-guard-resolves-relative-paths-without-the-co.md) | medium | fixed | docs/work/2026-12-09-guard-cd-paths/ |

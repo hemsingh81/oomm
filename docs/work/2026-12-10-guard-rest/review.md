@@ -43,6 +43,8 @@ context found no wrong blocks. Full suite: e2e 617/0.
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R3-B1 | blocking | `$((` is always read as arithmetic, but bash and zsh run `$((…) )` as a command substitution around a subshell: `x=$((eval "…work.md") )` is allowed at implement (`guard-bash.sh:242`) | |
-| R3-B2 | blocking | `close_of` (`guard-bash.sh:193-202`) counts parentheses inside quotes, so a quoted `))` makes nested subshells look like arithmetic: `((eval "… #))") )` | |
-| R3-N1 | nit | `>` inside arithmetic is read as a redirect (`if (( x > 2 )); then …` is blocked when code is; also on `main`) | |
+| R3-B1 | blocking | `$((` is always read as arithmetic, but bash and zsh run `$((…) )` as a command substitution around a subshell: `x=$((eval "…work.md") )` is allowed at implement (`guard-bash.sh:242`) |  Fixed: `arith_at` reads `$((` as arithmetic only when bash does |
+| R3-B2 | blocking | `close_of` (`guard-bash.sh:193-202`) counts parentheses inside quotes, so a quoted `))` makes nested subshells look like arithmetic: `((eval "… #))") )` |  Fixed: `close_of` skips quoted and escaped text |
+| R3-N1 | nit | `>` inside arithmetic is read as a redirect (`if (( x > 2 )); then …` is blocked when code is; also on `main`) |  Fixed: `<`/`>` masked inside plain arithmetic before the redirect parser |
+
+Fixes in 67cfd7a, tests first (7 new cases failed before): e2e 633/0, full suite passes on /bin/bash 3.2. The fix pass also found a pre-existing hole (a redirect inside a double-quoted command substitution, also on `main`), recorded as a known issue.
