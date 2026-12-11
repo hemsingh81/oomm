@@ -33,16 +33,13 @@ input=$(cat)
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
 [ -n "$cmd" ] || exit 0
 git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || exit 0
-# A \001 byte is the parser's record separator below: a command holding one could hide a target.
-case "$cmd" in *$'\001'*)
-  block "Blocked: this command holds a raw \001 control byte, which the guard can't read past. Write it as an escape (printf '\001') instead." ;;
+# A \001 byte is the parser's record separator below: a command holding one could hide a target. A \002 byte
+# (MK) starts every mark the guard makes for itself (MK__ANY__, ${MK__CS1__}, MK__SH1__: docs/work/
+# 2026-12-12-guard-runtime), so no text a command holds can look like one.
+MK=$'\002'
+case "$cmd" in *$'\001'* | *"$MK"*)
+  block "Blocked: this command holds a raw \001 or \002 control byte, which the guard can't read past. Write it as an escape (printf '\001') instead." ;;
 esac
-# The guard marks what it works out with names like __SH1__ and ${__CS1__} (docs/work/2026-12-12-guard-runtime):
-# a command that types one could change a judgement, so it is refused.
-re='__((SH|SPL|LIFT|CS)[0-9]*|ANY|ANY_CD|ANY_RT|AR|FIND|FOLDER_CD|FOLDER_RT|HD|HEREDOC|HERESTR|IN|LP|PATCH|RESTORE_CD|RESTORE_RT|RP|RT|SEMI|TILDE|UNREAD|WORKMD_CD|WORKMD_RT)__'
-if [[ $cmd =~ $re ]]; then
-  block "Blocked: this command holds ${BASH_REMATCH[0]}, a name the guard uses for its own marks, so it can't be checked. Use another name."
-fi
 
 # Awk functions shared by the passes below (their text is spliced into each awk program).
 # close_of(s, i): the index of the ) matching the ( at i (past the end if none); quoted text and escaped
@@ -77,21 +74,31 @@ CLOSE_AWK='
 # caller resets them at each new command.
 # shellcheck disable=SC2016  # awk code, not shell
 WRAP_AWK='
-  function wrap(n, d,   p, b) {
+  # vl(p): the short options of wrapper p that take a value
+  function vl(p) {
+    if (p == "nice") return "n"
+    if (p ~ /timeout$/) return "ks"
+    if (p == "stdbuf") return "ioe"
+    if (p == "sudo") return "ughpCrtUTD"
+    if (p == "doas") return "uC"
+    if (p == "env") return "uPCS"
+    if (p == "exec") return "a"
+    if (p == "time") return "of"
+    return ""
+  }
+  function wrap(n, d,   p, b, i, L) {
     if (WV[d]) { WV[d] = 0; if (XQ[d]) { XR[d] = n; XQ[d] = 0 }; return 1 }
     p = WP[d]
     if (p == "-") return 1
     if (p != "" && p != "nohup" && p != "builtin" && n ~ /^-/) {
       if (n == "--") return 1
       if (n ~ /^--(user|group|signal|kill-after|adjustment|input|output|error|unset|chdir|split-string|format|max-args|max-procs|max-chars|delimiter|arg-file)$/) { WV[d] = 1; return 1 }
-      if (p == "nice" && n == "-n") WV[d] = 1
-      else if (p ~ /timeout$/ && n ~ /^-[ks]$/) WV[d] = 1
-      else if (p == "stdbuf" && n ~ /^-[ioe]$/) WV[d] = 1
-      else if (p == "sudo" && n ~ /^-[ughpCrtUTD]$/) WV[d] = 1
-      else if (p == "doas" && n ~ /^-[uC]$/) WV[d] = 1
-      else if (p == "env" && n ~ /^-[uPCS]$/) WV[d] = 1
-      else if (p == "exec" && n == "-a") WV[d] = 1
-      else if (p == "time" && n ~ /^-[of]$/) WV[d] = 1
+      # a bundle (-iu X, -nu root, -vs KILL): the first letter that takes a value takes the rest of the word,
+      # or the next word when it is last
+      L = vl(p)
+      if (L != "" && n ~ /^-[A-Za-z0-9]+$/) {
+        for (i = 2; i <= length(n); i++) if (index(L, substr(n, i, 1))) { if (i == length(n)) WV[d] = 1; break }
+      }
       else if (p == "command" && n ~ /^-[A-Za-z]*[vV]/) WP[d] = "-"
       else if (p == "xargs") {
         if (n ~ /^-[nLPsdEaI]$/) { WV[d] = 1; if (n == "-I") XQ[d] = 1 }
@@ -192,12 +199,12 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
   function splice(w, dd, hd, quoted,   t, dep, r, k) {
     dep = CDEP[CUR] + 1
     if (hd && quoted) { DEC = w; DOK = 1 } else decode(w, hd)
-    SHTOK = "__SH__"
+    SHTOK = "\002__SH__"
     if (!DOK || dep > 3) { BAD = BAD "\t" (SN[dd] != "" ? SN[dd] : "sh"); return }
     t = DEC
-    if (XA[dd] || FX[dd]) { r = ""; while ((k = index(t, "{}")) > 0) { r = r substr(t, 1, k - 1) "${__IN__}"; t = substr(t, k + 2) }; t = r t }
-    if (XR[dd] != "" && XR[dd] != "{}") { r = ""; while ((k = index(t, XR[dd])) > 0) { r = r substr(t, 1, k - 1) "${__IN__}"; t = substr(t, k + length(XR[dd])) }; t = r t }
-    NCH++; CDEP[NCH] = dep; CSEP[NCH] = n + 1; CSL[NCH] = NL + 1; SHTOK = "__SH" NCH "__"
+    if (XA[dd] || FX[dd]) { r = ""; while ((k = index(t, "{}")) > 0) { r = r substr(t, 1, k - 1) "${\002__IN__}"; t = substr(t, k + 2) }; t = r t }
+    if (XR[dd] != "" && XR[dd] != "{}") { r = ""; while ((k = index(t, XR[dd])) > 0) { r = r substr(t, 1, k - 1) "${\002__IN__}"; t = substr(t, k + length(XR[dd])) }; t = r t }
+    NCH++; CDEP[NCH] = dep; CSEP[NCH] = n + 1; CSL[NCH] = NL + 1; SHTOK = "\002__SH" NCH "__"
     s = s "\n" t; n = length(s); addlines(t)
   }
   # finish(dd): the word that ends here, for the command state of context dd
@@ -249,7 +256,7 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
         if (mode == "bodies") print x
         body = body (nb++ ? "\n" : "") x; k++
       }
-      if (HSH[h] && sh) { splice(body, HDD[h], 1, HQ[h]); if (SHTOK != "__SH__") app(SHTOK "\n") }
+      if (HSH[h] && sh) { splice(body, HDD[h], 1, HQ[h]); if (SHTOK != "\002__SH__") app(SHTOK "\n") }
       if (k < lim) k++
     }
     HN = 0
@@ -279,7 +286,7 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
     i = 0
     while (1) {
       i++
-      if (CUR < NCH && i == CSEP[CUR + 1]) { closeall(); CUR++; app("\n__SPL" CUR "__\n"); continue }
+      if (CUR < NCH && i == CSEP[CUR + 1]) { closeall(); CUR++; app("\n\002__SPL" CUR "__\n"); continue }
       if (i > n) { closeall(); if (i > n) break; i--; continue }
       c = substr(s, i, 1)
       if (Q[d] == "\047") { app(c); if (c == "\047") Q[d] = ""; continue }
@@ -382,7 +389,7 @@ MASK_AWK=$CLOSE_AWK'
     return "\047_Q_\047"
   }
   function rt_tail(b,   k, r) {
-    if (b ~ /\$\{[^}]*[^A-Za-z0-9_#}]/) return ""
+    if (b ~ /\$\{[^}]*[^A-Za-z0-9_#}\002]/) return ""
     k = 0; while ((r = index(substr(b, k + 1), "$")) > 0) k += r
     r = substr(b, k + 1)
     if (r ~ /^\{/) sub(/^\{[^}]*\}/, "", r); else if (r ~ /^[A-Za-z_]/) sub(/^[A-Za-z_][A-Za-z0-9_]*/, "", r); else r = substr(r, 2)
@@ -404,8 +411,8 @@ MASK_AWK=$CLOSE_AWK'
   function flush_dq(b, lit, hasx) {
     if (b == "") return "\"\""
     if (!hasx) { if (lit) return "\"_Q_\""; if (b == ";" || b == "(" || b == ")") return "\\" b; if (plainq(b)) return b; return "\"_Q_\"" }
-    if (!lit && b ~ /^([A-Za-z0-9_.\/@:+,=%-]|\$[A-Za-z_][A-Za-z0-9_]*|\$\{#?[A-Za-z_][A-Za-z0-9_]*\}|\$[0-9$!?#*@-])+$/) return braced(b)
-    return "${__RT__}" rt_tail(b)
+    if (!lit && b ~ /^([A-Za-z0-9_.\/@:+,=%-]|\$[A-Za-z_][A-Za-z0-9_]*|\$\{#?\002?[A-Za-z_][A-Za-z0-9_]*\}|\$[0-9$!?#*@-])+$/) return braced(b)
+    return "${\002__RT__}" rt_tail(b)
   }
   function known(t,   x, y) {
     x = t; gsub(/^[ \t\n]+|[ \t\n]+$/, "", x)
@@ -424,14 +431,14 @@ MASK_AWK=$CLOSE_AWK'
     id = ++NCS; CLS[id] = (kind == "<(") ? "FD" : known(substr(s, k + 1, e - k - 1))
     o = mask_range(k + 1, (e > n ? n : e - 1), 0)
     LIFT[id] = o; POS = e
-    return "${__CS" id "__}"
+    return "${\002__CS" id "__}"
   }
   # arith(k): $(( at k-1: its substitutions are lifted, the rest dropped -> ${__AR__}
-  function arith(k,   e) { e = close_of(s, k); mask_range(k + 2, (e > n ? n : e - 2), 1); POS = e; return "${__AR__}" }
+  function arith(k,   e) { e = close_of(s, k); mask_range(k + 2, (e > n ? n : e - 2), 1); POS = e; return "${\002__AR__}" }
   function brk(k,   e, dp, c) {
     dp = 0
     for (e = k; e <= n; e++) { c = substr(s, e, 1); if (c == "[") dp++; else if (c == "]") { dp--; if (!dp) break } }
-    mask_range(k + 1, (e > n ? n : e - 1), 1); POS = e; return "${__AR__}"
+    mask_range(k + 1, (e > n ? n : e - 1), 1); POS = e; return "${\002__AR__}"
   }
   function brace(k,   e, dp, c, q, o) {
     dp = 0; q = ""
@@ -502,7 +509,7 @@ MASK_AWK=$CLOSE_AWK'
     h = ""; for (id = 1; id <= NCS; id++) if (CLS[id] != "") h = h " " id "=" CLS[id]
     print substr(h, 2)
     printf "%s", o
-    for (id = 1; id <= NCS; id++) printf "\n__LIFT%d__\n%s", id, LIFT[id]
+    for (id = 1; id <= NCS; id++) printf "\n\002__LIFT%d__\n%s", id, LIFT[id]
   }'
 z=$(printf '%s\n' "$raw" | awk -v RS='\001' "$MASK_AWK")
 CSK=${z%%$'\n'*}; scan=${z#*$'\n'}
@@ -622,7 +629,7 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' "$CLOSE_AWK$WRAP_AWK"'
     }
     if (w ~ /^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=/) return   # an assignment
     n = norm(w)
-    if (n ~ /^__(SH|SPL)[0-9]*__$/) return   # markers made by PREP_AWK (a command typing one is refused)
+    if (w ~ "^\002__(SH|SPL)[0-9]*__$") return   # marks made by PREP_AWK
     if (wrap(n, dd)) return   # wrappers (sudo, nohup, timeout 5, xargs -I{} …) and their options
     if (n ~ /^(if|then|else|elif|do|while|until|\{|!)$/ || n ~ /^-/) return
     EX[dd] = 0
@@ -719,17 +726,17 @@ esac
 out() { printf '%s\t%s\t%s\n' "$1" "${2:--}" "${3:--}"; }
 emit() {   # emit TARGET AFTER_CD KIND FLAGS -> "TARGET<tab>KIND<tab>FLAGS", with ~, zsh syntax and markers worked out
   local t=$1 acd=$2 k=${3:--} fl=${4:--} last nm hit c
-  case "$t" in __*) printf '%s\t%s\t%s\n' "$t" "$k" "$fl"; return ;; esac
+  case "$t" in "$MK"*) printf '%s\t%s\t%s\n' "$t" "$k" "$fl"; return ;; esac
   case "$fl" in *a*) acd=true ;; esac
   # ~ and $HOME, matched as written ($HO\ME and $HO''ME are $HO followed by ME, not $HOME); where the guard
   # can't tell where they are (the command could change HOME; ~+ after a cd; ~-, ~user), a name made when the
   # command runs: judged by its last part (rt_emit)
   # shellcheck disable=SC2088  # matching the literal words ~/ and $HOME/ that the command carries
   case "$t" in
-    '~' | '$HOME' | '${HOME}') if $HOME_OK; then t=$HOME; else t="\${__TILDE__}"; fi ;;
-    '~/'* | '$HOME/'* | '${HOME}/'*) if $HOME_OK; then t="${HOME%/}/${t#*/}"; else t="\${__TILDE__}/${t#*/}"; fi ;;
-    '~+' | '~+/'*) if $acd; then t="\${__TILDE__}${t#\~+}"; else t="$PWD${t#\~+}"; fi ;;
-    '~'*) case "$t" in */*) t="\${__TILDE__}/${t#*/}" ;; *) t="\${__TILDE__}" ;; esac ;;
+    '~' | '$HOME' | '${HOME}') if $HOME_OK; then t=$HOME; else t="\${${MK}__TILDE__}"; fi ;;
+    '~/'* | '$HOME/'* | '${HOME}/'*) if $HOME_OK; then t="${HOME%/}/${t#*/}"; else t="\${${MK}__TILDE__}/${t#*/}"; fi ;;
+    '~+' | '~+/'*) if $acd; then t="\${${MK}__TILDE__}${t#\~+}"; else t="$PWD${t#\~+}"; fi ;;
+    '~'*) case "$t" in */*) t="\${${MK}__TILDE__}/${t#*/}" ;; *) t="\${${MK}__TILDE__}" ;; esac ;;
   esac
   # the name the shell reads: wor\k.md, work.md"" and work.md'' are work.md
   case "$t" in *\\* | *"''"* | *'""'*) t=$(printf '%s' "$t" | sed -e 's/\\\(.\)/\1/g' -e "s/''//g" -e 's/""//g') ;; esac
@@ -739,14 +746,14 @@ emit() {   # emit TARGET AFTER_CD KIND FLAGS -> "TARGET<tab>KIND<tab>FLAGS", wit
   case "$t" in ?*[~#^]*) t=$(printf '%s' "$t" | sed -E -e 's@(.)~[^/]*@\1@g' -e 's@[^/]##?@*@g' -e 's@(^|/)[^/]*\^[^/]*@\1*@g') ;; esac
   # a name the guard can't read ($'\x77…'): any file, and its unread part could be any name (*)
   case "$t" in *"\$'_Q_'"*)
-    if $acd; then printf '__ANY_CD__\t%s\t%s\n' "$k" "$fl"; else printf '__ANY__\t%s\t%s\n' "$k" "$fl"; fi
+    if $acd; then printf '\002__ANY_CD__\t%s\t%s\n' "$k" "$fl"; else printf '\002__ANY__\t%s\t%s\n' "$k" "$fl"; fi
     t=${t//"\$'_Q_'"/*} ;;
   esac
   # a name made when the command runs: the run-time rule
   case "$t" in *'$'*) rt_emit "$t" "$k" "$fl"; return ;; esac
   case "$t" in
-    __ANY__ | __ANY_CD__ | /*) ;;
-    "'_Q_'" | '"_Q_"') t=__ANY__ ;;
+    "$MK"__ANY__ | "$MK"__ANY_CD__ | /*) ;;
+    "'_Q_'" | '"_Q_"') t=${MK}__ANY__ ;;
     *) if $acd; then   # relative after a cd: refused in every phase if it could be a work item's folder or a work.md
          # git checkout/restore of what could be a folder holding work items (., .., docs, work, an item id,
          # a path through .., a glob or a name the guard can't read): refused while a work.md differs from the
@@ -758,7 +765,7 @@ emit() {   # emit TARGET AFTER_CD KIND FLAGS -> "TARGET<tab>KIND<tab>FLAGS", wit
            case "$last" in "" | . | ..) hit=true ;; esac
            # shellcheck disable=SC2254  # $last is a pattern on purpose
            $hit || for c in docs work $ITEM_IDS; do case "$c" in $last) hit=true; break ;; esac; done
-           if $hit; then printf '__RESTORE_CD__\t%s\t-\n' "$k"; fi ;;
+           if $hit; then printf '\002__RESTORE_CD__\t%s\t-\n' "$k"; fi ;;
          esac
          case "$fl" in *f*)
            nm=${t%/}; nm=${nm##*/}; hit=false
@@ -767,11 +774,11 @@ emit() {   # emit TARGET AFTER_CD KIND FLAGS -> "TARGET<tab>KIND<tab>FLAGS", wit
            case "$last" in "" | . | ..) hit=true ;; esac
            # shellcheck disable=SC2254  # $last is a pattern on purpose
            $hit || for c in docs work $ITEM_IDS; do case "$c" in $last) hit=true; break ;; esac; done
-           if $hit; then printf '__FOLDER_CD__%s\t-\t-\n' "$nm"; return; fi ;;
+           if $hit; then printf '\002__FOLDER_CD__%s\t-\t-\n' "$nm"; return; fi ;;
          esac
          last=$(name_fold "${t##*/}" | sed -E 's/\{[^}]*\}/*/g')
          # shellcheck disable=SC2254,SC2194  # $last is a pattern on purpose
-         case work.md in $last) t=__WORKMD_CD__ ;; *) t=__ANY_CD__ ;; esac
+         case work.md in $last) t=${MK}__WORKMD_CD__ ;; *) t=${MK}__ANY_CD__ ;; esac
        fi ;;
   esac
   printf '%s\t%s\t%s\n' "$t" "$k" "$fl"
@@ -787,7 +794,7 @@ emit_all() {   # emit_all GIT_DIR AFTER_CD AS_CD: emit each "TARGET[<tab>KIND[<t
     # git -C <dir>: its operands are relative to <dir>
     if [ -n "$1" ]; then
       # shellcheck disable=SC2088  # matching the literal words ~ and $HOME that the command carries
-      case "$t" in /* | __* | "'_Q_'" | '"_Q_"' | '~'* | '$HOME'* | '${HOME}'*) ;; *) t="$1/$t" ;; esac
+      case "$t" in /* | "$MK"* | "'_Q_'" | '"_Q_"' | '~'* | '$HOME'* | '${HOME}'*) ;; *) t="$1/$t" ;; esac
     fi
     $3 && fl+=a
     emit "$t" "$2" "$k" "$fl"
@@ -835,7 +842,7 @@ cap_paths() {
   pp=$(sort -u)
   [ -n "$pp" ] || return 0
   if [ "$(wc -l <<<"$pp")" -gt 1000 ]; then
-    cap_rest "$1" "$2" <<<"$pp" || echo __ANY__
+    cap_rest "$1" "$2" <<<"$pp" || echo "${MK}__ANY__"
     # paths that are symlinks are judged one by one too (docs/l.md -> work/F-1/work.md)
     lk=$(while IFS= read -r p; do
            if [ -L "$1$p" ] || { $2 && [ -L "$ROOT/$1$p" ]; }; then printf '%s\n' "$p"; fi
@@ -938,12 +945,12 @@ find_targets() {
       *) break ;;
     esac
   done
-  while [ $# -gt 0 ]; do case "$1" in -* | __LP__ | __RP__ | '!' | ,) break ;; esac; starts+=("$1"); shift; done
+  while [ $# -gt 0 ]; do case "$1" in -* | "$MK"__LP__ | "$MK"__RP__ | '!' | ,) break ;; esac; starts+=("$1"); shift; done
   [ ${#starts[@]} -gt 0 ] || starts=(.)
   while [ $# -gt 0 ]; do
     a=$1; shift
     case "$a" in
-      -o | -or | '!' | -not | __LP__ | __RP__ | ,) and=0 ;;
+      -o | -or | '!' | -not | "$MK"__LP__ | "$MK"__RP__ | ,) and=0 ;;
       -follow) follow=true ;;
       # tests after the first action don't narrow what it acts on (find x -delete -name y deletes all)
       -name | -iname) [ $# -gt 0 ] && { $act || pats+="$a $1"$'\n'; shift; } ;;
@@ -954,7 +961,7 @@ find_targets() {
       -exec | -execdir | -ok | -okdir)
         act=true; sub=""; x=""
         while [ $# -gt 0 ]; do
-          case "$1" in __SEMI__ | ';') shift; break ;; '+') if [ "$x" = '{}' ]; then shift; break; fi ;; esac
+          case "$1" in "$MK"__SEMI__ | ';') shift; break ;; '+') if [ "$x" = '{}' ]; then shift; break; fi ;; esac
           sub+=" $1"; x=$1; shift
         done
         execs+=("$sub")
@@ -1019,7 +1026,7 @@ find_targets() {
     printf '%s' "$files" | sed '/^$/d' | cap_paths "$ROOT/" false >&3
     if [ -n "$fdirs" ]; then
       if [ "$(wc -l <<<"$fdirs")" -gt 1000 ]; then
-        echo __ANY__ >&3
+        echo "${MK}__ANY__" >&3
         fdirs=$(name_fold "$fdirs" | grep -E '^docs(/work(/[^/]+)?)?$')
       fi
       while IFS= read -r a; do [ -n "$a" ] && printf '%s/%s\t-\tf\n' "$ROOT" "$a" >&3; done <<<"$fdirs"
@@ -1030,14 +1037,14 @@ find_targets() {
     for p in ${unks[@]+"${unks[@]}"}; do out "$p" - f; done
   fi
   for sub in ${execs[@]+"${execs[@]}"}; do
-    nested=$(one_part "${sub//\{\}/__FIND__}" 3>&1)
+    nested=$(one_part "${sub//\{\}/${MK}__FIND__}" 3>&1)
     while IFS= read -r line; do
       [ -n "$line" ] || continue
       case "$line" in
-        __FIND__$'\t'*) find_set
+        "$MK"__FIND__$'\t'*) find_set
            for p in ${unks[@]+"${unks[@]}"}; do printf '%s\t%s\n' "$p" "${line#*$'\t'}"; done ;;
-        *__FIND__*) printf '%s\n' "${line//__FIND__/*}" >&3
-           for p in ${unks[@]+"${unks[@]}"}; do printf '%s\n' "${line//__FIND__/$p}"; done ;;
+        *"$MK"__FIND__*) printf '%s\n' "${line//"$MK"__FIND__/*}" >&3
+           for p in ${unks[@]+"${unks[@]}"}; do printf '%s\n' "${line//"$MK"__FIND__/$p}"; done ;;
         *) printf '%s\n' "$line" >&3 ;;
       esac
     done <<<"$nested"
@@ -1049,7 +1056,7 @@ find_targets() {
 # may hold a /). rt_last TARGET -> REPLY: that last part.
 RT_RE='\$\{(#?[A-Za-z_][A-Za-z0-9_]*)\}'
 rt_last() {
-  local r=$1
+  local r=${1//"$MK"/}
   while [[ $r =~ $RT_RE ]]; do r=${r/"${BASH_REMATCH[0]}"/\$${BASH_REMATCH[1]#\#}}; done
   case "$r" in *'${'* | *'{'*) REPLY='*'; return ;; esac   # a brace list: its last part may be any of its words
   r=${r##*\$}
@@ -1059,11 +1066,11 @@ rt_last() {
 # rt_word TARGET -> REPLY: how the messages show it
 rt_word() {
   local r=$1
-  while [[ $r =~ \$\{__CS[0-9]+__\} ]]; do r=${r/"${BASH_REMATCH[0]}"/\$(…)}; done
-  r=${r//\$\{__RT__\}/\$…}
-  r=${r//\$\{__TILDE__\}/\~…}
-  if [[ $r =~ \$\{__IN__\} ]]; then r=${r//"${BASH_REMATCH[0]}"/<the input of xargs, or the {\} of find -exec>}; fi
-  if [[ $r =~ \$\{__IN_([A-Za-z0-9_]*)__\} ]]; then r=${r//"${BASH_REMATCH[0]}"/<the input of xargs ${BASH_REMATCH[1]}>}; fi
+  while [[ $r =~ \$\{${MK}__CS[0-9]+__\} ]]; do r=${r/"${BASH_REMATCH[0]}"/\$(…)}; done
+  r=${r//"\${${MK}__RT__}"/\$…}
+  r=${r//"\${${MK}__TILDE__}"/\~…}
+  r=${r//"\${${MK}__IN__}"/<the input of xargs, or the \{\} of find -exec>}
+  if [[ $r =~ \$\{${MK}__IN_([A-Za-z0-9_]*)__\} ]]; then r=${r//"${BASH_REMATCH[0]}"/<the input of xargs ${BASH_REMATCH[1]}>}; fi
   # ${f} as written: $f, unless a name letter follows
   while [[ $r =~ \$\{([A-Za-z_][A-Za-z0-9_]*)\}([^A-Za-z0-9_]|$) ]]; do r=${r/"\${${BASH_REMATCH[1]}}"/\$${BASH_REMATCH[1]}}; done
   REPLY=$r
@@ -1103,7 +1110,7 @@ rt_emit() {
     case "$last" in *[*?[]* | "" | . | ..) hit=true ;; esac
     # shellcheck disable=SC2254  # $last is a pattern on purpose
     $hit || for c in docs work $ITEM_IDS; do case "$c" in $last) hit=true; break ;; esac; done
-    if $hit; then printf '__RESTORE_RT__\t%s\t-\n' "$k"; fi ;;
+    if $hit; then printf '\002__RESTORE_RT__\t%s\t-\n' "$k"; fi ;;
   esac
   case "$fl" in *f*)
     hit=false
@@ -1111,10 +1118,10 @@ rt_emit() {
     case "$last" in "" | . | ..) hit=true ;; esac
     # shellcheck disable=SC2254  # $last is a pattern on purpose
     $hit || for c in docs work $ITEM_IDS; do case "$c" in $last) hit=true; break ;; esac; done
-    if $hit; then printf '__FOLDER_RT__%s\t-\t%s\n' "$w" "$fl"; return; fi ;;
+    if $hit; then printf '\002__FOLDER_RT__%s\t-\t%s\n' "$w" "$fl"; return; fi ;;
   esac
   # shellcheck disable=SC2254,SC2194  # $last is a pattern on purpose
-  case work.md in $last) printf '__WORKMD_RT__%s\t-\t%s\n' "$w" "$fl" ;; *) printf '__ANY_RT__%s\t-\t%s\n' "$w" "$fl" ;; esac
+  case work.md in $last) printf '\002__WORKMD_RT__%s\t-\t%s\n' "$w" "$fl" ;; *) printf '\002__ANY_RT__%s\t-\t%s\n' "$w" "$fl" ;; esac
 }
 # The paths a patch names (diff --git, ---, +++ outside hunks, rename and copy lines, Index:), STRIP leading parts
 # removed (-1: every suffix, for patch without -p). Quoted names (git's "a/\303\251") are decoded.
@@ -1127,7 +1134,7 @@ PATCH_AWK='
       c = substr(p, i, 1)
       if (c != "\\" || i == n) { o = o c; continue }
       c = substr(p, ++i, 1)
-      if (c ~ /[0-7]/) { v = 0; for (j = 0; j < 3 && i <= n && substr(p, i, 1) ~ /[0-7]/; j++) v = v * 8 + substr(p, i++, 1); i--; o = o sprintf("%c", v) }
+      if (c ~ /[0-7]/) { v = 0; for (j = 0; j < 3 && i <= n && substr(p, i, 1) ~ /[0-7]/; j++) v = v * 8 + substr(p, i++, 1); i--; o = o ((v == 1 || v == 2) ? "?" : sprintf("%c", v)) }   # \001, \002 (marks): read as any
       else if (c == "t") o = o "\t"; else if (c == "n") o = o "\n"; else o = o c
     }
     return o
@@ -1167,9 +1174,9 @@ patch_out() {
   local label=$1 st=$2 dir=$3 both=$4 f
   shift 4
   case "$st" in -1) ;; '' | *[!0-9]*) st=1 ;; esac
-  for f in "$@"; do [ "$f" = __UNREAD__ ] && { echo "__PATCH__$label"; return; }; done
+  for f in "$@"; do [ "$f" = "${MK}__UNREAD__" ] && { echo "${MK}__PATCH__$label"; return; }; done
   for f in "$@"; do
-    if [ "$f" = __HD__ ]; then
+    if [ "$f" = "${MK}__HD__" ]; then
       printf '%s\n' "$cmd" | awk -v RS='\001' -v mode=bodies -v sh="$SPLICE" "$PREP_AWK"
     elif [ -d "$f" ]; then find "$f" -type f -exec cat {} + 2>/dev/null
     else cat -- "$f" 2>/dev/null
@@ -1231,14 +1238,15 @@ printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }
 # after it: later in its region, or, for one in the command, in a region
 # whose token comes after it. A for loop over plain words or globs (for f in docs/*.md a.md) gives its
 # variable those words: a simple command using it is repeated once per word (64 copies at most in the whole
-# command; past that, the words as a brace list). A variable set twice, or also by read, getopts, mapfile, readarray, select or
+# command; past that, the variable stays as written: a name made at run time). A name kept is written braced
+# (${HO}), so a value after it can't join onto it. A variable set twice, or also by read, getopts, mapfile, readarray, select or
 # printf -v (after prefixes like IFS= and keywords like while !), stays as written: a name made at run time.
 # shellcheck disable=SC2016  # awk code, not shell
 VAR_AWK='
   function asg(w, pos, def,   nm, v) {
     nm = w; sub(/\+?=.*/, "", nm); v = substr(w, index(w, "=") + 1)
     C[nm] += def ? 1 : 2; AP[nm] = pos; AR[nm] = RG
-    V[nm] = (substr(w, length(nm) + 1, 1) == "+" || v !~ /^([A-Za-z0-9_.\/@:+,*-]|\$\{__(CS[0-9]+|AR)__\})+$/) ? "" : v
+    V[nm] = (substr(w, length(nm) + 1, 1) == "+" || v !~ ("^([A-Za-z0-9_./@:+,*-]|[$][{]\002__(CS[0-9]+|AR)__[}])+$")) ? "" : v
   }
   function words(t, st,   x) {
     NW = 0; x = 1
@@ -1322,7 +1330,7 @@ VAR_AWK='
       else if (match(r, /^[A-Za-z_][A-Za-z0-9_]*/)) { nm = substr(r, 1, RLENGTH); L = RLENGTH }
       else { o = o "$"; i = p + 1; continue }
       if (ok(nm, st + p - 1)) { if (nm in MW) { o = o "\005" nm "\006"; mw = 1 } else o = o R[nm] }
-      else o = o "$" substr(r, 1, L)
+      else o = o "${" nm "}"   # braced, so a value after it cannot glue onto the name
       i = p + 1 + L
     }
     o = o substr(t, i)
@@ -1336,7 +1344,7 @@ VAR_AWK='
     k = index(t, "\005"); if (!k) return t
     e = index(t, "\006"); nm = substr(t, k + 1, e - k - 1)
     n = split(R[nm], A, ",")
-    if (NCP * n > BUD) { x = t; gsub("\005" nm "\006", "{" R[nm] "}", x); return copies(x) }
+    if (NCP * n > BUD) { x = t; gsub("\005" nm "\006", "${" nm "}", x); return copies(x) }
     NCP *= n; r = ""
     for (j = 1; j <= n; j++) { x = t; gsub("\005" nm "\006", A[j], x); r = r (j > 1 ? ";" : "") copies(x) }
     return r
@@ -1345,9 +1353,9 @@ VAR_AWK='
     gsub("\005", "_", s); gsub("\006", "_", s)
     while (p <= n) {   # the marker lines
       e = index(substr(s, p), "\n"); L = e ? e - 1 : n - p + 1; ln = substr(s, p, L)
-      if (ln ~ /^__(SPL|LIFT)[0-9]+__$/) {
+      if (ln ~ "^\002__(SPL|LIFT)[0-9]+__$") {
         RB[NRG] = p - 2; NRG++; RA[NRG] = p + L + 1; id = ln; gsub(/[^0-9]/, "", id)
-        TK[NRG] = (ln ~ /^__SPL/) ? index(s, "__SH" id "__") : index(s, "${__CS" id "__}")
+        TK[NRG] = (index(ln, "\002__SPL") == 1) ? index(s, "\002__SH" id "__") : index(s, "${\002__CS" id "__}")
       }
       p += L + 1
     }
@@ -1398,15 +1406,15 @@ resolve_known() {
       PWD) $ok_pwd && val=$PWD ;;
       TOP) $ok_pwd && val=$ROOT ;;
     esac
-    [ -n "$val" ] && sx+=(-e "s#\\\$\\{__CS${id}__\\}#$val#g")
+    [ -n "$val" ] && sx+=(-e "s#\\\$\\{${MK}__CS${id}__\\}#$val#g")
   done
-  sx+=(-e 's/\$\{(RANDOM|SECONDS|EPOCHSECONDS|EPOCHREALTIME|BASHPID|PPID|UID|EUID|LINENO|__AR__|#[A-Za-z_][A-Za-z0-9_]*)\}/*/g'
+  sx+=(-e 's/\$\{(RANDOM|SECONDS|EPOCHSECONDS|EPOCHREALTIME|BASHPID|PPID|UID|EUID|LINENO|#[A-Za-z_][A-Za-z0-9_]*)\}/*/g' -e "s/\\\$\\{${MK}__AR__\\}/*/g"
        -e 's/\$(RANDOM|SECONDS|EPOCHSECONDS|EPOCHREALTIME|BASHPID|PPID|UID|EUID|LINENO)([^A-Za-z0-9_]|$)/*\2/g' -e 's/\$[$!?#-]/*/g')
   $ok_tmp && sx+=(-e "s#\\\$\\{TMPDIR\\}#$tbase#g" -e "s#\\\$TMPDIR([^A-Za-z0-9_]|\$)#$tbase\\1#g")
   $ok_pwd && sx+=(-e "s#\\\$\\{PWD\\}#$PWD#g" -e "s#\\\$PWD([^A-Za-z0-9_]|\$)#$PWD\\1#g")
   re='[A-Za-z0-9_]=|(^|[^A-Za-z0-9_])(for|read|getopts|mapfile|readarray|select|printf)[[:space:]]'
   [[ $scan =~ $re ]] && scan=$(printf '%s' "$scan" | awk -v RS='\001' "$VAR_AWK")
-  re='[$][{]?(RANDOM|SECONDS|EPOCH|BASHPID|PPID|UID|EUID|LINENO|__AR__|__CS|TMPDIR|PWD|#)|[$][$!?#-]'
+  re='[$][{]?(RANDOM|SECONDS|EPOCH|BASHPID|PPID|UID|EUID|LINENO|TMPDIR|PWD|#)|[$][$!?#-]|[$][{]'"$MK"'__(AR|CS)'
   if [[ $scan =~ $re ]]; then scan=$(printf '%s\n' "$scan" | sed -E "${sx[@]}"); fi
   return 0
 }
@@ -1458,7 +1466,7 @@ rm_pattern() {
   if ! $hit; then
     if $after_cd; then REPLY=$1; else REPLY=$ROOT; PK=p; fi
   elif $unk; then
-    if $fhit; then REPLY=__FOLDER_CD__${1##*/}; else REPLY=__WORKMD_CD__; fi
+    if $fhit; then REPLY=${MK}__FOLDER_CD__${1##*/}; else REPLY=${MK}__WORKMD_CD__; fi
   else REPLY=$ROOT
   fi
 }
@@ -1473,13 +1481,13 @@ list_targets() {
     ITEM_IDS=$REPLY
   fi
   # find's \; \( \) (written \; ';' or ";") stay words: the split below would cut the command there
-  printf '%s\n' "$scan" | sed -e 's/\\;/ __SEMI__ /g' -e 's/\\(/ __LP__ /g' -e 's/\\)/ __RP__ /g' | tr ';&|()' '\n\n\n\n\n' |
+  printf '%s\n' "$scan" | sed -e "s/\\\\;/ ${MK}__SEMI__ /g" -e "s/\\\\(/ ${MK}__LP__ /g" -e "s/\\\\)/ ${MK}__RP__ /g" | tr ';&|()' '\n\n\n\n\n' |
     while IFS= read -r part; do one_part "$part"; done | grep -vE '^(/dev/|&|$)' | sort -u
 }
 # one_part PART: the targets of one simple command, emitted (find -exec runs it again for its command; lines
 # written to fd 3 are already emitted)
 one_part() {
-  local part=$1 IN
+  local part=$1 IN bv bo bc bt
   {
     set -f   # never expand globs in the command being parsed (this runs in a subshell)
     # shellcheck disable=SC2086  # split into words on purpose
@@ -1490,7 +1498,7 @@ one_part() {
     infile=""; ops=(); skipr=""
     for a in "$@"; do
       if [ -n "$skipr" ]; then
-        case "$skipr" in '<') infile=$a ;; '<<' | '<<-') infile=__HEREDOC__ ;; '<<<') infile=__HERESTR__ ;; esac
+        case "$skipr" in '<') infile=$a ;; '<<' | '<<-') infile=${MK}__HEREDOC__ ;; '<<<') infile=${MK}__HERESTR__ ;; esac
         skipr=""; continue
       fi
       case "$a" in
@@ -1499,7 +1507,7 @@ one_part() {
           case "$pre_r" in *[!0-9]*) ops+=("$pre_r") ;; esac
           if [[ $rest =~ $REDIR ]]; then
             if [ -z "${BASH_REMATCH[2]}" ]; then skipr=${BASH_REMATCH[1]}
-            else case "${BASH_REMATCH[1]}" in '<') infile=${BASH_REMATCH[2]} ;; '<<' | '<<-') infile=__HEREDOC__ ;; '<<<') infile=__HERESTR__ ;; esac
+            else case "${BASH_REMATCH[1]}" in '<') infile=${BASH_REMATCH[2]} ;; '<<' | '<<-') infile=${MK}__HEREDOC__ ;; '<<<') infile=${MK}__HERESTR__ ;; esac
             fi
           fi
           continue ;;
@@ -1533,7 +1541,7 @@ one_part() {
               *:--user | *:--group | *:--signal | *:--kill-after | *:--adjustment | *:--input | *:--output | *:--error | \
               *:--unset | *:--chdir | *:--split-string | *:--format | *:--max-args | *:--max-procs | *:--max-chars | *:--delimiter | *:--arg-file)
                 shift; [ $# -gt 0 ] && shift ;;
-              nice:-n | timeout:-[ks] | gtimeout:-[ks] | stdbuf:-[ioe] | sudo:-[ughpCrtUTD] | doas:-[uC] | env:-[uPCS] | exec:-a | time:-f | xargs:-[nLPsdEa])
+              xargs:-[nLPsdEa])
                 shift; [ $# -gt 0 ] && shift ;;
               time:-o) wt+="${2:-}"$'\n'; shift; [ $# -gt 0 ] && shift ;;
               time:--output=*) wt+="${1#*=}"$'\n'; shift ;;
@@ -1544,6 +1552,22 @@ one_part() {
               xargs:--replace) xr='{}'; shift ;;
               xargs:--replace=*) xr=${1#*=}; shift ;;
               command:-*[vV]*) set --; break ;;
+              *:-[!-]*)   # a bundle (-iu X, -nu root, -vs KILL): see vl in WRAP_AWK
+                case "$wn" in
+                  nice) bv=n ;; timeout | gtimeout) bv=ks ;; stdbuf) bv=ioe ;; sudo) bv=ughpCrtUTD ;; doas) bv=uC ;;
+                  env) bv=uPCS ;; exec) bv=a ;; time) bv=of ;; *) bv="" ;;
+                esac
+                bo=${1#-}; bt=false
+                while [ -n "$bo" ]; do
+                  bc=${bo%"${bo#?}"}; bo=${bo#?}
+                  case "$bv" in *"$bc"*) [ -n "$bo" ] || bt=true; break ;; esac
+                done
+                shift
+                if $bt; then
+                  [ "$wn:$bc" = time:o ] && wt+="${1:-}"$'\n'
+                  [ $# -gt 0 ] && shift
+                elif [ "$wn:$bc" = time:o ] && [ -n "$bo" ]; then wt+="$bo"$'\n'
+                fi ;;
               *:-*) shift ;;
               *) break ;;
             esac
@@ -1553,7 +1577,7 @@ one_part() {
       esac
     done
     if $xin && [ $# -gt 0 ]; then
-      IN=${1##*/}; IN=${IN//[!A-Za-z0-9_]/_}; IN="\${__IN_${IN}__}"
+      IN=${1##*/}; IN=${IN//[!A-Za-z0-9_]/_}; IN="\${${MK}__IN_${IN}__}"
       if [ -n "$xr" ]; then
         ops=(); for a in "$@"; do ops+=("${a//"$xr"/$IN}"); done; set -- "${ops[@]}"
       else set -- "$@" "$IN"
@@ -1607,7 +1631,7 @@ one_part() {
                 -[!-]*e) [ "$verb" = perl ] && skip=true ;;   # perl -pie 'code'
                 -*) ;;
                 "''" | '""') [ "$prev" = "-i" ] || script_seen=true ;;   # BSD empty suffix, or an empty script
-                "'_Q_'" | '"_Q_"') if $script_seen; then echo "__ANY__"; else script_seen=true; fi ;;   # the script, or a name we can't read
+                "'_Q_'" | '"_Q_"') if $script_seen; then echo "${MK}__ANY__"; else script_seen=true; fi ;;   # the script, or a name we can't read
                 *) if $script_seen; then echo "$a"; else script_seen=true; fi ;;
               esac
               prev=$a
@@ -1622,7 +1646,7 @@ one_part() {
           rm) for a in "$@"; do case "$a" in --recursive | --dir) fl=f ;; --*) ;; -*[rRd]*) fl=f ;; esac; done ;;
         esac
         if [ "$verb" != rmdir ] || $after_cd; then
-          for a in "$@"; do case "$a" in -* | "''" | '""') ;; "'_Q_'" | '"_Q_"') out __ANY__ - "$fl" ;; *) out "$a" - "$fl" ;; esac; done
+          for a in "$@"; do case "$a" in -* | "''" | '""') ;; "'_Q_'" | '"_Q_"') out "${MK}__ANY__" - "$fl" ;; *) out "$a" - "$fl" ;; esac; done
         fi ;;
       cp | mv | install | ln)
         # The destination is -t's value, else the last operand; the other operands are sources (the values of
@@ -1759,8 +1783,8 @@ one_part() {
           [ -z "$pin" ] && [ ${#pos[@]} -gt 1 ] && pin=${pos[1]}
           [ -z "$pin" ] && pin=$infile
           case "$pin" in
-            __HEREDOC__) src=__HD__ ;;
-            *) if patch_file "$pin" ""; then src=$REPLY; else src=__UNREAD__; fi ;;
+            "$MK"__HEREDOC__) src=${MK}__HD__ ;;
+            *) if patch_file "$pin" ""; then src=$REPLY; else src=${MK}__UNREAD__; fi ;;
           esac
           patch_out patch "$st" "$pdir" false "$src"
         fi ;;
@@ -1793,16 +1817,16 @@ one_part() {
               fi
               files+=("$a")
             done
-            if [ "$ctl" = any ]; then echo __ANY__
+            if [ "$ctl" = any ]; then echo "${MK}__ANY__"
             elif [ -z "$ctl" ] && { ! $info || $apply; } && { ! $cached || $index; }; then
               srcs_p=()
               for a in ${files[@]+"${files[@]}"}; do
-                if patch_file "$a" "$gdir"; then srcs_p+=("$REPLY"); else srcs_p+=(__UNREAD__); fi
+                if patch_file "$a" "$gdir"; then srcs_p+=("$REPLY"); else srcs_p+=("${MK}__UNREAD__"); fi
               done
               if [ ${#srcs_p[@]} -eq 0 ]; then
                 case "$infile" in
-                  __HEREDOC__) srcs_p=(__HD__) ;;
-                  *) if patch_file "$infile" ""; then srcs_p=("$REPLY"); else srcs_p=(__UNREAD__); fi ;;
+                  "$MK"__HEREDOC__) srcs_p=("${MK}__HD__") ;;
+                  *) if patch_file "$infile" ""; then srcs_p=("$REPLY"); else srcs_p=("${MK}__UNREAD__"); fi ;;
                 esac
               fi
               both=true; [ -z "$gdir" ] && [ "$PWD" -ef "$ROOT" ] && both=false
@@ -1815,7 +1839,7 @@ one_part() {
               for a in "$@"; do case "$a" in -*) ;; *) if [ "$ssub" = branch ] && [ -z "$bn" ]; then bn=$a; else ref=$a; fi ;; esac; done
               case "$ref" in "") ref='stash@{0}' ;; *[!0-9]*) ;; *) ref="stash@{$ref}" ;; esac
               case "$ref" in
-                *_Q_* | *'$'*) echo __ANY__ ;;
+                *_Q_* | *'$'*) echo "${MK}__ANY__" ;;
                 *) if git -C "$ROOT" rev-parse -q --verify "$ref^{commit}" >/dev/null 2>&1; then
                      { git -C "$ROOT" diff --name-only -z "$ref^1" "$ref" -- 2>/dev/null
                        if git -C "$ROOT" rev-parse -q --verify "$ref^3" >/dev/null 2>&1; then git -C "$ROOT" ls-tree -r -z --name-only "$ref^3" 2>/dev/null; fi
@@ -2235,18 +2259,18 @@ while IFS= read -r line; do
   case "$fl" in
     *l*)
       case "$t" in
-        __ANY_CD__ | __WORKMD_CD__ | __FOLDER_CD__*) ;;
-        __* | *'$'* | *_Q_* | *[*?[]*) UNREAD_PLACE=true ;;
+        "$MK"__ANY_CD__ | "$MK"__WORKMD_CD__ | "$MK"__FOLDER_CD__*) ;;
+        "$MK"* | *'$'* | *_Q_* | *[*?[]*) UNREAD_PLACE=true ;;
         *) case "$t" in /*) a=$t ;; *) a="$PWD/$t" ;; esac
            paths_of "$a"; PLACES+=$(name_fold "${PATHS%%$'\n'*}")$'\n' ;;
       esac ;;
-    *) case "$t" in __* | *["*?[{"]*) ;; *) nt=$((nt + 1)) ;; esac ;;
+    *) case "$t" in "$MK"* | *["*?[{"]*) ;; *) nt=$((nt + 1)) ;; esac ;;
   esac
 done <<<"$targets"
 if [ "$nt" -ge 8 ]; then
   while IFS= read -r line; do
     t=${line%%$'\t'*}
-    case "$t" in __* | *["*?[{"]*) continue ;; /*) a=$t ;; *) a="$PWD/$t" ;; esac
+    case "$t" in "$MK"* | *["*?[{"]*) continue ;; /*) a=$t ;; *) a="$PWD/$t" ;; esac
     paths_of "$a"
     while IFS= read -r p; do
       rel=$(in_root "$p") && [ -n "$rel" ] || continue
@@ -2285,34 +2309,34 @@ while IFS= read -r line; do
   chk=false
   case "$fl:$t" in
     *l*:*) ;;
-    *:__*) chk=$UNREAD_PLACE ;;
+    *:"$MK"*) chk=$UNREAD_PLACE ;;
     *) { $UNREAD_PLACE || [ "$PLACES" != $'\n' ]; } && chk=true ;;
   esac
   if $chk; then
-    case "$t" in /* | __*) abs=$t ;; *) abs="$PWD/$t" ;; esac
+    case "$t" in /* | "$MK"*) abs=$t ;; *) abs="$PWD/$t" ;; esac
     if through_link "$abs"; then
-      add "- ${t#__}: written through a link this command makes ($WHERE); the guard checks paths before the command runs, so it can't tell where this lands. Make the link in one command and use it in the next (the guard then follows the link)."
+      add "- ${t#"$MK"__}: written through a link this command makes ($WHERE); the guard checks paths before the command runs, so it can't tell where this lands. Make the link in one command and use it in the next (the guard then follows the link)."
       continue
     fi
   fi
   case "$t" in
-    __ANY__)
+    "$MK"__ANY__)
       why=$(edit_allowed "__any_code_file__") || add "- this command can change code:"$'\n'"$why"
       continue ;;
-    __WORKMD_CD__)
+    "$MK"__WORKMD_CD__)
       add "- a name that could be a work.md, $AFTER: change a work item's phase and approvals with .oomm/oomm.sh, and its other parts with the file edit tool, not the shell (if it isn't a work item's, write it as an absolute path)."
       continue ;;
-    __FOLDER_CD__*)
-      add "- ${t#__FOLDER_CD__}, $AFTER: it could be a work item's folder or one holding them, which the shell may not remove, move or replace. If it isn't one, write it as an absolute path."
+    "$MK"__FOLDER_CD__*)
+      add "- ${t#"$MK"__FOLDER_CD__}, $AFTER: it could be a work item's folder or one holding them, which the shell may not remove, move or replace. If it isn't one, write it as an absolute path."
       continue ;;
-    __ANY_CD__)
+    "$MK"__ANY_CD__)
       if ! $CD_REAL && $CDLIKE; then
         why=$(edit_allowed "__any_code_file__") || add "- a relative path: $CDNAME may be a shell function, alias or sourced file that changes folder, so the guard can't tell which file the path names and it counts as code. Use an absolute path ($ROOT/…); that is not a work-around:"$'\n'"$why"
       else
         why=$(edit_allowed "__any_code_file__") || add "- a relative path $AFTER: the guard can't tell which file it names, so it counts as code. Write it as an absolute path ($ROOT/…); that is not a work-around:"$'\n'"$why"
       fi
       continue ;;
-    __RESTORE_CD__)
+    "$MK"__RESTORE_CD__)
       restore_changes "${kind#g:}" ""
       if [ -n "$REPLY" ]; then
         src=${kind#g:}
@@ -2320,17 +2344,17 @@ while IFS= read -r line; do
         add "- a relative path $AFTER: it could be a folder holding work items, and git checkout/restore of it could $what (records only .oomm/oomm.sh writes). Commit them first, or write the path as an absolute path."
       fi
       continue ;;
-    __WORKMD_RT__*)
-      add "- ${t#__WORKMD_RT__}: a file name made when the command runs (a variable, \$(…), a loop or xargs input); the guard can't tell which file it is, and it could be a work item's work.md, which only .oomm/oomm.sh writes. Write the path out, or set the variable to a plain path earlier in the same command; a glob or find … -exec is judged by what it matches."
+    "$MK"__WORKMD_RT__*)
+      add "- ${t#"$MK"__WORKMD_RT__}: a file name made when the command runs (a variable, \$(…), a loop or xargs input); the guard can't tell which file it is, and it could be a work item's work.md, which only .oomm/oomm.sh writes. Write the path out, or set the variable to a plain path earlier in the same command; a glob or find … -exec is judged by what it matches."
       continue ;;
-    __FOLDER_RT__*)
-      add "- ${t#__FOLDER_RT__}: a folder name made when the command runs; it could be a work item's folder or one holding them, which the shell may not remove, move or replace. Write the path out."
+    "$MK"__FOLDER_RT__*)
+      add "- ${t#"$MK"__FOLDER_RT__}: a folder name made when the command runs; it could be a work item's folder or one holding them, which the shell may not remove, move or replace. Write the path out."
       continue ;;
-    __ANY_RT__*)
+    "$MK"__ANY_RT__*)
       [ -n "${ANYWHY+x}" ] || { ANYWHY=$(edit_allowed "__any_code_file__"); ANYRC=$?; }
-      [ "$ANYRC" = 0 ] || add "- ${t#__ANY_RT__}: a file name made when the command runs, so the guard can't tell which file it names and it counts as code. Write the path out (an absolute path is fine); that is not a work-around:"$'\n'"$ANYWHY"
+      [ "$ANYRC" = 0 ] || add "- ${t#"$MK"__ANY_RT__}: a file name made when the command runs, so the guard can't tell which file it names and it counts as code. Write the path out (an absolute path is fine); that is not a work-around:"$'\n'"$ANYWHY"
       continue ;;
-    __RESTORE_RT__)
+    "$MK"__RESTORE_RT__)
       restore_changes "${kind#g:}" ""
       if [ -n "$REPLY" ]; then
         src=${kind#g:}
@@ -2338,8 +2362,8 @@ while IFS= read -r line; do
         add "- a path made when the command runs: it could be a folder holding work items, and git checkout/restore of it could $what (records only .oomm/oomm.sh writes). Commit them first, or write the path out."
       fi
       continue ;;
-    __PATCH__*)
-      add "- ${t#__PATCH__}: reads a patch the guard can't see (standard input, or a file that isn't there yet), so it could change any file, a work.md too. Save the patch to a file and apply that file."
+    "$MK"__PATCH__*)
+      add "- ${t#"$MK"__PATCH__}: reads a patch the guard can't see (standard input, or a file that isn't there yet), so it could change any file, a work.md too. Save the patch to a file and apply that file."
       continue ;;
   esac
   case "$t" in /*) abs=$t ;; *) abs="$PWD/$t" ;; esac
