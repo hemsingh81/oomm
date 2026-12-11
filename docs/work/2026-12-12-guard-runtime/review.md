@@ -22,3 +22,21 @@ installed locally, so CI checks it. Probes ran in a scratch fixture, branch hook
 | N3 | nit | other wrappers (`chronic`, `ionice`, `flock`, `caffeinate`, `watch`, `parallel`) aren't listed as a residual |  Fixed: listed in the umbrella known issue |
 
 Fixes in 8fd8fa1 (tests: 45 new cases failed first), 222ecda (guard), 76f188d (docs): e2e 867/0, full suite passes on /bin/bash 3.2.
+
+## Round 2: changes required
+The `reviewer` subagent reviewed 76f188d on 2026-12-12. Every round 1 finding re-probes as fixed; full suite passes
+(e2e 867/0); `echo "$(date)" > docs/n.md` is +13 ms.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R2-B1 | blocking | `find … -exec mv {} …` (and `git mv`) of a matched folder moves an item folder or `docs/work` in every phase (`find_targets` action loop `:946-950`; only `rm -r`/`rmdir` list folders) | |
+| R2-S1 | should-fix | regression from S5: `xargs --eof` and `--max-lines` take an optional value only with `=`, so `ls \| xargs --eof rm -rf` is allowed (WRAP_AWK `:80`, one_part `:1411`) | |
+| R2-S2 | should-fix | `env -S'…'`, `-S"…"`, `--split-string=…` and `--split-string …` aren't read (`PREP_AWK :213`) | |
+| R2-S3 | should-fix | GNU `time -f FORMAT` / `--format FORMAT` hides the command (also on `main`) | |
+| R2-S4 | should-fix | conditional, subshell and prefix-only assignments taken as definite (`[ -n "$OUT" ] \|\| OUT=docs/r.md`, `(f=…)`, `f=… true`, `! read`) (variable awk `:1265-1273`) | |
+| R2-S5 | should-fix | unresolved `~`, `~+`, `~-`, `$HOME` targets go to `__ANY__` without the last-part check (`emit :724-725`), so `HOME=$HOME; find ~/…/docs/work -name work.md -delete` and `rm ~+/docs/work/F-1/work.md` pass (also on `main`) | |
+| R2-S6 | should-fix | `$HO\ME/…` and `$HO''ME/…` are read as `$HOME` (strip at `:710` before the match) (also on `main`) | |
+| R2-S7 | should-fix | wrong block: `for f in docs/n.md docs/sub/n.md; …` judged as a literal brace list (`expand_braces :2010`), though the CHANGELOG lists it as fixed | |
+| R2-N1 | nit | array elements, namerefs and `${f:=…}` aren't tracked; list as residuals | |
+| R2-N2 | nit | N1 ordering doesn't apply to lifted or spliced text (`echo "$(echo x >> $f)"; f=…`) | |
+| R2-N3 | nit | drift still lists the closed `2026-12-09-…relative-paths…` issue (as N2) | |
