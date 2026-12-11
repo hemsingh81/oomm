@@ -77,3 +77,15 @@ under 3 s). Awk programs give identical output under BSD awk, mawk and busybox a
 | R4-N2 | nit | the e2e "under 5 s" timing test could flake on a loaded CI runner |  Fixed: bound 20 s, time printed; loop past the budget is a run-time name (90 segments now 1.3 s) |
 
 CI on acc31a6 (round 3 code): Ubuntu passed with shellcheck; macOS failed only the 5 s timing test (R4-N2). Fixes in a49ada4 (tests: 21 of 25 new cases wrong on 447d021), 6c49619 (guard), e84a85d (docs): e2e 931/0, full suite passes on /bin/bash 3.2.
+
+## Round 5: changes required
+The `reviewer` subagent reviewed e84a85d on 2026-12-12. R4-B1, R4-B2 and R4-S2 re-probe as fixed; R4-S1's everyday
+reads are allowed again. Every marker use goes through the `\002` byte; awk output is identical under BSD awk, mawk
+and busybox awk. Full suite: e2e 931/0 (the timing test printed 2 s).
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R5-B1 | blocking | a patch file read from disk can name a path starting with a raw `\002` byte (PATCH_AWK `unq :1137`, `cap_paths :1184`), which `emit` (`:729`) passes through as a marker; with a symlink of that name to an item folder, `patch -p1 < x.patch` writes the record at implement | |
+| R5-S1 | should-fix | past the 64-copy budget a loop variable is a run-time name (`copies :1347`), so `for f in n1 … n100; do echo x > docs/$f.md; done` is refused in every phase (round 4 allowed it) | |
+| R5-S2 | should-fix | `vl()` lacks sudo's `-R` / `--chroot`, so `sudo -R / rm -rf docs/work/F-1` hides the command (`:82`, `:1557`, `:95`, `:1541`) | |
+| R5-N1 | nit | the raw `\002` refusal message suggests `printf '\001'` (`:40-41`) | |
