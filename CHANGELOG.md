@@ -10,14 +10,17 @@ review the diff and commit it. A release that needs you to do something says so 
   - A redirect inside a quoted command substitution (`echo "$(echo x > src/a.js)"`): `$( )`, backticks,
     `<( )` and `>( )` are read as commands, quoted or not.
   - `<<` inside arithmetic (`$((1<<x))`), quotes, a here-string or a comment, which hid the lines after it.
-  - `find -delete`, `-exec`, `-execdir`, `-ok` and `-fprint`: judged by the files `find` could match, so
+  - `find -delete`, `-exec`, `-execdir`, `-ok` and `-fprint`: judged by the files `find` could match (tests
+    after the action don't narrow it; `-exec rm -r` and `rmdir` judge the folders it matches too), so
     `find . -name '*.pyc' -delete` stays allowed when only ignored files match.
   - `git stash` (push, `save`, `-u`, `-a`): judged by the files it rewrites or removes, like `git checkout`.
-  - `bash -c '…'` and `sh -c '…'` (also after `xargs` or `find -exec`, and `env -S`), and a heredoc fed to a
-    shell (`bash <<EOF`): their commands are read. A pipe into a shell and a script file stay programs.
+  - `bash -c '…'` and `sh -c '…'` (also `"bash" -c`, `bash -c -- '…'`, `bash --rcfile X -c`, after `xargs`,
+    `find -exec` or `/usr/bin/env`, and `env -S`), and a heredoc fed to a shell (`bash <<EOF`): their commands
+    are read. A pipe into a shell and a script file stay programs.
   - Targets made when the command runs (`f=docs/work/F-1/work.md; echo x >> "$f"`, `> "$OUT"`, `xargs rm`).
-  - `nohup`, and wrappers with options (`nice -n 5`, `timeout 5`, `sudo -u x`, `env -i`, `command -p`,
-    `time -p`, `stdbuf -oL`, `exec -a`), which hid the command after them in every phase.
+  - `nohup`, and wrappers with options (`nice -n 5`, `timeout 5`, `sudo -u x`, `sudo --user x`, `env -i`,
+    `command -p`, `time -p`, `stdbuf -oL`, `exec -a`), also named by a path (`/usr/bin/env`), which hid the
+    command after them in every phase; GNU `time -o <file>` writes its file.
 
   Values the guard can work out are used, so these are no longer blocked by mistake: `tmp=$(mktemp); … >
   "$tmp"`, `> "$(mktemp)"`, `> "$TMPDIR/x"`, `> "$PWD/docs/n.md"`, `> "docs/log-$(date +%F).md"`, `for f in
@@ -36,7 +39,8 @@ review the diff and commit it. A release that needs you to do something says so 
     shells): write the commands themselves in a quoted string.
 
   Still known issues: links made by other programs, a run-time value that climbs out of a temp folder with
-  `..`, the output of file-listing commands (refused rather than read), and pipes into a shell.
+  `..`, the output of file-listing commands (refused rather than read), pipes into a shell, and programs
+  such as `flock`, `watch` or `parallel` that run a command.
 - **Fix: Slack and Teams webhook address no longer on the command line.** `oomm.sh notify` used to pass
   the webhook address to `curl` as an argument, where anyone who can list processes on the machine or
   runner could read it. It now goes to `curl` on standard input, as the tracker's token already does.

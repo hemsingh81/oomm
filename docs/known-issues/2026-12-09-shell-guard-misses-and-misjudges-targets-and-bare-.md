@@ -28,6 +28,8 @@ numbered item and the issues split off from it (lists below). What's left:
 - **Programs and interpreters** aren't parsed, by design: a pipe into a shell (`… | sh`), a script file
   (`bash x.sh`, `bash -s < x.sh`), `python -c`, `node -e` and the like (Q5 of
   `docs/work/2026-12-12-guard-runtime/`). Shell `-c` strings and heredocs fed to a shell are read.
+- **Other programs that run a command** (`chronic`, `ionice`, `flock`, `caffeinate`, `watch`, `parallel`)
+  aren't read as wrappers: the command after them is not judged.
 - **A run-time value that climbs back with `..`** after an absolute folder outside the repository
   (`echo x > "/tmp/$f"` with `f=../<repository>/…` set outside the command): such a name is taken to stay in
   that folder and is allowed (Q1 (a) of `docs/work/2026-12-12-guard-runtime/`).
@@ -48,7 +50,9 @@ numbered item and the issues split off from it (lists below). What's left:
     words or globs); any other is judged by its last part: refused in every phase when it could be a
     `work.md` or a folder holding work items, otherwise code.
 26. **`xargs`, `nohup` and wrappers with options** (`nice -n 5`, `timeout 5`, `sudo -u x`, `env -i`,
-    `command -p`, `time -p`, `stdbuf -oL`, `exec -a`) no longer hide the command after them.
+    `command -p`, `time -p`, `stdbuf -oL`, `exec -a`, and long options with a value such as `sudo --user
+    root` or `timeout --signal KILL 5`), also named by a path (`/usr/bin/env`, `/usr/bin/xargs`) or spelled
+    `\nohup`, no longer hide the command after them.
 27. **Over 1,000 paths** (a big patch, a stash, a `find`): exempt paths and untracked ignored ones no longer
     count as code.
 
