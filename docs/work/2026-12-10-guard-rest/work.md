@@ -3,12 +3,12 @@ id: 2026-12-10-guard-rest
 title: Shell guard: remaining gaps (git rm/clean/reset/mv, pathspec-from-file, tracked ignored files, Kelvin, U+0001, braces, sed redirects)
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-10-guard-rest
-phase: qa   # one of the tier's phases, or done
+phase: release   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
 owner: Hem Singh <hemsingh81@gmail.com>   # who is driving it now
-waiting_on:    # who or what it is blocked on, e.g. "product-owner: approve spec"
+waiting_on: Hem Singh: approve release   # who or what it is blocked on, e.g. "product-owner: approve spec"
 created: 2026-12-10   # last activity = last row of log.md
 # Approvals. Recorded by .oomm/oomm.sh approve, which checks the approver's role.
 discovery_approved: false
@@ -45,8 +45,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase qa since 2026-12-11. Last: Review round 4: approve (plus shellcheck quoting, re-checked).
-- **Next step:** QA subagent verifies requirement.md row by row on 23d259e and runs the full suite; record qa.md, write release.md, then ask Hem for the release approval.
+- **State:** Phase release since 2026-12-11. Last: QA pass.
+- **Next step:** Hem approves the release; commit, push, mark PR #33 ready, merge once CI is green and Hem says yes. Record QA's two observations (the 1,000-path cap's wrong block; `nohup`/`xargs rm`) as known issues if Hem wants.
 - **Open questions:** none
 - **Watch out for:** shellcheck isn't installed locally: only CI checks it. Directives must sit before a whole command (SC1124).
 
