@@ -47,19 +47,19 @@ sequenceDiagram
 ## Steps
 | # | Step | Code | Notes |
 |---|------|------|-------|
-| 1 | `advance` refuses if the current phase's document is missing | `template/.oomm/oomm.sh:139-140` | Document name from `output_of` (`template/.oomm/lib.sh:124-130`); `implement` and `delivery` have none |
-| 2 | `advance` refuses at a gate whose flag isn't `true` | `template/.oomm/oomm.sh:141-143` | Gates come from `process.gates` (`template/.oomm/lib.sh:99-105`) |
-| 3 | Closing (next phase `done`): an expedited item needs `confirm-expedite`; on the item's branch the code must be committed | `template/.oomm/oomm.sh:145-151`, `template/.oomm/lib.sh:431-443` | Commit-before-close (v1.2.8): done freezes the code as committed |
-| 4 | Move: set `phase`, `waiting_on` (phase owner in team mode), log row, Handoff with placeholder | `template/.oomm/oomm.sh:152-157`, `template/.oomm/lib.sh:265-270` | |
+| 1 | `advance` refuses if the current phase's document is missing | `template/.oomm/oomm.sh:139-140` | Document name from `output_of` (`template/.oomm/lib.sh:128-134`); `implement` and `delivery` have none |
+| 2 | `advance` refuses at a gate whose flag isn't `true` | `template/.oomm/oomm.sh:141-143` | Gates come from `process.gates` (`template/.oomm/lib.sh:103-109`) |
+| 3 | Closing (next phase `done`): an expedited item needs `confirm-expedite`; on the item's branch the code must be committed | `template/.oomm/oomm.sh:145-151`, `template/.oomm/lib.sh:435-447` | Commit-before-close (v1.2.8): done freezes the code as committed |
+| 4 | Move: set `phase`, `waiting_on` (phase owner in team mode), log row, Handoff with placeholder | `template/.oomm/oomm.sh:152-157`, `template/.oomm/lib.sh:269-274` | |
 | 5 | STOP when the next phase's usual owner role isn't one of the current person's roles | `template/.oomm/oomm.sh:161-166` | Team mode only; `advance --to` hides STOP while catching up (`:192-194`) |
 | 6 | `wait <id> "<who: what>"` records who it is blocked on | `template/.oomm/oomm.sh:318-327` | Empty text clears it |
 | 7 | `approve` needs `--quote` with the approver's words | `template/.oomm/oomm.sh:223` | |
 | 8 | With `process.approvals_via_pr`, `approve` outside CI refuses and points to `/oomm approve` | `template/.oomm/oomm.sh:200-208`, `:224` | |
-| 9 | Approving for someone else needs `--via "<where>"` | `template/.oomm/oomm.sh:225`, `template/.oomm/lib.sh:229-232` | |
+| 9 | Approving for someone else needs `--via "<where>"` | `template/.oomm/oomm.sh:225`, `template/.oomm/lib.sh:233-236` | |
 | 10 | Phase must be in the tier, be a gate, and its document must exist | `template/.oomm/oomm.sh:229-232` | |
-| 11 | Release gate: refuses while code outside the exempt paths is uncommitted | `template/.oomm/oomm.sh:233-236`, `template/.oomm/lib.sh:432-437` | Commit-before-release (v1.2.8) |
-| 12 | Role check: the person must be in the roster with a role in `team.approvers[phase]` | `template/.oomm/oomm.sh:237-238`, `template/.oomm/lib.sh:273-285` | Solo mode (no members): anyone |
-| 13 | Optional `require_distinct_approver`: whoever changed the document can't approve it | `template/.oomm/oomm.sh:239-240`, `template/.oomm/lib.sh:236-247` | Uses `git log` authors and uncommitted changes |
+| 11 | Release gate: refuses while code outside the exempt paths is uncommitted | `template/.oomm/oomm.sh:233-236`, `template/.oomm/lib.sh:436-441` | Commit-before-release (v1.2.8) |
+| 12 | Role check: the person must be in the roster with a role in `team.approvers[phase]` | `template/.oomm/oomm.sh:237-238`, `template/.oomm/lib.sh:277-289` | Solo mode (no members): anyone |
+| 13 | Optional `require_distinct_approver`: whoever changed the document can't approve it | `template/.oomm/oomm.sh:239-240`, `template/.oomm/lib.sh:240-251` | Uses `git log` authors and uncommitted changes |
 | 14 | Record flag and `_by` (`who[ via where] on date`), clear `waiting_on` | `template/.oomm/oomm.sh:241-243` | |
 | 15 | If the item is at that phase, advance with `Approved by …: "<quote>"` as the note; otherwise only a log row | `template/.oomm/oomm.sh:245-249` | Then tracker comment (`:250`) |
 | 16 | `/oomm approve <phase> [<item>]` on a PR: CI maps the GitHub login to a roster member and runs the same `approve` with `--via "pull request N"`, commits as `oomm[bot]`, pushes, re-runs the check | `template/.oomm/ci/oomm-pr-command.sh:22-81`, `:57-70` | Only OWNER/MEMBER/COLLABORATOR (`:22-25`); roster from the default branch |

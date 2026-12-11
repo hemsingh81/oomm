@@ -42,7 +42,7 @@ flowchart LR
 | External | How Oomm talks to it | Code |
 |----------|----------------------|------|
 | AI tools | Each tool's hook config calls `.oomm/hooks/run.sh <flavour> <event>`; instructions via `AGENTS.md` and skills | `template/.oomm/tools.sh:135-313`, `template/.oomm/hooks/run.sh:1-19` |
-| git | Every read and write of state; work items are matched to the current branch | `template/.oomm/lib.sh:72`, `template/.oomm/lib.sh:333-344` |
+| git | Every read and write of state; work items are matched to the current branch | `template/.oomm/lib.sh:76`, `template/.oomm/lib.sh:337-348` |
 | GitHub | `oomm.yml` jobs: PR check, `/oomm` commands, daily due issue, dashboard | `template/.github/workflows/oomm.yml:30-243` |
 | GitHub Releases | `install.sh` downloads `oomm-vX.Y.Z.tar.gz` and `SHA256SUMS` | `install.sh:34-78` |
 | npm | `npx oomm-ai-kit` runs the packaged `install.sh` | `bin/oomm.js:8-13`, `package.json:27-35` |
@@ -91,7 +91,7 @@ flowchart TB
 | Installer | bash | Install or upgrade into a repo; download and verify a release when run without `template/` next to it | `install.sh:1-255` |
 | npx wrapper | Node >= 18 | Run the packaged `install.sh` with bash; default target `.` | `bin/oomm.js:1-22`, `package.json:36-38` |
 | Engine | bash + jq | All state changes: `new`, `advance`, `approve`, `reset`, `retier`, `wait`, `expedite`; `find`, `status`, `index`, `drift`, `stale`, `kb new`, `validate`, `upgrade` | `template/.oomm/oomm.sh:1-1319` (dispatch `:1276-1319`) |
-| Shared rules | bash | Config reading, tier/phase/gate logic, roster and approver checks, front matter read/write, `edit_allowed` | `template/.oomm/lib.sh:1-558` |
+| Shared rules | bash | Config reading, tier/phase/gate logic, roster and approver checks, front matter read/write, `edit_allowed` | `template/.oomm/lib.sh:1-564` |
 | Tool support | bash | Generate per-tool files, `tools sync/check`, `models`, `route`, `check`, `setup`, `doctor`, `pack` | `template/.oomm/tools.sh:1-638` |
 | Tracker | bash + curl | Import tickets, comment and transition on phase changes | `template/.oomm/tracker.sh:1-459` |
 | Reports | bash + awk | `metrics` and `audit` from `log.md` rows across branches | `template/.oomm/reports.sh:1-191` |
@@ -114,8 +114,8 @@ Technology:
 | bash | 3.2+ (macOS default); no associative arrays | `template/.oomm/lib.sh:3`, `.github/workflows/test.yml:18-21` |
 | jq | required by engine and hooks | `template/.oomm/oomm.sh:14`, `template/.oomm/hooks/run.sh:24` |
 | git | 2.31+ for `GIT_CONFIG_KEY_n` | `template/.oomm/lib.sh:5-10` |
-| awk, sed, date (BSD or GNU) | both flavours handled | `template/.oomm/lib.sh:84`, `template/.oomm/oomm.sh:25` |
-| curl | upgrade, release download, tracker, notify | `install.sh:36`, `template/.oomm/lib.sh:176-181` |
+| awk, sed, date (BSD or GNU) | both flavours handled | `template/.oomm/lib.sh:88`, `template/.oomm/oomm.sh:25` |
+| curl | upgrade, release download, tracker, notify | `install.sh:36`, `template/.oomm/lib.sh:180-185` |
 | gh CLI | CI comments, GraphQL, attestation verify | `template/.oomm/ci/oomm-pr-status.sh:109-116`, `install.sh:62` |
 | Node | >= 18, only for `npx` | `package.json:36-38` |
 | GitHub Actions | PR check and release | `template/.github/workflows/oomm.yml`, `.github/workflows/release.yml` |
@@ -123,14 +123,14 @@ Technology:
 
 ## Cross-cutting concerns
 - **Authentication and authorisation:** no login of its own. Identity is `git config user.name/email`
-  (`template/.oomm/lib.sh:74-78`). Who may approve a gate is `team.approvers[phase]` matched against
-  the roster (`template/.oomm/lib.sh:273-285`); with no roster (solo mode) anyone may
-  (`template/.oomm/lib.sh:275`). Optional: distinct approver (`template/.oomm/lib.sh:236-247`), approvals only
+  (`template/.oomm/lib.sh:78-82`). Who may approve a gate is `team.approvers[phase]` matched against
+  the roster (`template/.oomm/lib.sh:277-289`); with no roster (solo mode) anyone may
+  (`template/.oomm/lib.sh:279`). Optional: distinct approver (`template/.oomm/lib.sh:240-251`), approvals only
   via PR comments (`template/.oomm/oomm.sh:200-208`), signed approvals
   (`template/.oomm/ci/oomm-pr-status.sh:161-191`). CI takes the roster and scripts from the default
   branch so a PR can't change who may approve (`template/.github/workflows/oomm.yml:74-94`).
 - **Configuration and secrets:** settings in `.oomm/config.json`, read through `cfg`
-  (`template/.oomm/lib.sh:93-105`); built-in defaults when it is missing or invalid
+  (`template/.oomm/lib.sh:97-109`); built-in defaults when it is missing or invalid
   (`template/.oomm/lib.sh:39-52`). Secrets only from the environment: tracker tokens
   (`template/.oomm/tracker.sh:9-14`, passed to curl on stdin `:134-147`) and webhooks
   (`template/.oomm/notify.sh:3-4`, passed to curl on stdin `:80-83`). The dashboard strips email addresses
@@ -149,7 +149,7 @@ Technology:
 - **Deployment and environments:** nothing is deployed. Oomm is installed into a repository and
   upgraded from GitHub releases; see [install, upgrade and release](flows/install-upgrade-release.md).
 - **bash 3.2 portability:** no associative arrays (`template/.oomm/lib.sh:3`); BSD and GNU `date` both
-  tried (`template/.oomm/lib.sh:84`, `template/.oomm/oomm.sh:25`); CI runs every suite on macOS
+  tried (`template/.oomm/lib.sh:88`, `template/.oomm/oomm.sh:25`); CI runs every suite on macOS
   `/bin/bash` 3.2 and on Linux (`.github/workflows/test.yml:17-21`). Scripts must keep LF endings
   (`template/.gitattributes:6-9`, checked by `doctor` `template/.oomm/tools.sh:532-534`).
 - **quotePath:** `lib.sh` exports `core.quotePath=false` to every git call so non-ASCII file names are
@@ -160,7 +160,7 @@ Technology:
   `tools check` regenerates into a temp dir and compares (`template/.oomm/tools.sh:364-383`); the PR
   check fails on a mismatch (`template/.oomm/ci/oomm-pr-status.sh:296-302`).
 - **Enforcement in three places:** AI tool pre-tool hooks, the git pre-commit hook and the PR check all
-  call the same `edit_allowed` (`template/.oomm/lib.sh:446-501`). See
+  call the same `edit_allowed` (`template/.oomm/lib.sh:450-505`). See
   [edit guard and PR check](flows/edit-guard-and-pr-check.md).
 
 ## Key decisions

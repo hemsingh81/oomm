@@ -1,6 +1,6 @@
 ---
 id: 2026-12-09-shell-guard-misses-and-misjudges-targets-and-bare-
-title: Shell guard can't see a cd or a path made inside eval, a function or the same command
+title: Shell guard misses links made by other programs in the same command
 severity: low
 status: open              # open | workaround | fixed | wont-fix
 owner: Hem Singh <hemsingh81@gmail.com>
@@ -10,54 +10,53 @@ work_item: docs/work/2026-12-10-guard-rest/
 sources: template/.oomm/hooks/guard-bash.sh
 ---
 
-# Known issue: Shell guard can't see a cd or a path made inside eval, a function or the same command
+# Known issue: Shell guard misses links made by other programs in the same command
 
 ## What happens
-Found during the review of `docs/work/2026-12-09-guard-cd-paths/`. The list was eight items on `main`
-(v1.2.8); `docs/work/2026-12-10-guard-gaps/` fixed items 1–4 and 6–8. What's left (item 5 and what that
-work found it couldn't reach) is still open:
+The list began as eight items on `main` (v1.2.8). `docs/work/2026-12-10-guard-gaps/` and
+`docs/work/2026-12-10-guard-rest/` fixed or now refuse every numbered item (lists below). What's left:
 
-5. **A `cd` the guard can't see.** `eval 'cd docs'`, a backtick that prints `cd`, a shell function that
-   changes folder (such as zoxide's `z`), or a `cd` built at run time from a variable or an expansion
-   (`x=c; $x"d" docs`, `$(printf c)d docs`, `${1}d docs`, ANSI-C quoting such as `$'\x63d' docs`) aren't
-   recognised as a `cd`, so later relative writes are judged in the starting folder. Writes inside `eval`
-   strings aren't seen either. Parsing these is out of reach for a guard rail.
-9. **A symlink or folder made earlier in the same command.** `ln -s <repo> /tmp/l && echo x >
-   /tmp/l/src/a.js`: the guard looks at the file system before the command runs, so `/tmp/l` isn't a
-   symlink yet and the target is judged as outside the repository. Same class as item 5.
-10. **Folder forms after a `cd`.** `cd docs/work && rm -rf F-1` is a relative target after a `cd`, so it
-    counts as "could be any file": refused while code may not change, allowed once it may (Hem chose to
-    record this rather than refuse every relative recursive target after a `cd`). The same goes for a
-    folder copied or moved to a relative place after a `cd` (`cd docs/work && mv /tmp/x G-9`). A relative
-    name after a `cd` that could be a `work.md` (`WORK.md`, `w*`, `*`) is refused in every phase.
-11. **Commands that change files without naming them.** `git apply`, `patch` and `git stash pop` count
-    as "could be any file", so once code may change they can also change a `work.md`. `git rm`, `git
-    clean`, `git reset --hard` and `git mv` aren't parsed at all (they can remove code or an item folder).
-12. **zsh glob syntax beyond `* ? [ ] { }` and `**`** (qualifiers, `EXTENDED_GLOB`). `(` and `)` already
-    split the word, so `work.md(.)` and `(#i)WORK.md` are still seen as `work.md`.
-13. **`--pathspec-from-file`.** `git restore --pathspec-from-file=<file>` (or `=-`, from standard input)
-    and the same for `git checkout` name no path on the command line, so the guard sees nothing to judge
-    and allows them in every phase, a `work.md` in the list included. Also on `main`.
-14. **A tracked file that matches an ignore rule.** The git-ignored shortcut (`git check-ignore -- "$rel"
-    "$rel/"`) asks only whether a rule matches, not whether the file is tracked, so with `*.log` in
-    `.gitignore` and `src/keep.log` committed anyway, a shell write to `src/keep.log` is allowed while code
-    is blocked. Also on `main`.
-16. **A new `work.md` spelled with the Kelvin sign (U+212A).** On a case-insensitive file system (APFS)
-    `worK.md` with that `K` is `work.md`. The guard recognises it only when the file or folder already
-    exists, so `mkdir docs/work/N8; echo x > docs/work/N8/wor<K>.md` (or `docs/wor<K>/N9/work.md`) can
-    create a new item's `work.md`. Fix: fold `\xE2\x84\xAA` to `k` before the `work.md` and `docs/work`
-    checks (K is the only letter of those names with a non-ASCII case fold).
-17. **A raw U+0001 byte in a command** counts as "any file", not "could be a `work.md`": where code may
-    change, `ln -s docs/work/T-1 "a<01>b"` then `echo x > "a<01>b/work.md"` writes the item's `work.md`
-    (also before this fix). The other way round, a raw byte in a heredoc or quoted text now blocks a
-    command wherever code isn't allowed. Fix: refuse any command holding a raw U+0001 in every phase.
-18. **`..` inside a brace list the guard doesn't expand.** Past the 64-word budget a list is judged in its
-    `*` form, which hides a `..` part: under a test item, `tee <64-word list> tests/{../src/a.js,x}` writes
-    `src/a.js` (also on `main`). Fix: count an unexpanded list holding `..` or `/` as any file.
-19. **A redirect after `sed -i`'s files is read as a file.** `sed -i '' s/a/b/ docs/x.md 2>/dev/null`
-    names `2>/dev/null` as a target, which counts as code, so the command is refused wherever code may not
-    change (a wrong block; also on `main`). Workaround: leave the redirect out. Fix: drop redirection words
-    from `sed -i` operands.
+- **Links made by other programs.** A write through a symlink made in the same command by `tar`, `unzip`,
+  `rsync`, `git clone`, a script, or `cp -R`/`-a` of a folder holding links. The guard looks at the file
+  system before the command runs, so it judges the path as it is before the link exists. Links made by `ln`
+  in the same command are handled.
+- **Hard links made before the command** by other means: a write to one is judged by its own path, not by
+  the file it shares.
+- **Relative folder names after a `cd`** (item 10) other than `.`, `..`, `docs`, `work` or an item id count
+  as "could be any file": refused while code may not change, allowed once it may.
+- **Programs and interpreters** aren't parsed, by design. Separate known issues cover some of the cases:
+  `2026-12-11-shell-guard-a-target-made-when-the-command-runs.md`,
+  `2026-12-11-shell-guard-bash-c-and-sh-c-strings-are-not-read.md`,
+  `2026-12-11-shell-guard-find-delete-and-find-exec-rm-are-not-p.md`,
+  `2026-12-11-shell-guard-git-stash-push-is-not-checked.md`.
+
+### Fixed or refused by docs/work/2026-12-10-guard-rest/
+5. **A `cd` the guard can't see.** Every `eval` is refused in every phase. So is a command name made when
+   the command runs (`$EDITOR file`, `$(which python3) x.py`, `${1}d docs`, `$'\x63d' docs`); write the
+   name out instead. A shell function, an alias, `source` or `.` counts as a `cd`.
+9. **A symlink or folder made earlier in the same command.** A write at or under a place a link made by
+   `ln` in the same command lands is refused in every phase. A hard link's sources are judged too, and a
+   destination that doesn't exist yet is also judged as `<destination>/<name of the source>`.
+10. **Folder forms after a `cd`.** Removing, moving or copying a relative `.`, `..`, `docs`, `work` or an
+    existing item id after a `cd` is refused in every phase.
+11. **Commands that change files without naming them.** `git rm`, `git mv`, `git clean` (no paths: the
+    untracked files), `git reset --hard`/`--merge`/`--keep` (no paths: the changed files), `git stash
+    pop`/`apply` (the stash's paths), `patch`, `git apply` and `git am` (the paths in the patch) are
+    judged by the files they touch, also after git's global options (`git -C`, `-c`, `--no-pager`). A patch
+    the guard can't read (from a pipe or `-`) is refused in every phase; save it to a file first.
+12. **zsh glob syntax.** Groups, `^`, `#`, `~` and `<n-m>` are read as `*` and judged by what they match. A
+    group the guard can't read is refused in every phase.
+13. **`--pathspec-from-file`.** Judged as the whole repository folder: code, and refused while a `work.md`
+    has uncommitted changes.
+14. **A tracked file that matches an ignore rule** isn't treated as ignored.
+16. **Letters the file system folds.** `work.md` and `docs` spelled with U+212A (KELVIN SIGN) or U+017F
+    (LONG S) are recognised before the file exists, in the shell guard and the edit guard.
+17. **A raw U+0001 byte** anywhere in a command is refused in every phase.
+18. **`..` or `/` inside a brace list past the 64-word budget** is refused in every phase.
+19. **Redirect words** (`2>/dev/null`, `>&2`) after `sed -i`, `cp`, `install` and the other parsed commands
+    aren't read as file operands.
+
+Also fixed there: writer commands spelled another way (`\rm`, `/bin/rm`, `s''ed`).
 
 ### Fixed by docs/work/2026-12-10-guard-gaps/
 1. `>|`, `>&file` and zsh's `>!`, `>>|`, `>>!` are read as redirects (the command was split at `|` and
@@ -93,14 +92,12 @@ Narrow ways past the guard, each needing a deliberately unusual command. The git
 PR check still catch hand approvals and tier changes, not every record edit.
 
 ## How to reproduce
-Feed each command to `.oomm/hooks/guard-bash.sh` on a branch with no work item: `eval 'cd docs'; echo x >
-../src/a.js` exits 0 where `cd docs; echo x > ../src/a.js` exits 2.
+On a branch with an item at implement: `tar -xf links.tar && echo x > link/work.md`, where the archive holds
+a symlink `link` to `docs/work/F-1`: allowed.
 
 ## Workaround
 None needed for normal use; AGENTS.md forbids working around the guard.
 
 ## Cause (if known)
-5 and 9: the guard parses the command text and looks at the file system before the command runs; it
-doesn't run the shell. 10: a relative path after a `cd` can't be placed. 11: these commands don't name
-the files they change. 13 and 14: found in the third review of `docs/work/2026-12-10-guard-gaps/`, outside its
-scope (both also on `main`).
+The guard parses the command text and looks at the file system before the command runs; it doesn't run
+the shell or the programs it calls.
