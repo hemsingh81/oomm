@@ -31,6 +31,8 @@ and each is now refused or allowed as it should be. Full suite: e2e 606/0. Timin
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R2-B1 | blocking | An `eval` or a run-time command name inside `$((…))` or `((…))` is never read, because the arithmetic skip (`guard-bash.sh:241`, `:252`) hides the `$( )` and backticks inside it: `(( $(eval "…work.md") ))` is allowed at implement | |
-| R2-S1 | should-fix | Checkout/restore after a `cd` is refused whenever any `work.md` differs from the source, even when committed (`cd src && git checkout HEAD~1 -- a.js`, `cd web && git checkout main -- package.json`) | |
-| R2-S2 | should-fix | `lib.sh` line references in the living pages are off by 1–4 after the round 1 fixes | |
+| R2-B1 | blocking | An `eval` or a run-time command name inside `$((…))` or `((…))` is never read, because the arithmetic skip (`guard-bash.sh:241`, `:252`) hides the `$( )` and backticks inside it: `(( $(eval "…work.md") ))` is allowed at implement |  Fixed: arithmetic is its own context; `$( )` and backticks inside it are read |
+| R2-S1 | should-fix | Checkout/restore after a `cd` is refused whenever any `work.md` differs from the source, even when committed (`cd src && git checkout HEAD~1 -- a.js`, `cd web && git checkout main -- package.json`) |  Fixed: only an operand that could name a folder holding work items; "differs from <source>" message |
+| R2-S2 | should-fix | `lib.sh` line references in the living pages are off by 1–4 after the round 1 fixes |  Fixed: references regenerated from the function lines |
+
+Fixes in 999a996, tests first (9 new cases failed before): e2e 617/0, full suite passes on /bin/bash 3.2.
