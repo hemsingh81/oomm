@@ -480,6 +480,11 @@ for c in 'env -iu X cp /tmp/a src/a.js' "env -iu X sh -c 'echo x > src/a.js'" "e
   'sudo -nu root cp /tmp/a src/a.js' 'timeout -vs KILL 5 cp /tmp/a src/a.js' 'env -iC /tmp cp /tmp/a src/a.js'; do
   t "bash: $c blocked" 2 "$(gbash "$c")"
 done
+# review round 5
+c='for f in'; for i in $(seq 1 100); do c+=" n$i"; done; c+='; do echo x > docs/$f.md; done'
+t "bash: a 100-word loop writing docs/\$f.md allowed" 0 "$(gbash "$c")"
+c='for f in a b c d e f g h i j; do'; for j in 1 2 3 4 5 6 7; do c+=" echo x > docs/\$f/$j.md;"; done; c+=' done'
+t "bash: a 10-word loop with seven docs/\$f/… writes allowed" 0 "$(gbash "$c")"
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
@@ -930,6 +935,18 @@ t "bash: git checkout main -- \"__\$P\" refused" 2 "$(gbash 'git checkout main -
 t "bash: cd <item> && … >> __z/../work.md refused" 2 "$(gbash 'cd docs/work/F-1 && mkdir -p __z && echo x >> __z/../work.md')"
 t "bash: echo x > src/__init__.py allowed" 0 "$(gbash 'echo x > src/__init__.py')"
 t "bash: \$HO\$g with g=ME/../…/work.md refused" 2 "$(gbash 'ls ~; mkdir -p ME; g=ME/../docs/work/F-1/work.md; echo x >> $HO$g')"
+# review round 5
+c=''; for e in md txt csv json yml html log; do c+="for x in a b c d e f g h i j; do echo x > docs/\$x.$e; done; "; done
+t "bash: seven 10-word loops writing docs/\$x.* allowed" 0 "$(gbash "$c")"
+t "bash: sudo -R / rm -rf <item> refused" 2 "$(gbash 'sudo -R / rm -rf docs/work/F-1')"
+t "bash: sudo --chroot / rm -rf <item> refused" 2 "$(gbash 'sudo --chroot / rm -rf docs/work/F-1')"
+mk=$(printf '\002'); p3='+++'; p2='---'
+printf '%s a/%s__ANY_RT__/work.md\n%s b/%s__ANY_RT__/work.md\n@@ -1 +1,2 @@\n x\n+y\n' "$p2" "$mk" "$p3" "$mk" > "$W/raw3.patch"
+ln -s docs/work/F-1 "${mk}__ANY_RT__"
+t "bash: patch -p1 < a patch naming a \\002 path (a link to an item) refused" 2 "$(gbash "patch -p1 < $W/raw3.patch")"
+t "bash: patch -p1 -i a patch naming a \\002 path refused" 2 "$(gbash "patch -p1 -i $W/raw3.patch")"
+t "bash: git apply of a patch naming a \\002 path refused" 2 "$(gbash "git apply $W/raw3.patch")"
+rm "${mk}__ANY_RT__"
 ln -s work/F-1/work.md docs/l.md
 t "bash: git apply of 1,000 docs files and a link to work.md refused" 2 "$(gbash "git apply $W/big-link.patch")"
 rm docs/l.md
