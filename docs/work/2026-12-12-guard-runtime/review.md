@@ -69,9 +69,11 @@ under 3 s). Awk programs give identical output under BSD awk, mawk and busybox a
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R4-B1 | blocking | `emit` passes any target starting with `__` through as a marker (`:722`, also `:790`, `:2239-2292`), skipping the run-time, after-cd and `~` rules: `echo x >> "__$OUT"` and `cd docs/work/F-1 && echo x >> __z/../work.md` write the record at implement (the line predates this item) | |
-| R4-B2 | blocking | VAR_AWK `subst` (`:1325`) writes a kept name back unbraced, so a following value glues onto it: `$HO$g` with `g=ME/…` becomes `$HOME/…` and is resolved outside the repository | |
-| R4-S1 | should-fix | the marker-name refusal (`:40-45`) runs over the raw command in every phase, so `grep -n '__ANY__' …`, `git log -S__TILDE__`, a commit message or a docs heredoc naming a marker is refused | |
-| R4-S2 | should-fix | bundled wrapper options ending in a value letter (`env -iu X`, `sudo -nu root`, `timeout -vs KILL`, `env -iC /tmp`) hide the command | |
-| R4-N1 | nit | the command-word skip tests the normalised word, so `__S\H1__` is skipped but not refused (`:625`) | |
-| R4-N2 | nit | the e2e "under 5 s" timing test could flake on a loaded CI runner | |
+| R4-B1 | blocking | `emit` passes any target starting with `__` through as a marker (`:722`, also `:790`, `:2239-2292`), skipping the run-time, after-cd and `~` rules: `echo x >> "__$OUT"` and `cd docs/work/F-1 && echo x >> __z/../work.md` write the record at implement (the line predates this item) |  Fixed: every emitted marker starts with a `\002` byte; a raw `\002` in a command is refused; matches use the byte, never a typed `__*` |
+| R4-B2 | blocking | VAR_AWK `subst` (`:1325`) writes a kept name back unbraced, so a following value glues onto it: `$HO$g` with `g=ME/…` becomes `$HOME/…` and is resolved outside the repository |  Fixed: kept names written braced |
+| R4-S1 | should-fix | the marker-name refusal (`:40-45`) runs over the raw command in every phase, so `grep -n '__ANY__' …`, `git log -S__TILDE__`, a commit message or a docs heredoc naming a marker is refused |  Fixed: the marker-name refusal is removed (made unnecessary by the `\002` markers) |
+| R4-S2 | should-fix | bundled wrapper options ending in a value letter (`env -iu X`, `sudo -nu root`, `timeout -vs KILL`, `env -iC /tmp`) hide the command |  Fixed: value letters per wrapper, read inside bundles |
+| R4-N1 | nit | the command-word skip tests the normalised word, so `__S\H1__` is skipped but not refused (`:625`) |  Fixed by the `\002` markers |
+| R4-N2 | nit | the e2e "under 5 s" timing test could flake on a loaded CI runner |  Fixed: bound 20 s, time printed; loop past the budget is a run-time name (90 segments now 1.3 s) |
+
+CI on acc31a6 (round 3 code): Ubuntu passed with shellcheck; macOS failed only the 5 s timing test (R4-N2). Fixes in a49ada4 (tests: 21 of 25 new cases wrong on 447d021), 6c49619 (guard), e84a85d (docs): e2e 931/0, full suite passes on /bin/bash 3.2.
