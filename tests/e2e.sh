@@ -453,12 +453,20 @@ done
 t "bash: bash -c -- 'npm test' allowed" 0 "$(gbash "bash -c -- 'npm test'")"
 t "bash: time -o /tmp/… ls allowed" 0 "$(gbash 'time -o /tmp/oomm-time ls')"
 t "bash: /usr/bin/env FOO=1 ls allowed" 0 "$(gbash '/usr/bin/env FOO=1 ls')"
+# review round 2 (docs/work/2026-12-12-guard-runtime/review.md)
+for c in 'ls | xargs --eof rm -rf' 'ls | xargs --max-lines rm -rf' "env -S'rm src/a.js'" 'env -S"rm src/a.js"' \
+  "env --split-string='rm src/a.js'" "env --split-string 'rm src/a.js'" 'time -f %e rm src/a.js' \
+  'time --format %e rm src/a.js' 'for f in docs/n.md src/a.js; do echo x > "$f"; done'; do
+  t "bash: $c blocked" 2 "$(gbash "$c")"
+done
+t "bash: for f in <two docs files>; > \"\$f\" allowed" 0 "$(gbash 'for f in docs/n.md docs/sub/n.md; do echo x > "$f"; done')"
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
 t "bash: find -name <folder> -exec rm -r {} \; of code blocked" 2 "$(gbash 'find src -name lib -exec rm -r {} \;')"
 t "bash: find -name <folder> -exec rm --recursive of code blocked" 2 "$(gbash 'find src -name lib -exec rm --recursive {} +')"
 t "bash: find -name <folder> -exec rm -f {} (no -r) allowed for a folder name" 0 "$(gbash 'find src -name lib -exec rm -f {} +')"
+t "bash: find -name <folder> -exec mv {} /tmp of code blocked" 2 "$(gbash 'find . -name lib -exec mv {} /tmp/l \;')"
 rm -rf src/lib
 # "$x"text: the quoted variable stays a variable
 t "bash: f=…; cp x \"\$f\"_bak (a docs file) allowed" 0 "$(gbash 'f=docs/n; cp x "$f"_bak')"
@@ -860,6 +868,29 @@ t "bash: \"\$TMP\"DIR/../work.md refused" 2 "$(gtt 'echo x > "$TMP"DIR/../docs/w
 t "bash: \$TMP\"DIR\"/../work.md refused" 2 "$(gtt 'echo x > $TMP"DIR"/../docs/work/F-1/work.md')"
 t "bash: f=…work.md; cp x \"\$f\"_bak allowed" 0 "$(gbash 'f=docs/work/F-1/work.md; cp x "$f"_bak')"
 t "bash: a use before the assignment isn't its value" 2 "$(gbash 'echo x >> "$f"; f=docs/n.md')"
+# review round 2 (docs/work/2026-12-12-guard-runtime/review.md)
+t "bash: find -maxdepth 1 -name work -exec mv {} {}.bak refused" 2 "$(gbash 'find docs -maxdepth 1 -name work -exec mv {} {}.bak \;')"
+t "bash: find -name <item> -exec mv {} {}.old refused" 2 "$(gbash 'find docs/work -name F-1 -exec mv {} {}.old \;')"
+t "bash: find -name work -exec mv {} /tmp refused" 2 "$(gbash 'find docs -name work -exec mv {} /tmp/w \;')"
+t "bash: find -name <item> -exec cp -R x {} refused" 2 "$(gbash 'find docs/work -name F-1 -exec cp -R /tmp/x {} \;')"
+t "bash: find -name '*.txt' -exec mv {} /tmp allowed" 0 "$(gbash "find docs/work/F-1 -name '*.txt' -exec mv {} /tmp/x \;")"
+t "bash: … || OUT=…; > \"\$OUT\" refused" 2 "$(gbash '[ -n "$OUT" ] || OUT=docs/r.md; echo x > "$OUT"')"
+t "bash: (f=…); >> \"\$f\" refused" 2 "$(gbash '(f=docs/n.md); echo x >> "$f"')"
+t "bash: f=… true; >> \"\$f\" refused" 2 "$(gbash 'f=docs/n.md true; echo x >> "$f"')"
+t "bash: while ! read -r f makes \$f unknown" 2 "$(gbash 'f=docs/n.md; while ! read -r f; do :; done; echo x >> "$f"')"
+t "bash: if …; then f=…; fi; >> \"\$f\" refused" 2 "$(gbash 'if true; then f=docs/n.md; fi; echo x >> "$f"')"
+t "bash: f=…; > \"\$f\" still allowed" 0 "$(gbash 'f=docs/n.md; echo x > "$f"')"
+t "bash: HOME=\$HOME; find ~/…/docs/work -name work.md -delete refused" 2 "$(HOME="$W" gbash 'HOME=$HOME; find ~/repo/docs/work -name work.md -delete')"
+t "bash: HOME=\$HOME; rm ~/…/work.md refused" 2 "$(HOME="$W" gbash 'HOME=$HOME; rm ~/repo/docs/work/F-1/work.md')"
+t "bash: cd …; rm ~+/…/work.md refused" 2 "$(gbash "cd $R && rm ~+/docs/work/F-1/work.md")"
+t "bash: find ~-/docs/work -name work.md -delete refused" 2 "$(gbash 'find ~-/docs/work -name work.md -delete')"
+t "bash: \$HO\\ME/../work.md refused" 2 "$(gbash 'mkdir -p ME && echo x >> $HO\ME/../docs/work/F-1/work.md')"
+t "bash: \$HO''ME/../work.md refused" 2 "$(gbash "mkdir -p ME && echo x >> \$HO''ME/../docs/work/F-1/work.md")"
+t "bash: \"\$(… >> \$f)\" before f=… refused" 2 "$(gbash 'echo "$(echo x >> $f)"; f=docs/n.md')"
+t "bash: bash -c '… \"\$f\"' before f=… refused" 2 "$(gbash "bash -c 'echo x >> \"\$f\"'; f=docs/n.md")"
+t "bash: f=…; \"\$(… >> \$f)\" allowed" 0 "$(gbash 'f=docs/n.md; echo "$(echo x >> $f)"')"
+t "bash: f=…; bash -c \"… \$f\" allowed" 0 "$(gbash 'f=docs/n.md; bash -c "echo x >> $f"')"
+t "bash: for f in <notes> <work.md>; >> \"\$f\" refused" 2 "$(gbash 'for f in docs/work/F-1/notes.md docs/work/F-1/work.md; do echo x >> "$f"; done')"
 ln -s work/F-1/work.md docs/l.md
 t "bash: git apply of 1,000 docs files and a link to work.md refused" 2 "$(gbash "git apply $W/big-link.patch")"
 rm docs/l.md
