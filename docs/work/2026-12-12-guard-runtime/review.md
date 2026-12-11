@@ -29,14 +29,18 @@ The `reviewer` subagent reviewed 76f188d on 2026-12-12. Every round 1 finding re
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R2-B1 | blocking | `find … -exec mv {} …` (and `git mv`) of a matched folder moves an item folder or `docs/work` in every phase (`find_targets` action loop `:946-950`; only `rm -r`/`rmdir` list folders) | |
-| R2-S1 | should-fix | regression from S5: `xargs --eof` and `--max-lines` take an optional value only with `=`, so `ls \| xargs --eof rm -rf` is allowed (WRAP_AWK `:80`, one_part `:1411`) | |
-| R2-S2 | should-fix | `env -S'…'`, `-S"…"`, `--split-string=…` and `--split-string …` aren't read (`PREP_AWK :213`) | |
-| R2-S3 | should-fix | GNU `time -f FORMAT` / `--format FORMAT` hides the command (also on `main`) | |
-| R2-S4 | should-fix | conditional, subshell and prefix-only assignments taken as definite (`[ -n "$OUT" ] \|\| OUT=docs/r.md`, `(f=…)`, `f=… true`, `! read`) (variable awk `:1265-1273`) | |
-| R2-S5 | should-fix | unresolved `~`, `~+`, `~-`, `$HOME` targets go to `__ANY__` without the last-part check (`emit :724-725`), so `HOME=$HOME; find ~/…/docs/work -name work.md -delete` and `rm ~+/docs/work/F-1/work.md` pass (also on `main`) | |
-| R2-S6 | should-fix | `$HO\ME/…` and `$HO''ME/…` are read as `$HOME` (strip at `:710` before the match) (also on `main`) | |
-| R2-S7 | should-fix | wrong block: `for f in docs/n.md docs/sub/n.md; …` judged as a literal brace list (`expand_braces :2010`), though the CHANGELOG lists it as fixed | |
-| R2-N1 | nit | array elements, namerefs and `${f:=…}` aren't tracked; list as residuals | |
-| R2-N2 | nit | N1 ordering doesn't apply to lifted or spliced text (`echo "$(echo x >> $f)"; f=…`) | |
-| R2-N3 | nit | drift still lists the closed `2026-12-09-…relative-paths…` issue (as N2) | |
+| R2-B1 | blocking | `find … -exec mv {} …` (and `git mv`) of a matched folder moves an item folder or `docs/work` in every phase (`find_targets` action loop `:946-950`; only `rm -r`/`rmdir` list folders) |  Fixed: `mv`, `git mv`, `ln`, `rsync`, `rmdir`, `cp -r/-R/-a` list matched folders |
+| R2-S1 | should-fix | regression from S5: `xargs --eof` and `--max-lines` take an optional value only with `=`, so `ls \| xargs --eof rm -rf` is allowed (WRAP_AWK `:80`, one_part `:1411`) |  Fixed |
+| R2-S2 | should-fix | `env -S'…'`, `-S"…"`, `--split-string=…` and `--split-string …` aren't read (`PREP_AWK :213`) |  Fixed |
+| R2-S3 | should-fix | GNU `time -f FORMAT` / `--format FORMAT` hides the command (also on `main`) |  Fixed |
+| R2-S4 | should-fix | conditional, subshell and prefix-only assignments taken as definite (`[ -n "$OUT" ] \|\| OUT=docs/r.md`, `(f=…)`, `f=… true`, `! read`) (variable awk `:1265-1273`) |  Fixed: new VAR_AWK counts only definite assignments |
+| R2-S5 | should-fix | unresolved `~`, `~+`, `~-`, `$HOME` targets go to `__ANY__` without the last-part check (`emit :724-725`), so `HOME=$HOME; find ~/…/docs/work -name work.md -delete` and `rm ~+/docs/work/F-1/work.md` pass (also on `main`) |  Fixed: unresolved `~`/`$HOME` forms go through the last-part judgement |
+| R2-S6 | should-fix | `$HO\ME/…` and `$HO''ME/…` are read as `$HOME` (strip at `:710` before the match) (also on `main`) |  Fixed: HOME matched before stripping |
+| R2-S7 | should-fix | wrong block: `for f in docs/n.md docs/sub/n.md; …` judged as a literal brace list (`expand_braces :2010`), though the CHANGELOG lists it as fixed |  Fixed: one target per loop word, capped at 64 |
+| R2-N1 | nit | array elements, namerefs and `${f:=…}` aren't tracked; list as residuals |  Listed as residuals |
+| R2-N2 | nit | N1 ordering doesn't apply to lifted or spliced text (`echo "$(echo x >> $f)"; f=…`) |  Fixed: lifted and spliced text judged at its position |
+| R2-N3 | nit | drift still lists the closed `2026-12-09-…relative-paths…` issue (as N2) |  Noted for release |
+
+**CI on 1f2d725 (Ubuntu):** 23 `find` tests failed because FIND_AWK used an awk variable named `and`, a gawk builtin (fatal in gawk); renamed. shellcheck 0.11 found 9 warnings (SC2125, SC2088, SC2178, SC2128); fixed. Awk programs checked for gawk reserved names and mawk-safe bracket classes; only BSD awk is installed locally, so CI confirms Linux.
+
+Fixes in cd031d5 (tests: 27 new cases failed first), 7568440 (guard), a0cc111 (docs): e2e 900/0, full suite passes on /bin/bash 3.2. One timing regression: a nested `for` loop of 72 files takes 755 ms (was 297), still far under 5 s.
