@@ -3,7 +3,7 @@ id: 2026-12-12-guard-runtime
 title: Shell guard: run-time targets, bash -c, find -delete, git stash, quoted substitutions, << in arithmetic, nohup/xargs
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-12-guard-runtime
-phase: review   # one of the tier's phases, or done
+phase: implement   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -24,7 +24,7 @@ impl_plan_approved_by:
 qa_approved: false
 qa_approved_by:
 release_approved: false
-release_approved_by:
+release_approved_by: 
 # Emergency only (oomm.sh expedite): approvals before implement were deferred and must be confirmed.
 expedited: false
 expedite_confirmed_by:
@@ -44,7 +44,7 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase review since 2026-12-11. Last: Plan approved.
+- **State:** Reopened at implement on 2026-12-11: advanced past implement by mistake right after the plan approval; no code written yet.
 - **Next step:** Implement per plan.md, tests first (general-purpose subagent); then review.
 - **Open questions:** none
 - **Watch out for:** nothing yet
