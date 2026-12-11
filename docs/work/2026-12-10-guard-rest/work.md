@@ -46,7 +46,7 @@ expedite_confirmed_by:
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
 - **State:** Phase review since 2026-12-11. Last: Implemented; e2e 567/0, full suite passes.
-- **Next step:** Reviewer subagent reviews `git diff main...HEAD`; record review.md; fix findings and re-review. Then QA, release.md, release approval, PR.
+- **Next step:** A subagent is fixing review round 1 (B1–B4, S1–S4, N1–N3 in review.md) test-first. Then fill in the Outcome column, run round 2 with the reviewer, then QA.
 - **Open questions:** none
 - **Watch out for:** shellcheck isn't installed locally: only CI checks it. Directives must sit before a whole command (SC1124).
 
