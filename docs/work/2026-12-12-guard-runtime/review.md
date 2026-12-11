@@ -44,3 +44,18 @@ The `reviewer` subagent reviewed 76f188d on 2026-12-12. Every round 1 finding re
 **CI on 1f2d725 (Ubuntu):** 23 `find` tests failed because FIND_AWK used an awk variable named `and`, a gawk builtin (fatal in gawk); renamed. shellcheck 0.11 found 9 warnings (SC2125, SC2088, SC2178, SC2128); fixed. Awk programs checked for gawk reserved names and mawk-safe bracket classes; only BSD awk is installed locally, so CI confirms Linux.
 
 Fixes in cd031d5 (tests: 27 new cases failed first), 7568440 (guard), a0cc111 (docs): e2e 900/0, full suite passes on /bin/bash 3.2. One timing regression: a nested `for` loop of 72 files takes 755 ms (was 297), still far under 5 s.
+
+## Round 3: changes required
+The `reviewer` subagent reviewed a0cc111 on 2026-12-12. Every round 2 finding re-probes as fixed, under BSD awk and
+mawk. All ten awk programs compile and give identical output under BSD awk, mawk 1.3.4 and busybox awk; none
+uses a gawk reserved name. Full suite: e2e 900/0.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R3-B1 | blocking | per-word `for` loop copies are capped per simple command, not per command (VAR_AWK `copies :1320-1328`): a 2,360-character loop with 90 segments takes 35 s, past the hook's 30 s timeout, so a `work.md` write after it goes through | |
+| R3-S1 | should-fix | the command-word pass skips `__SH<n>__`/`__SPL<n>__` (`:619`), so a user-typed `__SH1__` (or an alias of that name) escapes the "unknown command is a cd" rule | |
+| R3-S2 | should-fix | `env` with bundled flags before `-S` (`env -iS '…'`, `env -vS'…'`) isn't read (`PREP_AWK :216-217`) | |
+| R3-S3 | should-fix | `find … -exec rsync … {}` sets `rmd` but `one_part` has no `rsync` case, so nothing is judged; the CHANGELOG and R2-B1 outcome claim it | |
+| R3-N1 | nit | function bodies are taken as definite assignments, and `time f=…` isn't counted | |
+| R3-N2 | nit | loop copies keep the segment's leading keyword (`do echo …; do echo …`) | |
+| R3-N3 | nit | drift lists the closed `2026-12-09-…relative-paths…` issue (noted for release) | |
