@@ -85,7 +85,9 @@ and busybox awk. Full suite: e2e 931/0 (the timing test printed 2 s).
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R5-B1 | blocking | a patch file read from disk can name a path starting with a raw `\002` byte (PATCH_AWK `unq :1137`, `cap_paths :1184`), which `emit` (`:729`) passes through as a marker; with a symlink of that name to an item folder, `patch -p1 < x.patch` writes the record at implement | |
-| R5-S1 | should-fix | past the 64-copy budget a loop variable is a run-time name (`copies :1347`), so `for f in n1 … n100; do echo x > docs/$f.md; done` is refused in every phase (round 4 allowed it) | |
-| R5-S2 | should-fix | `vl()` lacks sudo's `-R` / `--chroot`, so `sudo -R / rm -rf docs/work/F-1` hides the command (`:82`, `:1557`, `:95`, `:1541`) | |
-| R5-N1 | nit | the raw `\002` refusal message suggests `printf '\001'` (`:40-41`) | |
+| R5-B1 | blocking | a patch file read from disk can name a path starting with a raw `\002` byte (PATCH_AWK `unq :1137`, `cap_paths :1184`), which `emit` (`:729`) passes through as a marker; with a symlink of that name to an item folder, `patch -p1 < x.patch` writes the record at implement |  Fixed: `\001`/`\002` read as `?` in every path read from a file or git output (`cap_paths`, find's stream) |
+| R5-S1 | should-fix | past the 64-copy budget a loop variable is a run-time name (`copies :1347`), so `for f in n1 … n100; do echo x > docs/$f.md; done` is refused in every phase (round 4 allowed it) |  Fixed: brace list past the budget again; a loop variable is scoped to its own body |
+| R5-S2 | should-fix | `vl()` lacks sudo's `-R` / `--chroot`, so `sudo -R / rm -rf docs/work/F-1` hides the command (`:82`, `:1557`, `:95`, `:1541`) |  Fixed |
+| R5-N1 | nit | the raw `\002` refusal message suggests `printf '\001'` (`:40-41`) |  Fixed |
+
+CI on 3429e5f (round 4 code) passed on Ubuntu and macOS. Fixes in 550c5c7 (tests failed first on e84a85d), d61f876 (guard), df9bbb3 (docs): e2e 939/0, full suite passes on /bin/bash 3.2. The 90-segment worst case is back to 3.5 s (brace list).
