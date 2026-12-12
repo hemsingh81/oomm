@@ -129,6 +129,6 @@ Audit of the allow-list: the child-process tools, wrappers, `printf` without `-v
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
 | R8-B1 | blocking | the allow-list still trusts five ways to set a variable: zsh `set -A f …`; zsh `${f::=…}` and `${(A)f=…}` (`:1309`); escaped `export f''=…` / `export f\=…` (`:1301`); `cd`/`pushd`/`popd` setting `PWD`/`OLDPWD`; zsh `repeat N do … done` not tracked as a loop (`:1274`) | |
-| R8-S1 | should-fix | `conda activate` and mise source activation scripts and config the agent can write (`activate.d/*.sh`, `.mise.toml [env]`), so they can set any variable; nvm, pyenv, rbenv, sdk and asdf don't | |
-| R8-S2 | should-fix | wrong blocks in every phase: `tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT; curl -s x > "$tmp"` and a `while read -r l` loop before a variable target; also `unset X`, `shopt -s nullglob`, `local x=1` | |
-| R8-S3 | should-fix | trap strings are never read: `trap 'rm -rf docs/work/F-1' EXIT` is allowed at implement (also on `main`) | |
+| R8-S1 | should-fix | `conda activate` and mise source activation scripts and config the agent can write (`activate.d/*.sh`, `.mise.toml [env]`), so they can set any variable; nvm, pyenv, rbenv, sdk and asdf don't | Hem: take conda and mise off |
+| R8-S2 | should-fix | wrong blocks in every phase: `tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT; curl -s x > "$tmp"` and a `while read -r l` loop before a variable target; also `unset X`, `shopt -s nullglob`, `local x=1` | Hem: adopt both refinements |
+| R8-S3 | should-fix | trap strings are never read: `trap 'rm -rf docs/work/F-1' EXIT` is allowed at implement (also on `main`) | Hem: fix here |

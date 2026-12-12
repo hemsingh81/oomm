@@ -37,6 +37,9 @@ expedite_confirmed_by:
      If it isn't written here or in a document, the rest of the team doesn't know it. -->
 | Date | Decision or context | Who | Source |
 |------|---------------------|-----|--------|
+| 2026-12-12 | After review round 8: conda and mise come off the allow-list (they source config the agent can write); nvm, pyenv, rbenv, sdk, asdf stay. | Hem Singh | chat: "Take them off (Recommended)" |
+| 2026-12-12 | A `trap` whose only signals are EXIT/0 counts as safe; `read`/`unset`/`getopts`/`local` with literal names set only those names (plus REPLY, OPTARG, OPTIND); `shopt` without `expand_aliases` is safe. | Hem Singh | chat: "Adopt both (Recommended)" |
+| 2026-12-12 | Trap strings are read like `-c` strings in this item (refused when unreadable). | Hem Singh | chat: "Fix here (Recommended)" |
 | 2026-12-12 | R7-N1: the tool managers nvm, conda, pyenv, rbenv, sdk, direnv, asdf and mise go on the allow-list (unless the command defines them itself), so `nvm use; npm test > $log` stays allowed; other functions still make later variables run-time names. (An earlier answer, "Allow outside targets", was withdrawn: a function could change the variable too.) | Hem Singh | chat: "Name the tool managers (Recommended)" |
 | 2026-12-12 | After review round 7: a variable's value counts as known only if every command between the assignment and the use is on an allow-list of commands that can't set shell variables; anything else makes later variables run-time names. | Hem Singh | chat: "Allow-list (Recommended)" |
 | 2026-12-11 | Plan questions: Q3 refuse lister output now, judging it by folders recorded as an improvement ("Refuse now (Recommended)"); Q1, Q2, Q4–Q9 the recommended option (a) ("Accept all (Recommended)"). | Hem Singh | chat |
