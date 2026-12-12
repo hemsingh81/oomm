@@ -5,6 +5,55 @@ review the diff and commit it. A release that needs you to do something says so 
 
 ## Unreleased
 
+- **Fix: the shell guard reads what a command makes when it runs.** These used to get a write past the
+  guard, a `work.md` too:
+  - A redirect inside a quoted command substitution (`echo "$(echo x > src/a.js)"`): `$( )`, backticks,
+    `<( )` and `>( )` are read as commands, quoted or not.
+  - `<<` inside arithmetic (`$((1<<x))`), quotes, a here-string or a comment, which hid the lines after it.
+  - `find -delete`, `-exec`, `-execdir`, `-ok` and `-fprint`: judged by the files `find` could match (tests
+    after the action don't narrow it; `-exec` of `rm -r`, `rmdir`, `mv`, `git mv`, `cp -R` or `ln` judges
+    the folders it matches too), so
+    `find . -name '*.pyc' -delete` stays allowed when only ignored files match.
+  - `git stash` (push, `save`, `-u`, `-a`): judged by the files it rewrites or removes, like `git checkout`.
+  - `bash -c '…'` and `sh -c '…'` (also `"bash" -c`, `bash -c -- '…'`, `bash --rcfile X -c`, after `xargs`,
+    `find -exec` or `/usr/bin/env`, and `env -S`, `-S'…'`, `-iS` or `--split-string`), a heredoc fed to a shell (`bash <<EOF`),
+    and a `trap` action (`trap 'rm -rf docs/work/F-1' EXIT`): their commands are read. A pipe into a shell and a script file stay programs.
+  - Targets made when the command runs (`f=docs/work/F-1/work.md; echo x >> "$f"`, `> "$OUT"`, `xargs rm`).
+  - `nohup`, and wrappers with options (`nice -n 5`, `timeout 5`, `sudo -u x`, `sudo --user x`, `sudo -nu x`, `env -iu X`, `timeout -vs KILL 5`, `env -i`,
+    `command -p`, `time -p`, `stdbuf -oL`, `exec -a`), also named by a path (`/usr/bin/env`), which hid the
+    command after them in every phase; GNU `time -o <file>` writes its file (`-f FORMAT` is a value).
+
+  Values the guard can work out are used, so these are no longer blocked by mistake: `tmp=$(mktemp); … >
+  "$tmp"`, `> "$(mktemp)"`, `> "$TMPDIR/x"`, `> "$PWD/docs/n.md"`, `> "docs/log-$(date +%F).md"`, `for f in
+  docs/*.md; do sed -i '' … "$f"; done` (each word judged on its own, up to 64 copies in all; past that, as a brace list
+  of its words; in a loop's body, even when another loop sets the same variable, unless the body may set it), a quoted variable set
+  earlier in the command (where it is surely set: not after `&&` or `||`, inside `( )`, a function, `if` or a
+  loop, or as `f=x cmd`; and only while every command before the use is on an allow-list of commands that
+  can't set shell variables: `echo`, `printf` without `-v`, `cat`, `cp`, `git`, `npm`, `test`, `cd` and the like,
+  a program named by its path, plain assignments, `set` without zsh `-A`, `shopt` without `expand_aliases`, a
+  `trap` on `EXIT` only, and the tool managers `nvm`, `pyenv`, `rbenv`, `sdk`, `direnv` and `asdf`, unless the
+  command defines a function or alias; `read`, `getopts`, `unset` and `local` set only the names written out
+  after them (`cd` sets `PWD` and `OLDPWD`); after anything else (`declare`, `.`, `source`, `conda`, `mise`,
+  an unknown name, a name not written out, an `IFS` assignment, `${f:=…}` or zsh `${f::=…}`), or with a
+  second setter, it stays a name made when the command runs),
+  and a name after a
+  folder outside the repository (`> "/tmp/oomm-$name.log"`). A big patch, stash or `find` (over 1,000
+  paths) of `docs/` or ignored files no longer counts as code.
+
+  **New refusals, in every phase,** each with a message saying what to write instead:
+  - A file name made when the command runs that could be a `work.md` (`xargs rm`, `sed -i '' … $(grep -rl
+    …)`, `> "$1"`, `> "$OUT"` with `OUT` not set in the command): write the path out, set the variable to a
+    plain path in the same command, or use a glob or `find … -exec`, which are judged by what they match.
+    Other such names count as code (blocked while code is).
+  - Removing, moving or replacing a folder named when the command runs (`rm -rf "$BUILD_DIR"` with
+    `BUILD_DIR` not set in the command), unless it is a `mktemp -d` folder.
+  - A shell `-c` string or `trap` action the guard can't read (`bash -c "$CMD"`, `trap "$CMD" EXIT`, `$'…'`
+    with escapes, more than three nested shells): write the commands themselves in a quoted string.
+  - A raw `\002` control byte, which the guard uses to mark what it works out (as a raw `\001` already is).
+
+  Still known issues: links made by other programs, a run-time value that climbs out of a temp folder with
+  `..`, the output of file-listing commands (refused rather than read), pipes into a shell, programs
+  such as `flock`, `watch` or `parallel` that run a command, and `rsync`'s destination.
 - **Fix: Slack and Teams webhook address no longer on the command line.** `oomm.sh notify` used to pass
   the webhook address to `curl` as an argument, where anyone who can list processes on the machine or
   runner could read it. It now goes to `curl` on standard input, as the tracker's token already does.
@@ -40,8 +89,8 @@ review the diff and commit it. A release that needs you to do something says so 
   - `..` or `/` in a brace list past the guard's 64-word budget.
   - After a `cd`, removing, moving or copying a relative `.`, `..`, `docs`, `work` or an item id.
 
-  Still known issues: links made by other programs, targets built at run time, `bash -c`, `find -delete`,
-  `git stash` (push), and the edit hook reading patch text.
+  Still known issues: links made by other programs, and the edit hook reading patch text (targets built
+  at run time, `bash -c`, `find -delete` and `git stash` push are fixed in the entry above).
 - **Tests: no more random `related` failures.** After a commit, git 2.5x may start a repack in the
   background; on a busy machine several overlapped the speed test's 200 commits and deleted objects they
   still needed ("could not parse HEAD"). The test suites now turn git's auto maintenance off. Nothing
