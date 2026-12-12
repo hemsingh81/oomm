@@ -28,8 +28,12 @@ review the diff and commit it. A release that needs you to do something says so 
   docs/*.md; do sed -i '' … "$f"; done` (each word judged on its own, up to 64 copies in all; past that, as a brace list
   of its words; in a loop's body, even when another loop sets the same variable, unless the body may set it), a quoted variable set
   earlier in the command (where it is surely set: not after `&&` or `||`, inside `( )`, a function, `if` or a
-  loop, or as `f=x cmd`; whenever the guard can't be sure, such as a second setter of any kind, a nameref, or
-  `.`, `source` or a possible function before the use, it stays a name made when the command runs),
+  loop, or as `f=x cmd`; and only while every command before the use is on an allow-list of commands that
+  can't set shell variables: `echo`, `printf` without `-v`, `cat`, `cp`, `git`, `npm`, `test`, `cd` and the like,
+  a program named by its path, plain assignments, and the tool managers `nvm`, `conda`, `pyenv`, `rbenv`, `sdk`,
+  `direnv`, `asdf` and `mise`, unless the command defines a function or alias; after anything else (`trap`,
+  `unset`, `shopt`, `read`, `declare`, `.`, `source`, an unknown name, an `IFS` assignment, `${f:=…}`), or
+  with a second setter, it stays a name made when the command runs),
   and a name after a
   folder outside the repository (`> "/tmp/oomm-$name.log"`). A big patch, stash or `find` (over 1,000
   paths) of `docs/` or ignored files no longer counts as code.
