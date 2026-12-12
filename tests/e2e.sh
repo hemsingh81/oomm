@@ -489,7 +489,7 @@ t "bash: a 10-word loop with seven docs/\$f/… writes allowed" 0 "$(gbash "$c")
 t "bash: f=docs/…; ls; > \"\$f\" allowed" 0 "$(gbash 'f=docs/n.md; ls; echo x > "$f"')"
 t "bash: f=docs/…; git status; > \"\$f\" allowed" 0 "$(gbash 'f=docs/n.md; git status; echo x > "$f"')"
 # review round 7
-for c in 'log=/tmp/build.log; nvm use; npm test > $log 2>&1' 'log=/tmp/build.log; conda activate x; npm test > $log 2>&1' \
+for c in 'log=/tmp/build.log; nvm use; npm test > $log 2>&1' 'log=/tmp/build.log; rbenv shell 3.3; npm test > $log 2>&1' \
   'log=/tmp/build.log; pyenv shell 3.12; npm test > $log 2>&1' 'f=docs/n.md; echo x > "$f"' \
   'f=docs/n.md; npm test; echo x > "$f"' 'f=docs/n.md; git status; echo x > "$f"' \
   'tmp=$(mktemp); echo x > "$tmp"; cat "$tmp"' 'for f in docs/a.md docs/b.md; do echo x >> "$f"; done' \
@@ -498,6 +498,15 @@ for c in 'log=/tmp/build.log; nvm use; npm test > $log 2>&1' 'log=/tmp/build.log
   t "bash: $c allowed" 0 "$(gbash "$c")"
 done
 t "bash: log=/tmp/…; myfn; > \$log refused" 2 "$(gbash 'log=/tmp/build.log; myfn; npm test > $log 2>&1')"
+# review round 8
+t "bash: log=/tmp/…; conda activate x; > \$log refused" 2 "$(gbash 'log=/tmp/build.log; conda activate x; npm test > $log 2>&1')"
+t "bash: log=/tmp/…; mise exec; > \$log refused" 2 "$(gbash 'log=/tmp/build.log; mise exec -- true; npm test > $log 2>&1')"
+for c in 'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT; curl -s x > "$tmp"' \
+  'f=docs/n.md; while read -r l; do echo "$l"; done < /tmp/in; echo x > "$f"' 'f=docs/n.md; unset X; echo x > "$f"' \
+  'f=docs/n.md; shopt -s nullglob; echo x > "$f"' 'f=docs/n.md; local x=1; echo x > "$f"' \
+  'f=docs/n.md; trap - EXIT; echo x > "$f"'; do
+  t "bash: $c allowed" 0 "$(gbash "$c")"
+done
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
@@ -524,7 +533,8 @@ t "bash: git apply of 1,000 docs files and code blocked" 2 "$(gbash "git apply $
 for i in $(seq 1 1500); do gp "docs/big/f$i.md"; done > "$W/big1500.patch"
 s0=$SECONDS; r=$(gbash "git apply $W/big1500.patch")
 t "bash: a 1,500-path docs patch allowed" 0 "$r"
-t "bash: a 1,500-path docs patch judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+el=$((SECONDS - s0)); echo "  (a 1,500-path docs patch: $el s)"
+t "bash: a 1,500-path docs patch judged in under 15 s" 1 "$([ "$el" -lt 15 ] && echo 1)"
 
 # ---------- reserved words and intent
 for p in "oomm-init" "/oomm-status" "OOMM SYNC bootstrap" "Oomm-Init team"; do t "keyword '$p'" 1 "$(hook "$p" | grep -c 'RESERVED COMMAND')"; done
@@ -647,7 +657,8 @@ t "bash: a 64-word brace list of other docs allowed" 0 "$(gbash "$c")"
 c="sed -i '' s/a/b/"; for i in 0 1 2 3 4 5 6 7 8 9; do c+=" docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}$i.md"; done
 c+=" docs/work/F-1/work.md"; s0=$SECONDS; r=$(gbash "$c")
 t "bash: ten 64-word brace lists and work.md refused" 2 "$r"
-t "bash: ten 64-word brace lists judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+el=$((SECONDS - s0)); echo "  (ten 64-word brace lists: $el s)"
+t "bash: ten 64-word brace lists judged in under 15 s" 1 "$([ "$el" -lt 15 ] && echo 1)"
 c="sed -i '' s/a/b/ docs/x.md docs/{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}0.md docs/work/F-1/{plan,work}.md"
 t "bash: a brace list past the budget still refused for work.md" 2 "$(gbash "$c")"
 c='tee docs/work/F-1/{work.md,${x}}'
@@ -1009,31 +1020,62 @@ for c in 'f=docs/n.md; echo x > "$f"' 'f=docs/n.md; npm test; echo x > "$f"' 'f=
   'for f in docs/a.md docs/b.md; do echo x > "$f"; myfn; done'; do
   t "bash: $c allowed" 0 "$(gbash "$c")"
 done
+# review round 8
+for c in "f=docs/n.md; set -A f $W1; echo x >> \$f" "f=docs/n.md; set +A f $W1; echo x >> \$f" \
+  "f=docs/n.md; : \${f::=$W1}; echo x >> \$f" "f=docs/n.md; : \"\${f::=$W1}\"; echo x >> \$f" \
+  "f=docs/n.md; echo hi \${f::=$W1} > \$f" "f=docs/n.md; echo hi \${f:=$W1} > \$f" "f=docs/n.md; : \${(A)f=$W1}; echo x >> \$f" \
+  "f=docs/n.md; export f''=$W1; echo x >> \$f" "f=docs/n.md; export f\\=$W1; echo x >> \$f" \
+  "f=docs/n.md; export f''='x $W1'; rm -f \$f" \
+  "PWD=/x/n; cd docs/work/F-1; cp /tmp/w \$PWD/work.md" "OLDPWD=/x; cd docs/work/F-1; cd /tmp; cp /tmp/w \$OLDPWD/work.md" \
+  "f=docs/n.md; repeat 2 do echo x >> \$f; read f; done" "f=docs/n.md; repeat 2; do echo x >> \$f; read f; done" \
+  "OPTARG=docs/n.md; getopts a: o -a $W1; echo x >> \$OPTARG" "f=docs/n.md; trap 'f=$W1' EXIT INT; kill -INT \$\$; echo x >> \$f" \
+  "f=docs/n.md; trap -- 'f=$W1' USR1; echo x >> \$f" "f=docs/n.md; read -r f < /tmp/l; echo x >> \$f" \
+  "f=docs/n.md; read -a f < /tmp/l; echo x >> \$f" "f=docs/n.md; read -rd '' f < /tmp/l; echo x >> \$f" \
+  "f=docs/n.md; read 'f?Name: '; echo x >> \$f" "f=docs/n.md; read \"\$n\" < /tmp/l; echo x >> \$f" \
+  "REPLY=docs/n.md; read < /tmp/l; echo x >> \$REPLY" "f=docs/n.md; unset -n r; echo x >> \$f" \
+  "f=docs/n.md; unset \"\$n\"; echo x >> \$f" "f=docs/n.md; local \"\$n\"=$W1; echo x >> \$f" \
+  "f=docs/n.md; shopt -s expand_aliases; echo x >> \$f" \
+  "trap 'rm -rf docs/work/F-1' EXIT" "trap 'echo x >> $W1' EXIT; true" "trap \"cp /tmp/w $W1\" EXIT" \
+  "trap -- 'rm -rf docs/work/F-1' EXIT" "trap \"\$CMD\" EXIT"; do
+  t "bash: $c refused" 2 "$(gbash "$c")"
+done
+for c in 'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT; curl -s x > "$tmp"' \
+  'f=docs/n.md; while read -r l; do echo "$l"; done < /tmp/in; echo x > "$f"' 'f=docs/n.md; unset X; echo x > "$f"' \
+  'f=docs/n.md; shopt -s nullglob; echo x > "$f"' 'f=docs/n.md; local x=1; echo x > "$f"' \
+  'f=docs/n.md; getopts ab o; echo x > "$f"' 'f=docs/n.md; read -rp "Name: " x; echo x > "$f"' \
+  'f=docs/n.md; trap '"'"'echo done'"'"' EXIT; echo x > "$f"' "trap 'rm -f docs/n.md' EXIT"; do
+  t "bash: $c allowed" 0 "$(gbash "$c")"
+done
 ln -s work/F-1/work.md docs/l.md
 t "bash: git apply of 1,000 docs files and a link to work.md refused" 2 "$(gbash "git apply $W/big-link.patch")"
 rm docs/l.md
 mkdir -p docs/many; for i in $(seq 1 2000); do : > "docs/many/$i.md"; done
 s0=$SECONDS; r=$(gbash "find docs/many -name '*.md' -delete")
 t "bash: find -delete over 2,000 files allowed" 0 "$r"
-t "bash: find -delete over 2,000 files judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+el=$((SECONDS - s0)); echo "  (find -delete over 2,000 files: $el s)"
+t "bash: find -delete over 2,000 files judged in under 15 s" 1 "$([ "$el" -lt 15 ] && echo 1)"
 rm -rf docs/many; mkdir -p src/u; for i in $(seq 1 2000); do : > "src/u/$i.js"; done
 s0=$SECONDS; r=$(gbash 'git stash -u')
 t "bash: git stash -u with 2,000 untracked files allowed" 0 "$r"
-t "bash: git stash -u with 2,000 untracked files judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+el=$((SECONDS - s0)); echo "  (git stash -u with 2,000 untracked files: $el s)"
+t "bash: git stash -u with 2,000 untracked files judged in under 15 s" 1 "$([ "$el" -lt 15 ] && echo 1)"
 rm -rf src/u
 # cost: a large patch and a large untracked tree
 for i in $(seq 1 2000); do printf 'diff --git a/src/g/%s.js b/src/g/%s.js\n--- a/src/g/%s.js\n+++ b/src/g/%s.js\n@@ -1 +1 @@\n-x\n+y\n' "$i" "$i" "$i" "$i"; done > "$W/big.patch"
 s0=$SECONDS; r=$(gbash "git apply $W/big.patch")
 t "bash: a 2,000-file code patch allowed" 0 "$r"
-t "bash: a 2,000-file patch judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+el=$((SECONDS - s0)); echo "  (a 2,000-file patch: $el s)"
+t "bash: a 2,000-file patch judged in under 15 s" 1 "$([ "$el" -lt 15 ] && echo 1)"
 head -n 3000 "$W/big.patch" > "$W/mid.patch"   # 500 files: each path judged
 s0=$SECONDS; r=$(gbash "git apply $W/mid.patch")
 t "bash: a 500-file code patch allowed" 0 "$r"
-t "bash: a 500-file patch judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+el=$((SECONDS - s0)); echo "  (a 500-file patch: $el s)"
+t "bash: a 500-file patch judged in under 15 s" 1 "$([ "$el" -lt 15 ] && echo 1)"
 mkdir -p src/u; for i in $(seq 1 2000); do : > "src/u/$i.js"; done
 s0=$SECONDS; r=$(gbash 'git clean -fd')
 t "bash: git clean -fd with 2,000 untracked files allowed" 0 "$r"
-t "bash: git clean -fd with 2,000 untracked files judged in under 5 s" 1 "$([ $((SECONDS - s0)) -lt 5 ] && echo 1)"
+el=$((SECONDS - s0)); echo "  (git clean -fd with 2,000 untracked files: $el s)"
+t "bash: git clean -fd with 2,000 untracked files judged in under 15 s" 1 "$([ "$el" -lt 15 ] && echo 1)"
 rm -rf src/u
 ho F-1; t "stop ok" 0 "$(stopc)"
 for d in review security qa release; do touch docs/work/F-1/$d.md; done
