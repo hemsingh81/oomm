@@ -38,6 +38,10 @@ numbered item and the issues split off from it (lists below). What's left:
   `work.md`. Use a glob or `find … -exec`, which the guard judges by what they match (Q3 (a); reading it is
   `docs/improvements/2026-12-12-shell-guard-read-the-output-of-file-listing-comman.md`).
 - **`rsync`** isn't read as a write: its destination isn't judged, also as `find … -exec rsync … {}`.
+- **Functions from the shell profile**: the guard only sees the command, so a name on its allow-list of
+  commands that can't set variables could be a function the user's profile defines (RVM's `cd`, lazy `npm`
+  or `node` loaders, zsh `chpwd` hooks run by `cd`). Such a function could change a variable the guard
+  thinks it knows. A profile lives outside the repository, so the guard doesn't stop an edit to one.
 
 ### Fixed or refused by docs/work/2026-12-12-guard-runtime/
 20. **A redirect inside `"$(…)"`**: command substitutions, quoted or not, are read as commands.
@@ -51,7 +55,7 @@ numbered item and the issues split off from it (lists below). What's left:
     `$TMPDIR`, `$PWD`, `$(pwd)`, `$(mktemp)`, values without `/`, `for` loops over plain
     words or globs, one word at a time; a value counts only while every command before the use is on an
     allow-list of commands that can't set shell variables, so an array element, a nameref, `${f:=…}`, a
-    `trap`, a function or an alias can't change it unseen); any other, and a `~` or `$HOME` the guard can't place, is judged by
+    `trap`, a function or an alias can't change it unseen; a `trap` action is read as commands); any other, and a `~` or `$HOME` the guard can't place, is judged by
     its last part: refused in every phase when it could be a
     `work.md` or a folder holding work items, otherwise code.
 26. **`xargs`, `nohup` and wrappers with options** (`nice -n 5`, `timeout 5`, `sudo -u x`, `env -i`,
