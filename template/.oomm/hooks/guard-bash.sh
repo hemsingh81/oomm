@@ -119,7 +119,8 @@ WRAP_AWK='
 # not part of <<<, starts a heredoc; its body runs from the next line to its delimiter line (tabs stripped
 # first with <<-). Mode "drop" removes the bodies (raw: the command with its quotes, read for command names
 # and targets below); mode "bodies" prints them (patches fed to git apply or patch). With sh=1, the command
-# string of a shell's -c (bash, sh, zsh, dash, ksh, after wrappers, xargs or find -exec) or of env -S, and
+# string of a shell's -c (bash, sh, zsh, dash, ksh, after wrappers, xargs or find -exec), of env -S or of trap
+# (its first operand, not - or -p), and
 # the body of a heredoc fed to a shell with no script operand (env -S'…' and --split-string=… too), is appended
 # to the command after a line __SPL<n>__ and read like the rest; its word becomes __SH<n>__ (a heredoc's: a
 # line of its own after the << line), so VAR_AWK knows where it stands. Positional parameters in it are
@@ -216,6 +217,12 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
     if (SH[dd] == 2 && unq(w) == "--") return
     if (SH[dd] == 2) { SH[dd] = 3; if (sh) { splice(w, dd, 0, 0); out = substr(out, 1, WSO[dd] - 1) SHTOK }; return }
     n0 = unq(w)
+    if (SH[dd] == 4) {   # trap: its first operand is a shell string (not -, -p, -l)
+      if (n0 == "--") return
+      SH[dd] = 3
+      if (n0 != "-" && n0 !~ /^-[lp]+$/ && sh) { splice(w, dd, 0, 0); out = substr(out, 1, WSO[dd] - 1) SHTOK }
+      return
+    }
     if (SH[dd] == 1) {
       if (OV[dd]) { OV[dd] = 0; return }
       if (n0 ~ /^([-+][oO]|--rcfile|--init-file)$/) { OV[dd] = 1; return }
@@ -236,6 +243,7 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
     b = n0; sub(/.*\//, "", b)
     CX[dd] = 0
     if (b ~ /^(bash|sh|zsh|dash|ksh)$/) { SH[dd] = 1; SN[dd] = b }
+    else if (n0 == "trap") { SH[dd] = 4; SN[dd] = "trap" }
     else if (b == "find") FX[dd] = 1
   }
   function closeall(   dd) {
@@ -353,7 +361,7 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
     if (mode != "bodies") { print substr(BAD, 2); printf "%s", out }
   }'
 SPLICE=0
-SHRE='(^|[^A-Za-z0-9_.-])((ba|z|da|k)?sh|env)[[:space:]<]'
+SHRE='(^|[^A-Za-z0-9_.-])((ba|z|da|k)?sh|env|trap)[[:space:]<]'
 z=${cmd//\\/}; z=${z//\"/}; z=${z//\'/}   # as the shell reads the name: "bash", b\ash
 [[ $z =~ $SHRE ]] && SPLICE=1
 z=$(printf '%s\n' "$cmd" | awk -v RS='\001' -v mode=drop -v sh="$SPLICE" "$PREP_AWK")
@@ -361,6 +369,7 @@ shbad=${z%%$'\n'*}; raw=${z#*$'\n'}
 pre=""
 if [ -n "$shbad" ]; then
   while IFS= read -r w; do
+    [ "$w" = trap ] && { pre+="- trap: its command string is made when the command runs (or uses escapes the guard can't read, or nests shells more than three deep), so it could change folder or write any file, a work.md too. Write the commands themselves in a quoted string."$'\n'; continue; }
     pre+="- $w -c: its command text is made when the command runs (or uses escapes the guard can't read, or nests shells more than three deep), so it could change folder or write any file, a work.md too. Write the commands themselves in a quoted string."$'\n'
   done < <(tr '\t' '\n' <<<"$shbad" | sort -u)
 fi
@@ -1244,13 +1253,18 @@ printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }
 # variable stays as written: a name made at run time (refused, never a hole). A value counts only while every
 # simple command before the use is on an allow-list of commands that can't set shell variables (ALLOW: echo,
 # printf without -v, cat, cp, git, npm, test, [[ ]], cd …, a program by its path, the tool managers nvm,
-# conda, pyenv, rbenv, sdk, direnv, asdf and mise, export and readonly without options, plain assignments,
-# and the same after builtin or command), and no command defines a function or alias (DIS: any name may then
-# be one). Anything else (trap, unset, shopt, alias, read, declare, printf -v, zsh print, noglob, ., source,
-# eval, an unknown name), an IFS assignment, a for over IFS, or ${name=…}/${name:=…} in any word makes every
-# variable used after it, in any region on the way out, a run-time name; a use in a loop counts as standing
-# at its done. A variable set twice stays as written too, as does every value with a space (the default
-# IFS would split it).
+# pyenv, rbenv, sdk, direnv and asdf, export and readonly without options, set without zsh -A, shopt without
+# expand_aliases, a trap whose signals are all EXIT or 0, plain assignments, the same after builtin or
+# command), and no command defines a function or alias (DIS: any name may then be one; unset -f too). read,
+# getopts, unset and local set only the names written out after them (and REPLY, OPTARG, OPTIND; cd, pushd
+# and popd set PWD, OLDPWD and DIRSTACK): those count as setters, and a name not written out (or IFS, or
+# local -n, unset -n) as anything else. Anything else (declare, printf -v, zsh print, noglob, alias, ., source,
+# eval, an unknown name), an IFS assignment or a for over IFS makes every variable used after it, in any
+# region on the way out, a run-time name; ${…=…} in any word (${f:=x}, zsh ${f::=x}, ${(A)f=x}) does so from
+# the start of its command, and inside quoted text the guard masks, for the whole command (NOK). A use in a
+# loop (also zsh repeat) counts as standing at its done; a trap string (read like a -c string) runs at the
+# end of its region. A variable set twice stays as written too, as does every value with a space (the
+# default IFS would split it).
 # shellcheck disable=SC2016  # awk code, not shell
 VAR_AWK='
   function asg(w, pos, def,   nm, v) {
@@ -1270,6 +1284,11 @@ VAR_AWK='
     while (k <= NW) {   # leading keywords; a function body (g() { …; }, function g { …; }) counts as compound
       if (WD[k] == "function" && k < NW) { FNH = 1; k += 2; continue }
       if (WD[k] == "time") { k++; if (WD[k] == "-p") k++; continue }
+      if (WD[k] == "repeat" && k < NW) {   # zsh repeat N do … done (or repeat N cmd, repeat N { … }: to the end)
+        NG++; GA[NG] = WP[k]; GR[NG] = RG; GB[NG] = 0; kw = 1
+        if (k + 1 == NW || WD[k + 2] == "do") { LSD++; LSS[LSD] = 0; GS[LSD] = NG; CD++ }
+        k += 2; continue
+      }
       if (WD[k] !~ /^(do|then|else|elif|if|while|until|!|\{|\}|fi|done|esac)$/) break
       if (WD[k] ~ /^(while|until)$/) { LSD++; LSS[LSD] = 0; NG++; GA[NG] = WP[k]; GR[NG] = RG; GB[NG] = 0; GS[LSD] = NG }
       else if (WD[k] == "done" && LSD > 0) { if (LSS[LSD]) LE[LSS[LSD]] = WP[k]; GB[GS[LSD]] = WP[k]; LSD-- }
@@ -1298,7 +1317,10 @@ VAR_AWK='
     while (z < NW && ND[z] ~ /^(command|builtin)$/ && ND[z + 1] !~ /^-[A-Za-z]*[vV]/) { z++; while (z < NW && ND[z] ~ /^-/) z++ }
     pre = (x <= NW && ND[z] !~ /^(export|readonly)$/)   # f=x cmd: only for cmd
     for (y = k; y < x; y++) asg(WD[y], WP[y], def && !pre)
-    if (ND[z] ~ /^(export|readonly)$/) for (y = z + 1; y <= NW; y++) if (WD[y] ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) asg(WD[y], WP[y], def)
+    # export f\=x, f""=x: as the shell reads it; a masked value (_Q_) is not known
+    if (ND[z] ~ /^(export|readonly)$/) for (y = z + 1; y <= NW; y++) if (ND[y] ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) asg(index(WD[y], "_Q_") ? substr(ND[y], 1, index(ND[y], "=")) "\047" : ND[y], WP[y], def)
+    # ${f:=…}, zsh ${f::=…}, ${(A)f=…}: before the words of this command are used (its redirects too)
+    if (t ~ /\$\{[^}]*=/) { NALL++; ALLP[NALL] = st }
     # a command that may set a variable: every variable used after it is unknown (ALLP: where it ends)
     if (!safe(t, k, x)) { NALL++; ALLP[NALL] = st + length(t) }
   }
@@ -1306,14 +1328,59 @@ VAR_AWK='
   # the plain assignments it makes: no IFS=, no ${name=…} or ${name:=…}, and its name on the allow-list
   function safe(t, k, x,   y) {
     for (y = k; y <= NW; y++) if (WD[y] ~ /^IFS\+?=/) return 0
-    if (t ~ /\$\{[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?:?=/) return 0
+    while (x <= NW && ND[x] ~ /^([0-9]*(<|>)|&>)/) x += (ND[x] ~ /^([0-9]*(<<<|<>|<&|<|>>|>&|>\||>)|&>>?)$/) ? 2 : 1   # done < file
     if (x > NW) return 1
     if (DIS) return 0   # the command defines a function or an alias: any name may be one
     while (x < NW && ND[x] ~ /^(command|builtin)$/ && ND[x + 1] !~ /^-[A-Za-z]*[vV]/) { x++; while (x < NW && ND[x] ~ /^-/) x++ }
     if (ND[x] ~ /\// && ND[x] !~ /^[A-Za-z_][A-Za-z0-9_]*\[/) return 1   # a program by its path (not f[0]=…)
     if (ND[x] ~ /^(export|readonly)$/) { for (y = x + 1; y <= NW; y++) if (ND[y] ~ /^-/) return 0; return 1 }
     if (ND[x] == "printf") { for (y = x + 1; y <= NW && ND[y] ~ /^-/ && ND[y] != "--"; y++) if (ND[y] ~ /^-[A-Za-z]*v/) return 0; return 1 }
+    if (ND[x] == "set") { for (y = x + 1; y <= NW; y++) if (ND[y] ~ /^[-+][A-Za-z]*A/) return 0; return 1 }   # zsh set -A
+    if (ND[x] == "shopt") { for (y = x + 1; y <= NW; y++) if (index(ND[y], "expand_aliases")) return 0; return 1 }
+    if (ND[x] ~ /^(cd|pushd|popd)$/) { mark("PWD", WP[x]); mark("OLDPWD", WP[x]); mark("DIRSTACK", WP[x]); return 1 }
+    if (ND[x] == "trap") {   # safe when it only sets what runs at exit: trap [--] ACTION EXIT|0 …
+      y = x + 1; if (ND[y] == "--") y++
+      if (y > NW || ND[y] ~ /^-[lp]+$/) return 1
+      if (++y > NW) return 0
+      for (; y <= NW; y++) if (toupper(ND[y]) !~ /^((SIG)?EXIT|0)$/) return 0
+      return 1
+    }
+    if (ND[x] ~ /^(read|getopts|unset|local)$/) return names(x)
     return ND[x] ~ ALLOW
+  }
+  function mark(nm, pos) { C[nm] += 2; APL[nm] = APL[nm] " " pos; if (nm == "IFS") MIFS = 1 }
+  # names(x): read, getopts, unset or local at word x sets only the names it is given (and REPLY, OPTARG,
+  # OPTIND): mark them; 0 if a name is not written out (or is IFS), or unset -n
+  function names(x,   y, w, nv, dd, i, c, op, no) {
+    op = ND[x]; MIFS = 0; nv = 0; dd = 0; no = 0
+    if (op == "read") mark("REPLY", WP[x])
+    if (op == "getopts") { mark("OPTARG", WP[x]); mark("OPTIND", WP[x]) }
+    for (y = x + 1; y <= NW; y++) {
+      w = ND[y]
+      if (substr(w, 1, 1) == "\002") continue   # a mark (heredoc, here-string)
+      if (w ~ /^([0-9]*(<|>)|&>)/) { if (w ~ /^([0-9]*(<<<|<>|<&|<|>>|>&|>\||>)|&>>?)$/) y++; continue }   # a redirect
+      if (nv) { nv = 0; if (w ~ /[$\140]/) return 0; if (op == "read" && w ~ /^[A-Za-z_][A-Za-z0-9_]*$/) mark(w, WP[y]); continue }
+      if (!dd && w == "--") { dd = 1; continue }
+      if (!dd && w ~ /^[-+]/) {
+        if (op == "unset" && w ~ /n/) return 0
+        if (op == "local" && w ~ /n/) return 0
+        if (op != "read") continue
+        for (i = 2; i <= length(w); i++) {   # value options: -p -d -u -t -n -N -i, and -a NAME
+          c = substr(w, i, 1)
+          if (index("pdutnNia", c)) { if (i == length(w)) nv = 1; else if (c == "a") { if (substr(w, i + 1) !~ /^[A-Za-z_][A-Za-z0-9_]*$/) return 0; mark(substr(w, i + 1), WP[y]) }; break }
+        }
+        continue
+      }
+      if (op == "getopts" && ++no == 1) continue   # its option string
+      if (index(WD[y], "_Q_")) return 0
+      if (op == "read") sub(/\?.*/, "", w)   # zsh read name?prompt
+      if (op == "unset") sub(/\[.*\]$/, "", w)
+      if (op == "local") sub(/\+?=.*/, "", w)
+      if (w !~ /^[A-Za-z_][A-Za-z0-9_]*$/) return 0
+      mark(w, WP[y])
+      if (op == "getopts") break   # its name; what follows are the words it reads
+    }
+    return !MIFS
   }
   # walk(r, pass): the simple commands of region r; pass 1 reads assignments, pass 2 writes the text
   function walk(r, pass,   a, b, p, c, st, sep, L2, def, prev, t, q, x, dp) {
@@ -1384,7 +1451,7 @@ VAR_AWK='
   # that sets nm and nothing else sets it in that body: the loop words (the innermost such loop); else the
   # value set once in the command (ok)
   function valof(nm, p,   q, k, b) {
-    if (substr(s, p - 1, 1) == "\\") return ""
+    if (NOK || substr(s, p - 1, 1) == "\\") return ""
     b = 0
     for (k = 1; k <= NL; k++) {
       if (LN[k] != nm || LV[k] == "" || touched(p, LB[k], LR[k], nm)) continue
@@ -1430,8 +1497,8 @@ VAR_AWK='
   { s = $0; n = length(s); NRG = 0; RA[0] = 1; p = 1; BUD = 64
     # commands that can set no shell variable (but plain assignments), unless the command defines a function
     # or alias (DIS): any name could then be one
-    ALLOW = "^(echo|printf|cat|cp|mv|mkdir|rm|rmdir|touch|ln|sed|grep|rg|git|ls|find|npm|npx|node|python|python3|make|test|[[]|[[][[]|:|true|false|cd|pushd|popd|set|shift|exit|return|break|continue|sleep|tee|head|tail|wc|sort|uniq|cut|tr|awk|jq|diff|chmod|mktemp|pwd|date|basename|dirname|env|nohup|nice|timeout|xargs|sudo|stdbuf|curl|yarn|pnpm|pip|pip3|pytest|go|cargo|docker|nvm|conda|pyenv|rbenv|sdk|direnv|asdf|mise)$"
-    DIS = (s ~ /[A-Za-z0-9_][ \t]*\([ \t]*\)/ || s ~ /(^|[^A-Za-z0-9_])(function|alias)[ \t]/)
+    ALLOW = "^(echo|printf|cat|cp|mv|mkdir|rm|rmdir|touch|ln|sed|grep|rg|git|ls|find|npm|npx|node|python|python3|make|test|[[]|[[][[]|:|true|false|cd|pushd|popd|set|shift|exit|return|break|continue|sleep|tee|head|tail|wc|sort|uniq|cut|tr|awk|jq|diff|chmod|mktemp|pwd|date|basename|dirname|env|nohup|nice|timeout|xargs|sudo|stdbuf|curl|yarn|pnpm|pip|pip3|pytest|go|cargo|docker|nvm|pyenv|rbenv|sdk|direnv|asdf)$"
+    DIS = (s ~ /[A-Za-z0-9_][ \t]*\([ \t]*\)/ || s ~ /(^|[^A-Za-z0-9_])(function|alias)[ \t]/ || s ~ /(^|[^A-Za-z0-9_])unset[ \t]+-[A-Za-z]*f/)
     gsub("\005", "_", s); gsub("\006", "_", s)
     while (p <= n) {   # the marker lines
       e = index(substr(s, p), "\n"); L = e ? e - 1 : n - p + 1; ln = substr(s, p, L)
@@ -1442,8 +1509,9 @@ VAR_AWK='
       p += L + 1
     }
     RB[NRG] = n
+    for (r = 1; r <= NRG; r++) if (TK[r] > 0 && substr(s, 1, TK[r] - 1) ~ /(^|[^A-Za-z0-9_])[\\"\047]*trap["\047]*[ \t]+(--[ \t]+)?$/) { x = region(TK[r]); TK[r] = RB[x] + 1 }
     for (r = 0; r <= NRG; r++) walk(r, 1)
-    for (nm in C) if (C[nm] == 1 && V[nm] != "") R[nm] = V[nm]
+    if (!NOK) for (nm in C) if (C[nm] == 1 && V[nm] != "") R[nm] = V[nm]
     O = ""
     for (r = 0; r <= NRG; r++) {
       walk(r, 2)
@@ -1494,8 +1562,10 @@ resolve_known() {
        -e 's/\$(RANDOM|SECONDS|EPOCHSECONDS|EPOCHREALTIME|BASHPID|PPID|UID|EUID|LINENO)([^A-Za-z0-9_]|$)/*\2/g' -e 's/\$[$!?#-]/*/g')
   $ok_tmp && sx+=(-e "s#\\\$\\{TMPDIR\\}#$tbase#g" -e "s#\\\$TMPDIR([^A-Za-z0-9_]|\$)#$tbase\\1#g")
   $ok_pwd && sx+=(-e "s#\\\$\\{PWD\\}#$PWD#g" -e "s#\\\$PWD([^A-Za-z0-9_]|\$)#$PWD\\1#g")
+  # NOK: ${…=…} inside quoted text the guard has masked may set any variable: none is known
+  x=0; re='[$][{][^}]*='; [[ $cmd =~ $re ]] && x=1
   re='[A-Za-z0-9_]=|(^|[^A-Za-z0-9_])(for|read|getopts|mapfile|readarray|select|printf)[[:space:]]'
-  [[ $scan =~ $re ]] && scan=$(printf '%s' "$scan" | awk -v RS='\001' "$VAR_AWK")
+  [[ $scan =~ $re ]] && scan=$(printf '%s' "$scan" | awk -v RS='\001' -v NOK="$x" "$VAR_AWK")
   re='[$][{]?(RANDOM|SECONDS|EPOCH|BASHPID|PPID|UID|EUID|LINENO|TMPDIR|PWD|#)|[$][$!?#-]|[$][{]'"$MK"'__(AR|CS)'
   if [[ $scan =~ $re ]]; then scan=$(printf '%s\n' "$scan" | sed -E "${sx[@]}"); fi
   return 0
