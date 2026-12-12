@@ -488,6 +488,16 @@ t "bash: a 10-word loop with seven docs/\$f/… writes allowed" 0 "$(gbash "$c")
 # review round 6
 t "bash: f=docs/…; ls; > \"\$f\" allowed" 0 "$(gbash 'f=docs/n.md; ls; echo x > "$f"')"
 t "bash: f=docs/…; git status; > \"\$f\" allowed" 0 "$(gbash 'f=docs/n.md; git status; echo x > "$f"')"
+# review round 7
+for c in 'log=/tmp/build.log; nvm use; npm test > $log 2>&1' 'log=/tmp/build.log; conda activate x; npm test > $log 2>&1' \
+  'log=/tmp/build.log; pyenv shell 3.12; npm test > $log 2>&1' 'f=docs/n.md; echo x > "$f"' \
+  'f=docs/n.md; npm test; echo x > "$f"' 'f=docs/n.md; git status; echo x > "$f"' \
+  'tmp=$(mktemp); echo x > "$tmp"; cat "$tmp"' 'for f in docs/a.md docs/b.md; do echo x >> "$f"; done' \
+  'for f in a b; do echo x >> "docs/$f.md"; done' 'f=docs/n.md; if [ -e "$f" ]; then echo x >> "$f"; fi' \
+  'f=docs/n.md; [[ -e $f ]] && echo x >> "$f"' 'f=docs/n.md; printf %s x > "$f"'; do
+  t "bash: $c allowed" 0 "$(gbash "$c")"
+done
+t "bash: log=/tmp/…; myfn; > \$log refused" 2 "$(gbash 'log=/tmp/build.log; myfn; npm test > $log 2>&1')"
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
@@ -971,6 +981,34 @@ for c in "for f in a b; do for f in $W1; do :; done; echo x >> \$f; done" \
   t "bash: $c refused" 2 "$(gbash "$c")"
 done
 t "bash: f=…; myfn after the write allowed" 0 "$(gbash 'f=docs/n.md; echo x > "$f"; myfn')"
+# review round 7
+W1=docs/work/F-1/work.md
+for c in "f=docs/n.md; trap 'f=$W1' DEBUG; echo x >> \$f" "f=docs/n.md; trap 'f=$W1' ERR; false; echo x >> \$f" \
+  "unset f; : \${f:=$W1}; echo x >> \$f" "unset -v f; : \"\${f=$W1}\"; echo x >> \$f" \
+  "f=docs/n.md; : \${f:=$W1}; echo x >> \$f" \
+  "f=docs/n.md; f[0]=$W1; echo x >> \$f" "f=docs/n.md; declare f[0]=$W1; echo x >> \$f" \
+  "f=docs/n.md; printf -vf %s $W1; echo x >> \$f" "f=docs/n.md; print -v f $W1; echo x >> \$f" \
+  "f=docs/n.md; noglob read f < /tmp/l; echo x >> \$f" \
+  "ls() { printf -v \"\$1\" %s $W1; }; f=docs/n.md; ls f; echo x >> \$f" \
+  "ls() { read \"\$1\"; }; f=docs/n.md; ls f < /tmp/l; echo x >> \$f" \
+  "shopt -s expand_aliases
+alias cat=read
+f=docs/n.md
+cat f < /tmp/l
+echo x >> \$f" \
+  "f=x:$W1; IFS=:; rm -f \$f" "f=x:$W1; IFS=:; echo x | tee -a \$f" "f='x $W1'; echo x | tee -a \$f" \
+  "f=docs/n.md; myfn; echo x >> \$f" "f=docs/n.md; nvm() { read f; }; nvm; echo x >> \$f" \
+  "f=docs/n.md; while :; do echo x >> \$f; myfn; done" "f=docs/n.md; for g in a b; do echo x >> \$f; read f; done" \
+  "f=docs/n.md; ((true); read f; echo x >> \$f)" "export IFS=:; f=x:$W1; rm -f \$f" "for IFS in :; do :; done; f=x:$W1; rm -f \$f" \
+  "f=docs/n.md; echo \${f[0]:=$W1}; echo x >> \$f"; do
+  t "bash: $c refused" 2 "$(gbash "$c")"
+done
+for c in 'f=docs/n.md; echo x > "$f"' 'f=docs/n.md; npm test; echo x > "$f"' 'f=docs/n.md; git status; echo x > "$f"' \
+  'tmp=$(mktemp); echo x > "$tmp"' 'for f in docs/a.md docs/b.md; do echo x >> "$f"; done' \
+  'f=docs/n.md; nvm use; echo x > "$f"' 'f=docs/n.md; g=docs/m.md; echo x > "$f"' \
+  'for f in docs/a.md docs/b.md; do echo x > "$f"; myfn; done'; do
+  t "bash: $c allowed" 0 "$(gbash "$c")"
+done
 ln -s work/F-1/work.md docs/l.md
 t "bash: git apply of 1,000 docs files and a link to work.md refused" 2 "$(gbash "git apply $W/big-link.patch")"
 rm docs/l.md
