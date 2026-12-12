@@ -117,3 +117,5 @@ were checked and are not findings.
 | R7-N1 | nit | cost of the round 6 rule: after a shell function or uninstalled name, a variable target outside the repository is refused while code is blocked (`log=/tmp/build.log; nvm use; npm test > $log 2>&1`), which `main` allowed | Hem chose to name the tool managers on the allow-list. Fixed |
 
 Fixes in 3fd1af4 (tests: 18 of 45 new cases wrong on 210d4b1), b93f672 (guard), 2152005 (docs): e2e 1011/0, full suite passes on /bin/bash 3.2. Loop worst case 90 segments: 829 ms. New refusals, as specified: a variable target after `trap … EXIT`, `unset`, `shopt`, `declare`/`local`, `getopts` or a `while read` loop.
+
+**CI flake to fix with the next batch:** on c5b715e (round 6 code) macOS failed only `a 500-file patch judged in under 5 s`; the same code passed on e23ac0a and 5653715. The e2e timing tests with a 5 s bound flake on the macOS runner, like R4-N2.
