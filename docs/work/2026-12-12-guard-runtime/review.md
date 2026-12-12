@@ -119,3 +119,16 @@ were checked and are not findings.
 Fixes in 3fd1af4 (tests: 18 of 45 new cases wrong on 210d4b1), b93f672 (guard), 2152005 (docs): e2e 1011/0, full suite passes on /bin/bash 3.2. Loop worst case 90 segments: 829 ms. New refusals, as specified: a variable target after `trap … EXIT`, `unset`, `shopt`, `declare`/`local`, `getopts` or a `while read` loop.
 
 **CI flake to fix with the next batch:** on c5b715e (round 6 code) macOS failed only `a 500-file patch judged in under 5 s`; the same code passed on e23ac0a and 5653715. The e2e timing tests with a 5 s bound flake on the macOS runner, like R4-N2.
+
+## Round 8: changes required
+The `reviewer` subagent reviewed 2152005 on 2026-12-12. Every R7-B1 form and the R7-N1 cases re-probe as fixed; awk
+output is identical under BSD awk, mawk and busybox; `echo "$(date)" > docs/n.md` is +7 ms. Full suite: e2e 1011/0.
+Audit of the allow-list: the child-process tools, wrappers, `printf` without `-v`, `shift`, `[[`/`((`, and
+`export`/`readonly` with plain assignments are sound.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R8-B1 | blocking | the allow-list still trusts five ways to set a variable: zsh `set -A f …`; zsh `${f::=…}` and `${(A)f=…}` (`:1309`); escaped `export f''=…` / `export f\=…` (`:1301`); `cd`/`pushd`/`popd` setting `PWD`/`OLDPWD`; zsh `repeat N do … done` not tracked as a loop (`:1274`) | |
+| R8-S1 | should-fix | `conda activate` and mise source activation scripts and config the agent can write (`activate.d/*.sh`, `.mise.toml [env]`), so they can set any variable; nvm, pyenv, rbenv, sdk and asdf don't | |
+| R8-S2 | should-fix | wrong blocks in every phase: `tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT; curl -s x > "$tmp"` and a `while read -r l` loop before a variable target; also `unset X`, `shopt -s nullglob`, `local x=1` | |
+| R8-S3 | should-fix | trap strings are never read: `trap 'rm -rf docs/work/F-1' EXIT` is allowed at implement (also on `main`) | |
