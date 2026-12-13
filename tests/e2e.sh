@@ -507,6 +507,13 @@ for c in 'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT; curl -s x > "$tmp"' \
   'f=docs/n.md; trap - EXIT; echo x > "$f"'; do
   t "bash: $c allowed" 0 "$(gbash "$c")"
 done
+# review round 9
+for c in 'f=docs/n.md; while IFS= read -r l; do echo "$l"; done < /tmp/in; echo x > "$f"' \
+  'f=docs/n.md; IFS=, read -r a b < /tmp/c; echo x > "$f"' \
+  'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT INT TERM; curl -s x > "$tmp"' \
+  'f=docs/n.md; k=${kv%%=*}; echo x > "$f"' 'out=docs/n.md; : "${PORT:=3000}"; echo x > "$out"'; do
+  t "bash: $c allowed" 0 "$(gbash "$c")"
+done
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
@@ -1044,6 +1051,23 @@ for c in 'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT; curl -s x > "$tmp"' \
   'f=docs/n.md; shopt -s nullglob; echo x > "$f"' 'f=docs/n.md; local x=1; echo x > "$f"' \
   'f=docs/n.md; getopts ab o; echo x > "$f"' 'f=docs/n.md; read -rp "Name: " x; echo x > "$f"' \
   'f=docs/n.md; trap '"'"'echo done'"'"' EXIT; echo x > "$f"' "trap 'rm -f docs/n.md' EXIT"; do
+  t "bash: $c allowed" 0 "$(gbash "$c")"
+done
+# review round 9
+for c in "f=docs/n.md; () { trap 'printf -v f %s $W1' EXIT; }; echo x >> \$f" "f=docs/n.md; ( ) { read f; }; echo x >> \$f" \
+  "reply=docs/n.md; read -A < /tmp/l; echo x >> \$reply" "reply=docs/n.md; read -A -r < /tmp/l; echo x >> \"\$reply\"" \
+  "f=docs/n.md; IFS=:; f=x:$W1; rm -f \$f" "f=x:$W1; IFS=: export g=1; rm -f \$f" "f=x:$W1; IFS=: :; rm -f \$f" \
+  "f=docs/n.md; trap 'f=$W1' INT; echo x >> \$f" "f=docs/n.md; trap 'read f' INT; echo x >> \$f" \
+  "f=docs/n.md; trap 'myfn' INT; echo x >> \$f" "f=docs/n.md; : \${PORT:=3000} \${f:=$W1}; echo x >> \$f" \
+  "f=docs/n.md; : \"\${(P)n:=$W1}\"; echo x >> \$f" "f=docs/n.md; n=f; : \"\${!n:=$W1}\"; echo x >> \$f" \
+  "trap \"rm -rf \$tmp\" EXIT"; do
+  t "bash: $c refused" 2 "$(gbash "$c")"
+done
+for c in 'f=docs/n.md; while IFS= read -r l; do echo "$l"; done < /tmp/in; echo x > "$f"' \
+  'f=docs/n.md; IFS=, read -r a b < /tmp/c; echo x > "$f"' \
+  'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT INT TERM; curl -s x > "$tmp"' \
+  'f=docs/n.md; k=${kv%%=*}; echo x > "$f"' 'out=docs/n.md; : "${PORT:=3000}"; echo x > "$out"' \
+  'tmp=$(mktemp); trap '"'"'rm -rf "$tmp"'"'"' EXIT; echo x > "$tmp"'; do
   t "bash: $c allowed" 0 "$(gbash "$c")"
 done
 ln -s work/F-1/work.md docs/l.md
