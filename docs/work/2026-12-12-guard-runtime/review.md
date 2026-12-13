@@ -166,3 +166,20 @@ on 120 real inputs under BSD awk, mawk and busybox. Full suite: e2e 1085/0.
 | R10-N1 | nit | the trap refusal message should say "in single quotes" |  Fixed |
 
 CI on a38475d (round 9 code) passed on Ubuntu and macOS. Fixes in ebfcff5 (tests failed first on a38475d), 7c72156 (guard), 86ab2e0 (docs): e2e 1113/0, full suite passes on /bin/bash 3.2. New refusals: `set -o vi`, `set -a`, `${f:+x=y}`, `IFS=: local …`, commands over 64 KiB.
+
+## Round 11 (last round): changes required
+The `reviewer` subagent reviewed 8207ca4 on 2026-12-13. R10-B1 to R10-B6, R10-S1 and R10-N1 re-probe as fixed (one R10-B1
+form, `zsh --emulate sh -c`, is also open on main: K1). The R10-B2 rule (a trap-action variable counts only if set once,
+before the `trap`, in the same region, and unchanged after) is safe. DEF_AWK and VAR_AWK are identical under BSD awk,
+mawk and busybox. Full suite passes; e2e 1113/0. Judgment: far safer than main for this item's problems; approvable once
+B1–B3 are fixed. Under Hem's 2026-12-13 decision, class (a) findings are fixed now and class (b) go to the register.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R11-B1 | blocking (a) | deep `$(`/`${` nesting makes PREP/MASK/DEF run past the 30 s timeout (4.5 KB input: 56 s; main 1.6 s), so a write in the same command runs | |
+| R11-B2 | blocking (a) | arithmetic assignments (`(( f = 5 ))`, `f++`, `$(( f = 5 ))`, `[[ 1 -eq f=5 ]]`) aren't setters; with `..` the number reaches code | |
+| R11-B3 | blocking (a) | parent variables are resolved inside single-quoted `bash -c`/`sh -c`/`zsh -c` strings and `env -S` (`:1497-1503`), but a child sees only exported ones: `g=docs/; bash -c 'echo x > "${g}src/lib/y.js"'` | |
+| R11-S1 | should-fix (a) | `set -E`, `-f`, `-v`, `-C` (and `-o errtrace/noglob/verbose/noclobber`) are refused, e.g. `set -Eeuo pipefail` | |
+| R11-S2 | should-fix (a) | record Hem's confirmation of the R10-B2 rule, which departs from "trap-action variables never known" | |
+| R11-S3 | should-fix | some parse stages (S1 `:610`, cd `:1240`, target split `:1696`, find `:1033`, patch `:1193`) have no exit-code check, but the docs say every failure is refused | |
+| K1 | class (b) | `zsh --emulate sh -c '…'`: the `-c` string isn't read (also on main) | |
