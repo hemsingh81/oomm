@@ -3,7 +3,7 @@ id: 2026-12-12-guard-runtime
 title: Shell guard: run-time targets, bash -c, find -delete, git stash, quoted substitutions, << in arithmetic, nohup/xargs
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-12-guard-runtime
-phase: review   # one of the tier's phases, or done
+phase: qa   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
@@ -52,8 +52,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase review since 2026-12-12. Last: Implemented all 8 items, tests first: e2e 815/0, full suite passes on bash 3.2.
-- **Next step:** Reviewer subagent reviews `git diff main..HEAD`; fix findings tests first and re-review until approved; check CI shellcheck.
+- **State:** Phase qa since 2026-12-14. Last: Review approved after 12 rounds (review.md); class (b) items in the known-issues register.
+- **Next step:** QA: the `qa` subagent verifies the requirement items and the full suite; then write release.md and ask Hem for the release approval (then merge, push, tag v1.2.9 per his 2026-12-13 request).
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
