@@ -37,6 +37,10 @@ git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || exit 0
 # (MK) starts every mark the guard makes for itself (MK__ANY__, ${MK__CS1__}, MK__SH1__: docs/work/
 # 2026-12-12-guard-runtime), so no text a command holds can look like one.
 MK=$'\002'
+# Fail closed: a command too big to judge quickly, or a parsing step (awk, sed) that fails, is refused, so a
+# step that dies can't leave the parse empty and let the command through.
+[ "${#cmd}" -le 65536 ] || block "Blocked: this command is over 64 KiB, too big for the guard to check. Split it into smaller commands, or write a long file with the edit tool."
+pfail() { block "Blocked: the guard couldn't parse this command (its $1 step failed), so it can't be checked. Split it into smaller commands."; }
 case "$cmd" in *$'\001'* | *"$MK"*)
   block "Blocked: this command holds a raw control byte (\001 or \002) that the guard uses for itself, so it can't be checked. Write it as an escape (printf '\001', printf '\002') instead." ;;
 esac
@@ -364,12 +368,12 @@ SPLICE=0
 SHRE='(^|[^A-Za-z0-9_.-])((ba|z|da|k)?sh|env|trap)[[:space:]<]'
 z=${cmd//\\/}; z=${z//\"/}; z=${z//\'/}   # as the shell reads the name: "bash", b\ash
 [[ $z =~ $SHRE ]] && SPLICE=1
-z=$(printf '%s\n' "$cmd" | awk -v RS='\001' -v mode=drop -v sh="$SPLICE" "$PREP_AWK")
+z=$(printf '%s\n' "$cmd" | awk -v RS='\001' -v mode=drop -v sh="$SPLICE" "$PREP_AWK") || pfail heredoc
 shbad=${z%%$'\n'*}; raw=${z#*$'\n'}
 pre=""
 if [ -n "$shbad" ]; then
   while IFS= read -r w; do
-    [ "$w" = trap ] && { pre+="- trap: its command string is made when the command runs (or uses escapes the guard can't read, or nests shells more than three deep), so it could change folder or write any file, a work.md too. Write the commands themselves in a quoted string."$'\n'; continue; }
+    [ "$w" = trap ] && { pre+="- trap: its command string is made when the command runs (or uses escapes the guard can't read, or nests shells more than three deep), so it could change folder or write any file, a work.md too. Write the commands themselves in single quotes: trap 'rm -f \"\$tmp\"' EXIT."$'\n'; continue; }
     pre+="- $w -c: its command text is made when the command runs (or uses escapes the guard can't read, or nests shells more than three deep), so it could change folder or write any file, a work.md too. Write the commands themselves in a quoted string."$'\n'
   done < <(tr '\t' '\n' <<<"$shbad" | sort -u)
 fi
@@ -520,7 +524,7 @@ MASK_AWK=$CLOSE_AWK'
     printf "%s", o
     for (id = 1; id <= NCS; id++) printf "\n\002__LIFT%d__\n%s", id, LIFT[id]
   }'
-z=$(printf '%s\n' "$raw" | awk -v RS='\001' "$MASK_AWK")
+z=$(printf '%s\n' "$raw" | awk -v RS='\001' "$MASK_AWK") || pfail quote
 CSK=${z%%$'\n'*}; scan=${z#*$'\n'}
 
 # Refusals found before the targets (in every phase), as reason lines (pre, above).
@@ -529,7 +533,7 @@ CSK=${z%%$'\n'*}; scan=${z#*$'\n'}
 # (docs/work/(F-1|x)/, w(o)rk.md, @(work).md, work.md(.)). Not groups: $( $(( <( >( =( \( and name() (a
 # function). A glued group holding a space, a / or another group, or without its ), can't be read: refused.
 case "$scan" in *'<'*'>'*)
-  scan=$(printf '%s\n' "$scan" | sed -E 's/([^[:space:];&|<>()])<[0-9]*-[0-9]*>/\1*/g; s/<[0-9]*-[0-9]*>([^[:space:];&|<>()])/*\1/g') ;;
+  scan=$(printf '%s\n' "$scan" | sed -E 's/([^[:space:];&|<>()])<[0-9]*-[0-9]*>/\1*/g; s/<[0-9]*-[0-9]*>([^[:space:];&|<>()])/*\1/g') || pfail glob ;;
 esac
 case "$scan" in *'('*)
   z=$(printf '%s\n' "$scan" | awk -v RS='\001' '
@@ -561,7 +565,7 @@ case "$scan" in *'('*)
         out = out "*"
         if (!ok) bad = bad "\t" w
       }
-      print substr(bad, 2); printf "%s", out }')
+      print substr(bad, 2); printf "%s", out }') || pfail group
   zbad=${z%%$'\n'*}; scan=${z#*$'\n'}
   if [ -n "$zbad" ]; then
     while IFS= read -r w; do
@@ -708,7 +712,7 @@ Don't work around this with another command or tool; write the command so the gu
 
 # Redirect forms the split below would cut (it splits at | and &): >| and >! (clobber) become >, zsh's >>|
 # and >>! become >>, and >&file (stdout and stderr into a file) becomes > file. >&2, 2>&1 and >&- stay.
-scan=$(printf '%s\n' "$scan" | sed -E 's/>>[|!]/>>/g; s/>[|!]/>/g; s/>&([[:space:]]*)([^0-9[:space:]-])/> \2/g')
+scan=$(printf '%s\n' "$scan" | sed -E 's/>>[|!]/>>/g; s/>[|!]/>/g; s/>&([[:space:]]*)([^0-9[:space:]-])/> \2/g') || pfail redirect
 
 # A cd (or pushd, popd) anywhere in the command means the shell may no longer be where the command
 # started, and the guard can't tell where it is: the cd may not run, may fail, may run in a child process
@@ -1227,7 +1231,7 @@ case "$scan" in *'(('*)
         }
         out = out c
       }
-      printf "%s", out }')
+      printf "%s", out }') || pfail arithmetic
   ;;
 esac
 # Spellings of cd: join backslash-newlines, drop backslashes and empty quotes, then look for the word next
@@ -1252,21 +1256,40 @@ printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }
 # written braced (${HO}), so a value after it can't join onto it. Whenever the guard can't be sure, the
 # variable stays as written: a name made at run time (refused, never a hole). A value counts only while every
 # simple command before the use is on an allow-list of commands that can't set shell variables (ALLOW: echo,
-# printf without -v, cat, cp, git, npm, test, [[ ]], cd …, a program by its path, the tool managers nvm,
-# pyenv, rbenv, sdk, direnv and asdf, export and readonly without options, set without zsh -A, shopt without
+# printf without -v, cat, cp, git, npm, test, [[ ]], cd, kill, wait without -p …, a program by its path, the
+# tool managers nvm, pyenv, rbenv, sdk, direnv and asdf, export and readonly without options, set with only
+# -e -u -x, -o pipefail|errexit|nounset|xtrace, their + forms, -- and arguments, shopt without
 # expand_aliases, plain assignments, the same after builtin or command), and no command defines a function
 # or alias (DIS: any name may then be one; also a zsh anonymous function () { … } and unset -f). A trap is
-# safe when its signals are all EXIT or 0, or when its action (read like a -c string; it runs at the end of
-# its region) has no assignment and only safe commands (NTP: judged after pass 1). read, getopts, unset and
-# local set only the names written out after them (and REPLY, zsh reply, OPTARG, OPTIND; cd, pushd and popd
-# set PWD, OLDPWD and DIRSTACK): those count as setters, and a name not written out (or IFS, or local -n,
-# unset -n) as anything else. Anything else (declare, printf -v, zsh print, noglob, alias, ., source, eval,
-# an unknown name), an IFS assignment that lasts (alone, or before a special builtin; IFS= read is
-# temporary) or a for over IFS makes every variable used after it, in any region on the way out, a run-time
-# name. ${f:=…}, ${f=…}, zsh ${f::=…} or ${(A)f=…} anywhere in the command as written (quoted text too,
-# VAR_RAW) makes f unknown (KILL); ${!n=…} or zsh ${(P)n=…} makes every variable unknown (NOK). A use in a
-# loop (also zsh repeat) counts as standing at its done. A variable set twice stays as written too, as does
-# every value with a space (the default IFS would split it).
+# safe when its signals are all EXIT or 0, or when its action (read like a -c string) has no assignment, no
+# trap and only safe commands (NTP: judged after pass 1). A trap action may run at any time after the trap
+# is set, so a variable used there counts only when set once before the trap and nothing after may change
+# it (TP0: where the trap stands; no loop words). read, getopts, unset and local set only the names written
+# out after them (and REPLY, zsh reply, OPTARG, OPTIND; cd, pushd and popd set PWD, OLDPWD and DIRSTACK):
+# those count as setters, and a name not written out (or IFS, or local -n, unset -n) as anything else.
+# Anything else (declare, printf -v, zsh print, noglob, alias, ., source, eval, an unknown name), an IFS
+# assignment that lasts (alone, or before a special or declaration builtin, also after builtin or command;
+# IFS= read is temporary) or a for over IFS makes every variable used after it, in any region on the way
+# out, a run-time name. ${f:=…} and its plain shapes make f unknown (KILLS from DEF_AWK, below); any other
+# ${…=…} every variable (NOK). A use in a loop (also zsh repeat) counts as standing at its done. A variable
+# set twice stays as written too, as does every value with a space (the default IFS would split it).
+# DEF_AWK: each ${ in the command as written, to its matching }: one that holds = sets a variable. The plain
+# shapes ${f=…}, ${f:=…} and zsh ${f::=…} set f (printed); the operators /, %, # and :- before the = set
+# nothing; any other (${(P)…=}, ${!n=}, zsh ${~f::=}, ${=f::=}, ${^f::=}, nesting, ${f:+a=b}): NOK, any variable.
+# shellcheck disable=SC2016  # awk code, not shell
+DEF_AWK='
+  { s = $0; n = length(s); o = ""
+    for (i = 1; i < n; i++) {
+      if (substr(s, i, 2) != "${") continue
+      d = 1
+      for (j = i + 2; j <= n && d > 0; j++) { c = substr(s, j, 1); if (c == "{") d++; else if (c == "}") d-- }
+      t = substr(s, i + 2, j - i - 3)
+      if (!index(t, "=")) continue
+      if (t ~ /^[A-Za-z_][A-Za-z0-9_]*(:|::)?=/) { nm = t; sub(/[:=].*/, "", nm); o = o " " nm; continue }
+      if (t ~ /^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?(\/|%|#|:-)/) continue
+      printf "NOK"; exit
+    }
+    printf "%s ", o }'
 # shellcheck disable=SC2016  # awk code, not shell
 VAR_AWK='
   function asg(w, pos, def,   nm, v) {
@@ -1332,17 +1355,33 @@ VAR_AWK='
     # IFS= before a command is temporary (not before a special builtin, or with nothing after it)
     for (y = k; y <= NW; y++) if (WD[y] ~ /^IFS\+?=/) { if (y >= x) return 0; pif = 1 }
     while (x <= NW && ND[x] ~ /^([0-9]*(<|>)|&>)/) x += (ND[x] ~ /^([0-9]*(<<<|<>|<&|<|>>|>&|>\||>)|&>>?)$/) ? 2 : 1   # done < file
-    if (pif && (x > NW || DIS || ND[x] ~ /^(:|\.|eval|export|readonly|set|shift|trap|unset|exit|return|break|continue|source|times)$/)) return 0
+    if (pif) {   # not before a special or declaration builtin, also after builtin or command
+      if (x > NW || DIS) return 0
+      for (y = x; y <= NW; y++) {
+        if (ND[y] ~ /^(:|\.|eval|export|readonly|set|shift|trap|unset|exit|return|break|continue|source|times|builtin|local|typeset|declare|integer|float)$/) return 0
+        if (ND[y] != "command") break
+        while (y < NW && ND[y + 1] ~ /^-/) y++
+      }
+    }
     if (x > NW) return 1
     if (DIS) return 0   # the command defines a function or an alias: any name may be one
     while (x < NW && ND[x] ~ /^(command|builtin)$/ && ND[x + 1] !~ /^-[A-Za-z]*[vV]/) { x++; while (x < NW && ND[x] ~ /^-/) x++ }
     if (ND[x] ~ /\// && ND[x] !~ /^[A-Za-z_][A-Za-z0-9_]*\[/) return 1   # a program by its path (not f[0]=…)
     if (ND[x] ~ /^(export|readonly)$/) { for (y = x + 1; y <= NW; y++) if (ND[y] ~ /^-/) return 0; return 1 }
+    if (ND[x] == "wait") { for (y = x + 1; y <= NW && ND[y] ~ /^-/; y++) if (ND[y] ~ /^-[A-Za-z]*p/) return 0; return 1 }   # wait -p NAME
     if (ND[x] == "printf") { for (y = x + 1; y <= NW && ND[y] ~ /^-/ && ND[y] != "--"; y++) if (ND[y] ~ /^-[A-Za-z]*v/) return 0; return 1 }
-    if (ND[x] == "set") { for (y = x + 1; y <= NW; y++) if (ND[y] ~ /^[-+][A-Za-z]*A/) return 0; return 1 }   # zsh set -A
+    if (ND[x] == "set") {   # only -e -u -x, -o pipefail|errexit|nounset|xtrace, their + forms, --, and arguments
+      for (y = x + 1; y <= NW; y++) {
+        if (ND[y] == "--") return 1
+        if (ND[y] ~ /^[-+][eux]*o$/) { if (ND[++y] !~ /^(pipefail|errexit|nounset|xtrace)$/) return 0; continue }
+        if (ND[y] ~ /^[-+]/ && ND[y] !~ /^[-+][eux]+$/) return 0
+      }
+      return 1
+    }
     if (ND[x] == "shopt") { for (y = x + 1; y <= NW; y++) if (index(ND[y], "expand_aliases")) return 0; return 1 }
     if (ND[x] ~ /^(cd|pushd|popd)$/) { mark("PWD", WP[x]); mark("OLDPWD", WP[x]); mark("DIRSTACK", WP[x]); return 1 }
     if (ND[x] == "trap") {   # safe when it only sets what runs at exit: trap [--] ACTION EXIT|0 …
+      DIRTY[RG] = 1   # a trap inside a trap action: that action is not safe
       y = x + 1; if (ND[y] == "--") y++
       if (y > NW || ND[y] ~ /^-[lp]+$/ || ND[y] == "-") return 1
       TPI = (ND[y] ~ "^\002__SH[0-9]+__$") ? ND[y] : ""; gsub(/[^0-9]/, "", TPI)
@@ -1457,7 +1496,11 @@ VAR_AWK='
   # value set once in the command (ok)
   function valof(nm, p,   q, k, b) {
     if (NOK || (nm in KILL) || substr(s, p - 1, 1) == "\\") return ""
+    # a trap action may run at any time after the trap is set (a signal, exit, set -e): only a value set once
+    # before the trap, that nothing after it may change, counts there (no loop words)
     b = 0
+    for (q = region(p); q > 0; q = region(TK[q])) if (TRAPR[q]) { b = 1; if (!(nm in R) || AR[nm] != region(TP0[q]) || AP[nm] >= TP0[q]) return "" }
+    if (b) { if (ok(nm, p)) { VK = nm; MV[VK] = R[nm]; VM = (nm in MW); return R[nm] }; return "" }
     for (k = 1; k <= NL; k++) {
       if (LN[k] != nm || LV[k] == "" || touched(p, LB[k], LR[k], nm)) continue
       q = TPOS
@@ -1502,7 +1545,7 @@ VAR_AWK='
   { s = $0; n = length(s); NRG = 0; RA[0] = 1; p = 1; BUD = 64
     # commands that can set no shell variable (but plain assignments), unless the command defines a function
     # or alias (DIS): any name could then be one
-    ALLOW = "^(echo|printf|cat|cp|mv|mkdir|rm|rmdir|touch|ln|sed|grep|rg|git|ls|find|npm|npx|node|python|python3|make|test|[[]|[[][[]|:|true|false|cd|pushd|popd|set|shift|exit|return|break|continue|sleep|tee|head|tail|wc|sort|uniq|cut|tr|awk|jq|diff|chmod|mktemp|pwd|date|basename|dirname|env|nohup|nice|timeout|xargs|sudo|stdbuf|curl|yarn|pnpm|pip|pip3|pytest|go|cargo|docker|nvm|pyenv|rbenv|sdk|direnv|asdf)$"
+    ALLOW = "^(echo|printf|cat|cp|mv|mkdir|rm|rmdir|touch|ln|sed|grep|rg|git|ls|find|npm|npx|node|python|python3|make|test|[[]|[[][[]|:|true|false|cd|pushd|popd|set|shift|exit|return|break|continue|sleep|kill|wait|tee|head|tail|wc|sort|uniq|cut|tr|awk|jq|diff|chmod|mktemp|pwd|date|basename|dirname|env|nohup|nice|timeout|xargs|sudo|stdbuf|curl|yarn|pnpm|pip|pip3|pytest|go|cargo|docker|nvm|pyenv|rbenv|sdk|direnv|asdf)$"
     DIS = (s ~ /\([ \t]*\)/ || s ~ /(^|[^A-Za-z0-9_])(function|alias)[ \t]/ || s ~ /(^|[^A-Za-z0-9_])unset[ \t]+-[A-Za-z]*f/)
     gsub("\005", "_", s); gsub("\006", "_", s)
     while (p <= n) {   # the marker lines
@@ -1515,15 +1558,10 @@ VAR_AWK='
       p += L + 1
     }
     RB[NRG] = n
-    for (r = 1; r <= NRG; r++) if (TK[r] > 0 && substr(s, 1, TK[r] - 1) ~ /(^|[^A-Za-z0-9_])[\\"\047]*trap["\047]*[ \t]+(--[ \t]+)?$/) { x = region(TK[r]); TK[r] = RB[x] + 1 }
-    # ${f:=…}, ${f=…}, zsh ${f::=…} and ${(A)f=…}, also in quoted text: f is set (KILL); a name made at run
-    # time (${!n=…}, zsh ${(P)n=…}): any variable (NOK)
-    x = ENVIRON["VAR_RAW"]
-    while (match(x, /\$\{(\([^)]*\))?!?[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?(::|:)?=/)) {
-      ln = substr(x, RSTART, RLENGTH); x = substr(x, RSTART + RLENGTH)
-      if (ln ~ /^\$\{(\([^)]*P|[^(]*!)/) NOK = 1
-      else { sub(/^\$\{(\([^)]*\))?/, "", ln); sub(/[=:].*/, "", ln); sub(/\[.*/, "", ln); KILL[ln] = 1 }
-    }
+    for (r = 1; r <= NRG; r++) if (TK[r] > 0 && substr(s, 1, TK[r] - 1) ~ /(^|[^A-Za-z0-9_])[\\"\047]*trap["\047]*[ \t]+(--[ \t]+)?$/) { x = region(TK[r]); TP0[r] = TK[r]; TK[r] = RB[x] + 1; TRAPR[r] = 1 }
+    # KILLS (DEF_AWK): the names ${f:=…} sets, or NOK: any variable
+    if (KILLS == "NOK") NOK = 1
+    else { k = split(KILLS, A, " "); for (i = 1; i <= k; i++) KILL[A[i]] = 1 }
     for (r = 0; r <= NRG; r++) walk(r, 1)
     # a trap on other signals: safe when its action has no assignment and only safe commands
     for (k = 1; k <= NTP; k++) {
@@ -1582,11 +1620,14 @@ resolve_known() {
        -e 's/\$(RANDOM|SECONDS|EPOCHSECONDS|EPOCHREALTIME|BASHPID|PPID|UID|EUID|LINENO)([^A-Za-z0-9_]|$)/*\2/g' -e 's/\$[$!?#-]/*/g')
   $ok_tmp && sx+=(-e "s#\\\$\\{TMPDIR\\}#$tbase#g" -e "s#\\\$TMPDIR([^A-Za-z0-9_]|\$)#$tbase\\1#g")
   $ok_pwd && sx+=(-e "s#\\\$\\{PWD\\}#$PWD#g" -e "s#\\\$PWD([^A-Za-z0-9_]|\$)#$PWD\\1#g")
-  # VAR_RAW: the command as written, for ${…=…} in quoted text the guard has masked
   re='[A-Za-z0-9_]=|(^|[^A-Za-z0-9_])(for|read|getopts|mapfile|readarray|select|printf)[[:space:]]'
-  [[ $scan =~ $re ]] && scan=$(printf '%s' "$scan" | VAR_RAW=$cmd awk -v RS='\001' "$VAR_AWK")
+  if [[ $scan =~ $re ]]; then
+    # ${…=…} in the command as written (quoted text the guard masks too): the names it sets, or NOK
+    x=$(printf '%s' "$cmd" | awk -v RS='\001' "$DEF_AWK") || pfail default
+    scan=$(printf '%s' "$scan" | awk -v RS='\001' -v KILLS="$x" "$VAR_AWK") || pfail variable
+  fi
   re='[$][{]?(RANDOM|SECONDS|EPOCH|BASHPID|PPID|UID|EUID|LINENO|TMPDIR|PWD|#)|[$][$!?#-]|[$][{]'"$MK"'__(AR|CS)'
-  if [[ $scan =~ $re ]]; then scan=$(printf '%s\n' "$scan" | sed -E "${sx[@]}"); fi
+  if [[ $scan =~ $re ]]; then scan=$(printf '%s\n' "$scan" | sed -E "${sx[@]}") || pfail value; fi
   return 0
 }
 resolve_known
