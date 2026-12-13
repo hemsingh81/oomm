@@ -31,11 +31,12 @@ review the diff and commit it. A release that needs you to do something says so 
   loop, or as `f=x cmd`; and only while every command before the use is on an allow-list of commands that
   can't set shell variables: `echo`, `printf` without `-v`, `cat`, `cp`, `git`, `npm`, `test`, `cd` and the like,
   a program named by its path, plain assignments, `set` without zsh `-A`, `shopt` without `expand_aliases`, a
-  `trap` on `EXIT` only, and the tool managers `nvm`, `pyenv`, `rbenv`, `sdk`, `direnv` and `asdf`, unless the
-  command defines a function or alias; `read`, `getopts`, `unset` and `local` set only the names written out
-  after them (`cd` sets `PWD` and `OLDPWD`); after anything else (`declare`, `.`, `source`, `conda`, `mise`,
-  an unknown name, a name not written out, an `IFS` assignment, `${f:=…}` or zsh `${f::=…}`), or with a
-  second setter, it stays a name made when the command runs),
+  `trap` on `EXIT` only or whose action is made of such commands, `IFS=` before a command (`IFS= read -r l`),
+  and the tool managers `nvm`, `pyenv`, `rbenv`, `sdk`, `direnv` and `asdf`, unless the command defines a
+  function or alias (zsh `() { … }` too); `read`, `getopts`, `unset` and `local` set only the names written
+  out after them (`cd` sets `PWD` and `OLDPWD`), and `${f:=…}` only `f`; after anything else (`declare`, `.`,
+  `source`, `conda`, `mise`, an unknown name, a name not written out, an `IFS` assignment on its own,
+  `${!n:=…}`), or with a second setter, it stays a name made when the command runs),
   and a name after a
   folder outside the repository (`> "/tmp/oomm-$name.log"`). A big patch, stash or `find` (over 1,000
   paths) of `docs/` or ignored files no longer counts as code.
@@ -47,8 +48,10 @@ review the diff and commit it. A release that needs you to do something says so 
     Other such names count as code (blocked while code is).
   - Removing, moving or replacing a folder named when the command runs (`rm -rf "$BUILD_DIR"` with
     `BUILD_DIR` not set in the command), unless it is a `mktemp -d` folder.
-  - A shell `-c` string or `trap` action the guard can't read (`bash -c "$CMD"`, `trap "$CMD" EXIT`, `$'…'`
-    with escapes, more than three nested shells): write the commands themselves in a quoted string.
+  - A shell `-c` string or `trap` action the guard can't read (`bash -c "$CMD"`, `trap "$CMD" EXIT`,
+    `trap "rm -rf $tmp" EXIT`, `$'…'` with escapes, more than three nested shells): write the commands
+    themselves in single quotes (`trap 'rm -rf "$tmp"' EXIT`); a value spliced in when the trap is set is
+    read again as commands when it runs.
   - A raw `\002` control byte, which the guard uses to mark what it works out (as a raw `\001` already is).
 
   Still known issues: links made by other programs, a run-time value that climbs out of a temp folder with
