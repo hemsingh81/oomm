@@ -3,7 +3,11 @@
 What changed in each release of Oomm, newest first. To upgrade a project, run `bash .oomm/oomm.sh upgrade`,
 review the diff and commit it. A release that needs you to do something says so under **Upgrade notes**.
 
-## Unreleased
+## v1.2.9 (2026-12-14)
+
+**Upgrade notes:** nothing to do. The shell guard now refuses some commands it used to let through, mainly a
+write to a path held in a variable or made when the command runs (`> "$OUT"`, `$(…)`) while code or records are
+protected. Each refusal says what to write instead, usually the path itself.
 
 - **Fix: the shell guard reads what a command makes when it runs.** These used to get a write past the
   guard, a `work.md` too:

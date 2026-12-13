@@ -13,3 +13,4 @@ driver (see `.gitattributes`), so rows added on different branches never conflic
 | 2026-12-11T18:28Z | implement | Reopened at 'implement': advanced past implement by mistake right after the plan approval; no code written yet. Approvals from here on were cleared. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-11T19:18Z | implement | Implemented all 8 items, tests first: e2e 815/0, full suite passes on bash 3.2. Next: review. | Hem Singh <hemsingh81@gmail.com> |
 | 2026-12-13T18:53Z | review | Review approved after 12 rounds (review.md); class (b) items in the known-issues register. Next: qa. | Hem Singh <hemsingh81@gmail.com> |
+| 2026-12-13T19:11Z | qa | QA passed (qa.md): 142 rows, full suite, no defects. Next: release. | Hem Singh <hemsingh81@gmail.com> |
