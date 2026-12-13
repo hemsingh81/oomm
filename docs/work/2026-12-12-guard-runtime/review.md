@@ -134,3 +134,15 @@ Audit of the allow-list: the child-process tools, wrappers, `printf` without `-v
 | R8-S3 | should-fix | trap strings are never read: `trap 'rm -rf docs/work/F-1' EXIT` is allowed at implement (also on `main`) | Hem: fix here; Fixed: trap actions spliced like `-c` strings |
 
 Fixes in 6de9aec (tests: 37 new cases wrong on 2152005; timing bounds 5 s → 15 s, times printed), 059cd5a (guard), 63d41ed (docs): e2e 1060/0, full suite passes on /bin/bash 3.2. direnv kept on the allow-list (it only runs as a child; `eval "$(direnv …)"` is already unsafe).
+
+## Round 9: changes required
+The `reviewer` subagent reviewed fb795ff on 2026-12-13. Every R8 form re-probes as fixed; the literal-name setters,
+trap splicing, leading-redirect skip, `repeat` and NOK hold; keeping `direnv` on the allow-list is sound (it only runs
+as a child). Awk output identical under BSD awk, mawk and busybox; `echo "$(date)" > docs/n.md` is +7 to +9 ms.
+Full suite: e2e 1060/0.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R9-B1 | blocking | zsh runs an EXIT trap set inside a function when the function returns; DIS misses anonymous functions `() { … }` (`:1501`), so `f=docs/n.md; () { trap 'printf -v f %s …/work.md' EXIT; }; echo x >> $f` writes the record at implement | |
+| R9-B2 | blocking | zsh `read -A` with no name sets `reply`, not `REPLY` (`:1356`) | |
+| R9-S1 | should-fix | wrong blocks in every phase: (a) `while IFS= read -r l` and `IFS=, read …` (a prefix `IFS=` is temporary); (b) `trap '…' EXIT INT TERM`; (c) NOK matches `${kv%%=*}` and `${PORT:=3000}` makes every variable unknown; (d) `trap "rm -rf $tmp" EXIT` | |
