@@ -37,6 +37,7 @@ expedite_confirmed_by:
      If it isn't written here or in a document, the rest of the team doesn't know it. -->
 | Date | Decision or context | Who | Source |
 |------|---------------------|-----|--------|
+| 2026-12-13 | When all the work is finished: merge to main, push, and release everything to npm (a version tag, per CONTRIBUTING.md "Making a release"). The release-phase approval is still asked at the gate. | Hem Singh | chat: "after finishing all work merge to main and push and then relase everything to npmJS also" |
 | 2026-12-13 | After review round 10: fix all six blockers with the strictest simple rule (trap-action variables never known; `set` safe only for -e/-u/-x/pipefail-style options; any unusual `${…=` makes every variable unknown; fail closed on any parser error, size included), add kill/wait to the allow-list; then one more review round, and anything exotic found after that becomes a known issue rather than another round. | Hem Singh | chat: "Strict fixes, then cap (Recommended)" |
 | 2026-12-12 | After review round 8: conda and mise come off the allow-list (they source config the agent can write); nvm, pyenv, rbenv, sdk, asdf stay. | Hem Singh | chat: "Take them off (Recommended)" |
 | 2026-12-12 | A `trap` whose only signals are EXIT/0 counts as safe; `read`/`unset`/`getopts`/`local` with literal names set only those names (plus REPLY, OPTARG, OPTIND); `shopt` without `expand_aliases` is safe. | Hem Singh | chat: "Adopt both (Recommended)" |
