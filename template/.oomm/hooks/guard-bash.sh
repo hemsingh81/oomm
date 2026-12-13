@@ -1555,7 +1555,7 @@ VAR_AWK='
     # before the trap, that nothing after it may change, counts there (no loop words)
     b = 0
     for (q = region(p); q > 0; q = region(TK[q])) if (TRAPR[q]) { b = 1; if (!(nm in R) || AR[nm] != region(TP0[q]) || AP[nm] >= TP0[q]) return "" }
-    if (b) { if (ok(nm, p)) { VK = nm; MV[VK] = R[nm]; VM = (nm in MW); return R[nm] }; return "" }
+    if (b) { if (!kid(AR[nm], p) && ok(nm, p)) { VK = nm; MV[VK] = R[nm]; VM = (nm in MW); return R[nm] }; return "" }
     for (k = 1; k <= NL; k++) {
       if (LN[k] != nm || LV[k] == "" || kid(LR[k], p) || touched(p, LB[k], LR[k], nm)) continue
       q = TPOS
