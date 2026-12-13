@@ -156,11 +156,13 @@ on 120 real inputs under BSD awk, mawk and busybox. Full suite: e2e 1085/0.
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R10-B1 | blocking | temporary `IFS=` list (`:1335`) misses `builtin`, `local` and other declaration builtins, which keep IFS under zsh `POSIX_BUILTINS` | |
-| R10-B2 | blocking | trap action variables are resolved as of the end of the region (`:1518`, `:1529-1533`), but the action can fire earlier (`exit`, `set -e`, a signal): `trap 'echo x > "${g}src/lib/y.js"' EXIT; exit 0; g=docs/` | |
-| R10-B3 | blocking | KILL/NOK regex (`:1522-1525`) misses zsh `${~f::=…}`, `${=f::=…}`, `${^f::=…}` and `${(P)${:-f}::=…}` (regression from round 9's broad NOK) | |
-| R10-B4 | blocking | a trap inside another trap's action isn't seen when the outer action is judged (`:1529-1533`) | |
-| R10-B5 | blocking | the whole command is passed to awk through the environment (`:1587`); past the OS limit (128 KiB per string on Linux) awk fails to start and the hook allows the command | |
-| R10-B6 | blocking | `set` is safe unless `-A` (`:1342`), but `set -k` in POSIX mode assigns `name=value` arguments of special builtins (older, since round 7) | |
-| R10-S1 | should-fix | `kill`/`wait` aren't on the allow-list, so `trap 'kill $pid 2>/dev/null' EXIT INT TERM` is refused in every phase | |
-| R10-N1 | nit | the trap refusal message should say "in single quotes" | |
+| R10-B1 | blocking | temporary `IFS=` list (`:1335`) misses `builtin`, `local` and other declaration builtins, which keep IFS under zsh `POSIX_BUILTINS` |  Fixed |
+| R10-B2 | blocking | trap action variables are resolved as of the end of the region (`:1518`, `:1529-1533`), but the action can fire earlier (`exit`, `set -e`, a signal): `trap 'echo x > "${g}src/lib/y.js"' EXIT; exit 0; g=docs/` |  Fixed: a trap-action variable counts only when set once before the `trap`, in the same region, and unchanged after (keeps the mktemp trap idioms Hem kept in rounds 8–9) |
+| R10-B3 | blocking | KILL/NOK regex (`:1522-1525`) misses zsh `${~f::=…}`, `${=f::=…}`, `${^f::=…}` and `${(P)${:-f}::=…}` (regression from round 9's broad NOK) |  Fixed: DEF_AWK; exact `${name=`/`:=`/`::=` marks the name, any other `${…=…}` makes all unknown |
+| R10-B4 | blocking | a trap inside another trap's action isn't seen when the outer action is judged (`:1529-1533`) |  Fixed: any `trap` inside a region marks it dirty |
+| R10-B5 | blocking | the whole command is passed to awk through the environment (`:1587`); past the OS limit (128 KiB per string on Linux) awk fails to start and the hook allows the command |  Fixed: commands over 64 KiB refused; every parse step fails closed; no command in the environment |
+| R10-B6 | blocking | `set` is safe unless `-A` (`:1342`), but `set -k` in POSIX mode assigns `name=value` arguments of special builtins (older, since round 7) |  Fixed: `set` safe only for -e/-u/-x/pipefail-style options |
+| R10-S1 | should-fix | `kill`/`wait` aren't on the allow-list, so `trap 'kill $pid 2>/dev/null' EXIT INT TERM` is refused in every phase |  Fixed (`wait -p` unsafe) |
+| R10-N1 | nit | the trap refusal message should say "in single quotes" |  Fixed |
+
+CI on a38475d (round 9 code) passed on Ubuntu and macOS. Fixes in ebfcff5 (tests failed first on a38475d), 7c72156 (guard), 86ab2e0 (docs): e2e 1113/0, full suite passes on /bin/bash 3.2. New refusals: `set -o vi`, `set -a`, `${f:+x=y}`, `IFS=: local …`, commands over 64 KiB.
