@@ -514,6 +514,21 @@ for c in 'f=docs/n.md; while IFS= read -r l; do echo "$l"; done < /tmp/in; echo 
   'f=docs/n.md; k=${kv%%=*}; echo x > "$f"' 'out=docs/n.md; : "${PORT:=3000}"; echo x > "$out"'; do
   t "bash: $c allowed" 0 "$(gbash "$c")"
 done
+# review round 10
+big=$(head -c 1100000 /dev/zero | tr '\0' x); s0=$SECONDS
+r=$(printf 'echo hi > src/a.js; : %s' "$big" | jq -Rs '{tool_input:{command:.}}' | $B $H/guard-bash.sh >/dev/null 2>&1; echo $?)
+el=$((SECONDS - s0)); echo "  (a 1.1 MB command: $el s)"
+t "bash: a command over the size cap writing src/a.js refused" 2 "$r"
+t "bash: a command over the size cap judged in under 15 s" 1 "$([ "$el" -lt 15 ] && echo 1)"
+t "bash: trap using \${g} set after it refused" 2 "$(gbash 'trap '"'"'echo x > "${g}src/lib/y.js"'"'"' EXIT; exit 0; g=docs/')"
+for c in 'out=docs/n.md; trap '"'"'kill $pid 2>/dev/null'"'"' EXIT INT TERM; echo x > "$out"' \
+  'f=docs/n.md; set -euo pipefail; echo x > "$f"' 'f=docs/n.md; set -x; set +e; set -- a b; echo x > "$f"' \
+  'f=docs/n.md; a=${b/=/x}; k=${kv%%=*}; c=${d:-a=b}; echo x > "$f"' 'f=docs/n.md; sleep 1 & wait; echo x > "$f"'; do
+  t "bash: $c allowed" 0 "$(gbash "$c")"
+done
+mkdir -p "$W/fakeawk"; printf '#!/bin/sh\nexit 1\n' > "$W/fakeawk/awk"; chmod +x "$W/fakeawk/awk"
+r=$(jq -n --arg c 'echo hi > src/a.js' '{tool_input:{command:$c}}' | PATH="$W/fakeawk:$PATH" $B $H/guard-bash.sh >/dev/null 2>&1; echo $?)
+t "bash: a parsing step that fails refuses (fail closed)" 2 "$r"
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
@@ -1068,6 +1083,21 @@ for c in 'f=docs/n.md; while IFS= read -r l; do echo "$l"; done < /tmp/in; echo 
   'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT INT TERM; curl -s x > "$tmp"' \
   'f=docs/n.md; k=${kv%%=*}; echo x > "$f"' 'out=docs/n.md; : "${PORT:=3000}"; echo x > "$out"' \
   'tmp=$(mktemp); trap '"'"'rm -rf "$tmp"'"'"' EXIT; echo x > "$tmp"'; do
+  t "bash: $c allowed" 0 "$(gbash "$c")"
+done
+# review round 10
+for c in "trap 'echo x >> \"\${g}work.md\"' EXIT; exit 0; g=docs/work/F-1/" \
+  "f=docs/n.md; trap 'trap \"f=$W1\" INT' USR1; echo x >> \$f" "f=docs/n.md; trap 'trap \"f=$W1\" EXIT' USR1; echo x >> \$f" \
+  "f=docs/n.md; : \${~f::=$W1}; echo x >> \$f" "f=docs/n.md; : \${=f::=$W1}; echo x >> \$f" "f=docs/n.md; : \${^f::=$W1}; echo x >> \$f" \
+  "f=docs/n.md; : \${(P)\${:-f}::=$W1}; echo x >> \$f" "f=docs/n.md; : \${f:+a=b}; echo x >> \$f" \
+  "f=docs/n.md; set -o posix -k; : f=$W1; echo x >> \$f" "f=docs/n.md; set -k; echo x >> \$f" \
+  "f=x:$W1; IFS=: builtin :; rm -f \$f" "f=x:$W1; IFS=: local g; rm -f \$f" "f=x:$W1; IFS=: command export g=1; rm -f \$f" \
+  "f=docs/n.md; wait -p f; echo x >> \$f" "f=docs/n.md; wait -n -p f; echo x >> \$f"; do
+  t "bash: $c refused" 2 "$(gbash "$c")"
+done
+for c in 'out=docs/n.md; trap '"'"'kill $pid 2>/dev/null'"'"' EXIT INT TERM; echo x > "$out"' \
+  'f=docs/n.md; set -euo pipefail; echo x > "$f"' 'f=docs/n.md; a=${b/=/x}; k=${kv%%=*}; echo x > "$f"' \
+  'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT; curl -s x > "$tmp"'; do
   t "bash: $c allowed" 0 "$(gbash "$c")"
 done
 ln -s work/F-1/work.md docs/l.md
