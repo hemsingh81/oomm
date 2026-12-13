@@ -185,3 +185,15 @@ B1–B3 are fixed. Under Hem's 2026-12-13 decision, class (a) findings are fixed
 | K1 | class (b) | `zsh --emulate sh -c '…'`: the `-c` string isn't read (also on main) |  Fixed: `--emulate` takes a value |
 
 Fixes in ae2f32e (24 tests; the refusal ones gave 0 on 8207ca4), fa1f0e3 (guard), 0fe75e1 (docs): e2e 1137/0, full suite passes on /bin/bash 3.2. Only everyday change from round 10: `(( n = 1 ))` before a write is now refused (intended).
+
+## Round 11 re-check
+The `reviewer` subagent re-checked 15ed708 on 2026-12-14. R11-B1, R11-B2, R11-S1, R11-S3 and K1 re-probe as fixed, and
+each new fail-closed stage was checked with a fake awk or sed failing in that stage alone. No wrong blocks from the
+nesting pass (430 repository files as heredoc bodies) or the child-shell marking. Awk output identical under BSD awk,
+mawk and busybox on 277 inputs. Full suite passes. Five class (b) items went to the register under Hem's 2026-12-13
+decision: `docs/known-issues/2026-12-14-shell-guard-crafted-slow-commands-outlast-the-hook.md` (items 1–2) and
+`docs/known-issues/2026-12-14-shell-guard-strict-rules-refuse-counters-exported-.md` (items 3–5).
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R12-A1 | blocking (a) | the rest of R11-B3: inside a trap action, `valof` (`:1557-1558`) returns the parent's value before checking `kid()`, so `g=docs/; trap 'bash -c "echo x > \"\${g}src/lib/y.js\""' EXIT` is allowed | |
