@@ -196,4 +196,4 @@ decision: `docs/known-issues/2026-12-14-shell-guard-crafted-slow-commands-outlas
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R12-A1 | blocking (a) | the rest of R11-B3: inside a trap action, `valof` (`:1557-1558`) returns the parent's value before checking `kid()`, so `g=docs/; trap 'bash -c "echo x > \"\${g}src/lib/y.js\""' EXIT` is allowed | |
+| R12-A1 | blocking (a) | the rest of R11-B3: inside a trap action, `valof` (`:1557-1558`) returns the parent's value before checking `kid()`, so `g=docs/; trap 'bash -c "echo x > \"\${g}src/lib/y.js\""' EXIT` is allowed |  Fixed in 5ea1b30 (tests 86b4a77 failed first on 15ed708): a trap-action value counts only when `!kid() && ok()`; e2e 1142/0, full suite passes |
