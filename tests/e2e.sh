@@ -529,6 +529,36 @@ done
 mkdir -p "$W/fakeawk"; printf '#!/bin/sh\nexit 1\n' > "$W/fakeawk/awk"; chmod +x "$W/fakeawk/awk"
 r=$(jq -n --arg c 'echo hi > src/a.js' '{tool_input:{command:$c}}' | PATH="$W/fakeawk:$PATH" $B $H/guard-bash.sh >/dev/null 2>&1; echo $?)
 t "bash: a parsing step that fails refuses (fail closed)" 2 "$r"
+# review round 11
+c="echo \"$(printf '$(%.0s' $(seq 1500))x$(printf ')%.0s' $(seq 1500))\"; eval 'echo x > src/lib/y.js'"
+s0=$SECONDS; r=$(gbash "$c"); el=$((SECONDS - s0)); echo "  (1,500 nested \$(: $el s)"
+t "bash: 1,500 nested \$( refused" 2 "$r"
+t "bash: 1,500 nested \$( judged in under 15 s" 1 "$([ "$el" -lt 15 ] && echo 1)"
+c=": $(printf '${%.0s' $(seq 10000))x$(printf '}%.0s' $(seq 10000)); echo x > src/lib/y.js"
+s0=$SECONDS; r=$(gbash "$c"); el=$((SECONDS - s0)); echo "  (10,000 nested \${: $el s)"
+t "bash: 10,000 nested \${ refused" 2 "$r"
+t "bash: 10,000 nested \${ judged in under 15 s" 1 "$([ "$el" -lt 15 ] && echo 1)"
+for c in 'g=docs/; bash -c '"'"'echo x > "${g}src/lib/y.js"'"'" 'g=docs/; sh -c '"'"'echo x > "${g}src/lib/y.js"'"'" \
+  'g=docs/; zsh -c '"'"'echo x > "${g}src/lib/y.js"'"'" 'g=docs/; env -S '"'"'touch ${g}src/lib/y.js'"'" \
+  "zsh --emulate sh -c 'echo x > src/lib/y.js'" \
+  'f=docs/n.md; (( f = 5 )); mkdir -p "$f"; echo x > "$f/../src/lib/y.js"' \
+  'f=docs/n.md; (( f++ )); mkdir -p "$f"; echo x > "$f/../src/lib/y.js"' \
+  'f=docs/n.md; : $(( f = 5 )); mkdir -p "$f"; echo x > "$f/../src/lib/y.js"' \
+  'f=docs/n.md; [[ 1 -eq f=5 ]]; mkdir -p "$f"; echo x > "$f/../src/lib/y.js"' \
+  'f=docs/n.md; (( f += 1 )); mkdir -p "$f"; echo x > "$f/../src/lib/y.js"'; do
+  t "bash: $c refused" 2 "$(gbash "$c")"
+done
+for c in 'set -Eeuo pipefail; out=docs/n.md; echo x > "$out"' 'f=docs/n.md; set -fvC; set -o noclobber; echo x > "$f"' \
+  'f=docs/n.md; (( i < 3 )) && echo x > "$f"' 'n=$(( a + b )); f=docs/n.md; echo x > "$f"' \
+  'f=docs/n.md; [[ $n -eq 0 ]] && echo x > "$f"' 'f=docs/n.md; (( a == b )) || echo x > "$f"' \
+  "bash -c 'f=docs/n.md; echo x > \"\$f\"'"; do
+  t "bash: $c allowed" 0 "$(gbash "$c")"
+done
+t "bash: a value set before a double-quoted bash -c string carries into it" 0 "$(gbash 'd=docs; bash -c "echo hi > $d/n.md"')"
+t "bash: \\\$g in a double-quoted bash -c string is the child's (refused)" 2 "$(gbash 'g=docs/; bash -c "echo x > \${g}src/lib/y.js"')"
+t "bash: a value set before a quoted heredoc fed to bash doesn't carry into it" 2 "$(gbash 'g=docs/; bash <<'"'"'EOF'"'"'
+echo x > "${g}src/lib/y.js"
+EOF')"
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
