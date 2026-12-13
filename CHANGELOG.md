@@ -15,7 +15,7 @@ review the diff and commit it. A release that needs you to do something says so 
     the folders it matches too), so
     `find . -name '*.pyc' -delete` stays allowed when only ignored files match.
   - `git stash` (push, `save`, `-u`, `-a`): judged by the files it rewrites or removes, like `git checkout`.
-  - `bash -c '…'` and `sh -c '…'` (also `"bash" -c`, `bash -c -- '…'`, `bash --rcfile X -c`, after `xargs`,
+  - `bash -c '…'` and `sh -c '…'` (also `"bash" -c`, `bash -c -- '…'`, `bash --rcfile X -c`, `zsh --emulate sh -c`, after `xargs`,
     `find -exec` or `/usr/bin/env`, and `env -S`, `-S'…'`, `-iS` or `--split-string`), a heredoc fed to a shell (`bash <<EOF`),
     and a `trap` action (`trap 'rm -rf docs/work/F-1' EXIT`): their commands are read. A pipe into a shell and a script file stay programs.
   - Targets made when the command runs (`f=docs/work/F-1/work.md; echo x >> "$f"`, `> "$OUT"`, `xargs rm`).
@@ -30,16 +30,18 @@ review the diff and commit it. A release that needs you to do something says so 
   earlier in the command (where it is surely set: not after `&&` or `||`, inside `( )`, a function, `if` or a
   loop, or as `f=x cmd`; and only while every command before the use is on an allow-list of commands that
   can't set shell variables: `echo`, `printf` without `-v`, `cat`, `cp`, `git`, `npm`, `test`, `cd` and the like,
-  a program named by its path, plain assignments, `set` with only `-e`, `-u`, `-x` and `-o pipefail` (and the
-  like), `shopt` without `expand_aliases`, `kill`, `wait` without `-p`, a `trap` on `EXIT` only or whose
+  a program named by its path, plain assignments, `set` with only `-e`, `-E`, `-f`, `-u`, `-v`, `-x`, `-C` and
+  `-o pipefail` (and the like), `shopt` without `expand_aliases`, `kill`, `wait` without `-p`, a `trap` on `EXIT` only or whose
   action is made of such commands (a variable used in a trap action counts only when set once before the
   `trap`), `IFS=` before a command that isn't a special or declaration builtin (`IFS= read -r l`),
   and the tool managers `nvm`, `pyenv`, `rbenv`, `sdk`, `direnv` and `asdf`, unless the command defines a
   function or alias (zsh `() { … }` too); `read`, `getopts`, `unset` and `local` set only the names written
   out after them (`cd` sets `PWD` and `OLDPWD`), and `${f:=…}` only `f`; after anything else (`declare`, `.`,
   `source`, `conda`, `mise`, an unknown name, a name not written out, an `IFS` assignment on its own,
-  `set -k`, any other `${…=…}` such as `${!n:=…}`), or with a second setter, it stays a name made when the
-  command runs),
+  `set -k`, any other `${…=…}` such as `${!n:=…}`, arithmetic that may assign such as `((f = 5))` or `f++`),
+  or with a second setter, it stays a name made when the command runs; inside a `bash -c`, `sh -c`, `env -S`
+  string or a heredoc fed to a shell, only values set in the string itself count, as the child shell sees
+  only exported variables),
   and a name after a
   folder outside the repository (`> "/tmp/oomm-$name.log"`). A big patch, stash or `find` (over 1,000
   paths) of `docs/` or ignored files no longer counts as code.
@@ -55,8 +57,8 @@ review the diff and commit it. A release that needs you to do something says so 
     `trap "rm -rf $tmp" EXIT`, `$'…'` with escapes, more than three nested shells): write the commands
     themselves in single quotes (`trap 'rm -rf "$tmp"' EXIT`); a value spliced in when the trap is set is
     read again as commands when it runs.
-  - A command over 64 KiB, and one a parsing step fails on (the guard fails closed): split it, or write a
-    long file with the edit tool.
+  - A command over 64 KiB, one nested more than 32 levels deep, and one a parsing step fails on (the guard
+    fails closed): split it, or write a long file with the edit tool.
   - A raw `\002` control byte, which the guard uses to mark what it works out (as a raw `\001` already is).
 
   Still known issues: links made by other programs, a run-time value that climbs out of a temp folder with
