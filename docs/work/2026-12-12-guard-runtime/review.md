@@ -180,6 +180,6 @@ B1–B3 are fixed. Under Hem's 2026-12-13 decision, class (a) findings are fixed
 | R11-B2 | blocking (a) | arithmetic assignments (`(( f = 5 ))`, `f++`, `$(( f = 5 ))`, `[[ 1 -eq f=5 ]]`) aren't setters; with `..` the number reaches code | |
 | R11-B3 | blocking (a) | parent variables are resolved inside single-quoted `bash -c`/`sh -c`/`zsh -c` strings and `env -S` (`:1497-1503`), but a child sees only exported ones: `g=docs/; bash -c 'echo x > "${g}src/lib/y.js"'` | |
 | R11-S1 | should-fix (a) | `set -E`, `-f`, `-v`, `-C` (and `-o errtrace/noglob/verbose/noclobber`) are refused, e.g. `set -Eeuo pipefail` | |
-| R11-S2 | should-fix (a) | record Hem's confirmation of the R10-B2 rule, which departs from "trap-action variables never known" | |
+| R11-S2 | should-fix (a) | record Hem's confirmation of the R10-B2 rule, which departs from "trap-action variables never known" | Done: Hem chose "Keep it" (work.md, 2026-12-13) |
 | R11-S3 | should-fix | some parse stages (S1 `:610`, cd `:1240`, target split `:1696`, find `:1033`, patch `:1193`) have no exit-code check, but the docs say every failure is refused | |
 | K1 | class (b) | `zsh --emulate sh -c '…'`: the `-c` string isn't read (also on main) | |
