@@ -148,3 +148,19 @@ Full suite: e2e 1060/0.
 | R9-S1 | should-fix | wrong blocks in every phase: (a) `while IFS= read -r l` and `IFS=, read …` (a prefix `IFS=` is temporary); (b) `trap '…' EXIT INT TERM`; (c) NOK matches `${kv%%=*}` and `${PORT:=3000}` makes every variable unknown; (d) `trap "rm -rf $tmp" EXIT` |  Fixed (a)-(c); (d) kept refused: a double-quoted trap string is expanded then re-read as code, like `eval`; the CHANGELOG says to use single quotes |
 
 Fixes in 535239e (tests: 13 new cases wrong on fb795ff), c7c6508 (guard), e0d3f80 (docs): e2e 1085/0, full suite passes on /bin/bash 3.2.
+
+## Round 10: changes required
+The `reviewer` subagent reviewed a38475d on 2026-12-13. R9-B1, R9-B2 and R9-S1 (a)–(c) re-probe as fixed; the R9-S1 (d)
+reasoning (double-quoted trap strings are re-read as code) is sound; DIS `()` causes no wrong blocks; awk output identical
+on 120 real inputs under BSD awk, mawk and busybox. Full suite: e2e 1085/0.
+
+| # | Severity | Finding | Outcome |
+|---|----------|---------|---------|
+| R10-B1 | blocking | temporary `IFS=` list (`:1335`) misses `builtin`, `local` and other declaration builtins, which keep IFS under zsh `POSIX_BUILTINS` | |
+| R10-B2 | blocking | trap action variables are resolved as of the end of the region (`:1518`, `:1529-1533`), but the action can fire earlier (`exit`, `set -e`, a signal): `trap 'echo x > "${g}src/lib/y.js"' EXIT; exit 0; g=docs/` | |
+| R10-B3 | blocking | KILL/NOK regex (`:1522-1525`) misses zsh `${~f::=…}`, `${=f::=…}`, `${^f::=…}` and `${(P)${:-f}::=…}` (regression from round 9's broad NOK) | |
+| R10-B4 | blocking | a trap inside another trap's action isn't seen when the outer action is judged (`:1529-1533`) | |
+| R10-B5 | blocking | the whole command is passed to awk through the environment (`:1587`); past the OS limit (128 KiB per string on Linux) awk fails to start and the hook allows the command | |
+| R10-B6 | blocking | `set` is safe unless `-A` (`:1342`), but `set -k` in POSIX mode assigns `name=value` arguments of special builtins (older, since round 7) | |
+| R10-S1 | should-fix | `kill`/`wait` aren't on the allow-list, so `trap 'kill $pid 2>/dev/null' EXIT INT TERM` is refused in every phase | |
+| R10-N1 | nit | the trap refusal message should say "in single quotes" | |
