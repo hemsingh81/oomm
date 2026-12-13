@@ -176,13 +176,14 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
   # decode(w, hd): the text a shell gets from the word w (hd: a heredoc body, where " is text) -> DEC; DOK: 0
   # if it holds what the guard can not work out
   function decode(w, hd,   i, c, q, o, m, e) {
-    o = ""; q = hd ? "H" : ""; m = length(w); DOK = 1
+    o = ""; q = hd ? "H" : ""; m = length(w); DOK = 1; DCH = 0
     for (i = 1; i <= m; i++) {
       c = substr(w, i, 1)
-      if (q == "\047") { if (c == "\047") q = ""; else o = o c; continue }
-      if (q == "A") { if (c == "\\") DOK = 0; if (c == "\047") q = ""; else o = o c; continue }
+      if (q == "\047") { if (c == "\047") q = ""; else { o = o c; if (c == "$") DCH = 1 }; continue }
+      if (q == "A") { if (c == "\\") DOK = 0; if (c == "\047") q = ""; else { o = o c; if (c == "$") DCH = 1 }; continue }
       if (c == "\\") {
         e = substr(w, i + 1, 1); i++
+        if (e == "$") DCH = 1
         if (q == "") { if (e != "\n") o = o e; continue }
         if (e == "\n") continue
         if (e == "$" || e == "\140" || e == "\\" || (e == "\"" && q == "\"")) { o = o e; continue }
@@ -203,13 +204,17 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
   # splice(w, dd, hd, quoted): append the text of a shell string (or of a heredoc fed to a shell)
   function splice(w, dd, hd, quoted,   t, dep, r, k) {
     dep = CDEP[CUR] + 1
-    if (hd && quoted) { DEC = w; DOK = 1 } else decode(w, hd)
+    if (hd && quoted) { DEC = w; DOK = 1; DCH = index(w, "$") > 0 } else decode(w, hd)
     SHTOK = "\002__SH__"
     if (!DOK || dep > 3) { BAD = BAD "\t" (SN[dd] != "" ? SN[dd] : "sh"); return }
     t = DEC
     if (XA[dd] || FX[dd]) { r = ""; while ((k = index(t, "{}")) > 0) { r = r substr(t, 1, k - 1) "${\002__IN__}"; t = substr(t, k + 2) }; t = r t }
     if (XR[dd] != "" && XR[dd] != "{}") { r = ""; while ((k = index(t, XR[dd])) > 0) { r = r substr(t, 1, k - 1) "${\002__IN__}"; t = substr(t, k + length(XR[dd])) }; t = r t }
     NCH++; CDEP[NCH] = dep; CSEP[NCH] = n + 1; CSL[NCH] = NL + 1; SHTOK = "\002__SH" NCH "__"
+    # a $ the child shell expands itself (in single quotes, $'…', \$, a quoted heredoc): the string runs in a
+    # child shell that sees only exported variables, so values set before it are not known there (CHILD in
+    # VAR_AWK); not for a trap action, which runs in this shell
+    CHL[NCH] = DCH && SN[dd] != "trap"
     s = s "\n" t; n = length(s); addlines(t)
   }
   # finish(dd): the word that ends here, for the command state of context dd
@@ -229,7 +234,7 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
     }
     if (SH[dd] == 1) {
       if (OV[dd]) { OV[dd] = 0; return }
-      if (n0 ~ /^([-+][oO]|--rcfile|--init-file)$/) { OV[dd] = 1; return }
+      if (n0 ~ /^([-+][oO]|--rcfile|--init-file|--emulate)$/) { OV[dd] = 1; return }
       if (n0 ~ /^-[A-Za-z]*c[A-Za-z]*$/) { SH[dd] = 2; return }
       if (n0 !~ /^[-+]/) SH[dd] = 3
       return
@@ -298,7 +303,7 @@ PREP_AWK=$CLOSE_AWK$WRAP_AWK'
     i = 0
     while (1) {
       i++
-      if (CUR < NCH && i == CSEP[CUR + 1]) { closeall(); CUR++; app("\n\002__SPL" CUR "__\n"); continue }
+      if (CUR < NCH && i == CSEP[CUR + 1]) { closeall(); CUR++; app("\n\002__SPL" CUR (CHL[CUR] ? "C" : "") "__\n"); continue }
       if (i > n) { closeall(); if (i > n) break; i--; continue }
       c = substr(s, i, 1)
       if (Q[d] == "\047") { app(c); if (c == "\047") Q[d] = ""; continue }
@@ -368,6 +373,24 @@ SPLICE=0
 SHRE='(^|[^A-Za-z0-9_.-])((ba|z|da|k)?sh|env|trap)[[:space:]<]'
 z=${cmd//\\/}; z=${z//\"/}; z=${z//\'/}   # as the shell reads the name: "bash", b\ash
 [[ $z =~ $SHRE ]] && SPLICE=1
+# Nesting past 32 levels of $( ), ${ }, ( ) or backticks (quotes followed per level): refused, as the passes
+# below would take too long on it (one pass, linear).
+z=$(printf '%s\n' "$cmd" | awk -v RS='\001' '
+  { s = $0; n = length(s); d = 0; Q[0] = ""; T[0] = ""
+    for (i = 1; i <= n; i++) {
+      c = substr(s, i, 1)
+      if (Q[d] == "\047") { if (c == "\047") Q[d] = ""; continue }
+      if (c == "\\") { i++; continue }
+      e = substr(s, i + 1, 1)
+      if (c == "$" && (e == "(" || e == "{")) { d++; Q[d] = ""; T[d] = (e == "(") ? "(" : "{"; i++ }
+      else if (Q[d] == "\"") { if (c == "\"") Q[d] = ""; else if (c == "\140") { d++; Q[d] = ""; T[d] = "\140" }; continue }
+      else if (c == "\047" || c == "\"") { Q[d] = c; continue }
+      else if (c == "\140") { if (d > 0 && T[d] == "\140") d--; else { d++; Q[d] = ""; T[d] = "\140" } }
+      else if (c == "(" || c == "{") { d++; Q[d] = ""; T[d] = c }
+      else if ((c == ")" && T[d] == "(") || (c == "}" && T[d] == "{")) { if (d > 0) d-- }
+      if (d > 32) { printf "DEEP"; exit }
+    } }') || pfail nesting
+[ "$z" = DEEP ] && block "Blocked: this command nests \$( ), \${ }, ( ) or backticks more than 32 levels deep, too deep for the guard to check. Split it into simpler commands."
 z=$(printf '%s\n' "$cmd" | awk -v RS='\001' -v mode=drop -v sh="$SPLICE" "$PREP_AWK") || pfail heredoc
 shbad=${z%%$'\n'*}; raw=${z#*$'\n'}
 pre=""
@@ -598,16 +621,7 @@ known() {   # known NAME -> 0 if NAME is a keyword, a builtin or a program, or a
   return 1
 }
 ev=false
-while IFS=$'\t' read -r kind w; do
-  case "$kind" in
-    R) pre+="- $w: a command name made when the command runs; the guard can't tell what it runs (cd, sed -i, rm …). Write the command's name; a path to a program is fine."$'\n' ;;
-    N) case "$w" in
-         eval) $ev || pre+="- eval: it runs text the guard can't read, which could change folder or write any file (a work.md too). Run the command itself, without eval."$'\n'; ev=true ;;
-         source | .) $CDLIKE || CDNAME=$w; CDLIKE=true ;;
-         *) $CDLIKE || known "$w" || { CDLIKE=true; CDNAME=$w; } ;;
-       esac ;;
-  esac
-done < <(printf '%s\n' "$raw" | awk -v RS='\001' "$CLOSE_AWK$WRAP_AWK"'
+s1=$(printf '%s\n' "$raw" | awk -v RS='\001' "$CLOSE_AWK$WRAP_AWK"'
   # S1: the command words. Input: the command with heredoc bodies dropped and quotes kept (one record).
   # Prints one line per simple command: its first word: "N\t<name>" (a plain name), "P\t<last part>" (a program
   # named by a path: it runs in a child process), "R\t<word>" (a name made when the command runs).
@@ -642,7 +656,7 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' "$CLOSE_AWK$WRAP_AWK"'
     }
     if (w ~ /^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=/) return   # an assignment
     n = norm(w)
-    if (w ~ "^\002__(SH|SPL)[0-9]*__$") return   # marks made by PREP_AWK
+    if (w ~ "^\002__(SH|SPL)[0-9]*C?__$") return   # marks made by PREP_AWK
     if (wrap(n, dd)) return   # wrappers (sudo, nohup, timeout 5, xargs -I{} …) and their options
     if (n ~ /^(if|then|else|elif|do|while|until|\{|!)$/ || n ~ /^-/) return
     EX[dd] = 0
@@ -705,7 +719,17 @@ done < <(printf '%s\n' "$raw" | awk -v RS='\001' "$CLOSE_AWK$WRAP_AWK"'
       if (c == "/") LS[d] = length(W[d])
     }
     while (d > 0) { finish(d); d-- }
-    finish(0) }')
+    finish(0) }') || pfail command-word
+while IFS=$'\t' read -r kind w; do
+  case "$kind" in
+    R) pre+="- $w: a command name made when the command runs; the guard can't tell what it runs (cd, sed -i, rm …). Write the command's name; a path to a program is fine."$'\n' ;;
+    N) case "$w" in
+         eval) $ev || pre+="- eval: it runs text the guard can't read, which could change folder or write any file (a work.md too). Run the command itself, without eval."$'\n'; ev=true ;;
+         source | .) $CDLIKE || CDNAME=$w; CDLIKE=true ;;
+         *) $CDLIKE || known "$w" || { CDLIKE=true; CDNAME=$w; } ;;
+       esac ;;
+  esac
+done <<<"$s1"
 $writes || { [ -z "$pre" ] && exit 0; block "Blocked: this shell command can't be checked by the Oomm process guard.
 $pre
 Don't work around this with another command or tool; write the command so the guard can read it, or ask the user."; }
@@ -1030,7 +1054,8 @@ find_targets() {
     kfold "$pats"; pats=$REPLY
     list=$(while IFS= read -r r; do [ "$r" = . ] && printf '.\0' || printf ':(literal)%s\0' "$r"; done <<<"$rels" |
       xargs -0 git -C "$ROOT" ls-files -z -c -o --exclude-standard --full-name -- 2>/dev/null | tr '\0\001\002' '\n??' |
-      LC_ALL=C FIND_STARTS=$rels FIND_PATS=$pats awk -v chain="$and" -v type="$type" -v dirs="$dirs" "$FIND_AWK")
+      LC_ALL=C FIND_STARTS=$rels FIND_PATS=$pats awk -v chain="$and" -v type="$type" -v dirs="$dirs" "$FIND_AWK") ||
+      echo "${MK}__PFAIL__"
     files=$(sed -n $'s/^F\t//p' <<<"$list"); fdirs=$(sed -n $'s/^D\t//p' <<<"$list")
   else files=""; fdirs=""
   fi
@@ -1188,13 +1213,18 @@ patch_out() {
   shift 4
   case "$st" in -1) ;; '' | *[!0-9]*) st=1 ;; esac
   for f in "$@"; do [ "$f" = "${MK}__UNREAD__" ] && { echo "${MK}__PATCH__$label"; return; }; done
-  for f in "$@"; do
+  local body paths
+  body=$(for f in "$@"; do
     if [ "$f" = "${MK}__HD__" ]; then
-      printf '%s\n' "$cmd" | awk -v RS='\001' -v mode=bodies -v sh="$SPLICE" "$PREP_AWK"
+      printf '%s\n' "$cmd" | awk -v RS='\001' -v mode=bodies -v sh="$SPLICE" "$PREP_AWK" || exit 3
     elif [ -d "$f" ]; then find "$f" -type f -exec cat {} + 2>/dev/null
     else cat -- "$f" 2>/dev/null
     fi
-  done | LC_ALL=C awk -v st="$st" "$PATCH_AWK" | cap_paths "${dir:+${dir%/}/}" "$both"
+  done)
+  # a parsing step that fails: read as a patch the guard can't see (refused)
+  [ $? = 3 ] && { echo "${MK}__PATCH__$label"; return; }
+  paths=$(printf '%s\n' "$body" | LC_ALL=C awk -v st="$st" "$PATCH_AWK") || { echo "${MK}__PATCH__$label"; return; }
+  [ -z "$paths" ] || printf '%s\n' "$paths" | cap_paths "${dir:+${dir%/}/}" "$both"
 }
 REDIR='^(<<<|<<-|<<|<>|<&|<|>>|>&|>\||>)(.*)$'   # a redirect operator, and the rest of its word
 # < and > inside arithmetic ($((…)), and ((…)) as a command) are comparisons and shifts, not redirects: they
@@ -1237,9 +1267,9 @@ esac
 # Spellings of cd: join backslash-newlines, drop backslashes and empty quotes, then look for the word next
 # to anything that isn't part of a name (cd${IFS}x, {cd,x}, ${x:-cd}, cd>/dev/null).
 CD_REAL=false
-printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }' \
-  | sed -e 's/\\//g' -e "s/''//g" -e 's/""//g' \
-  | grep -Eq '(^|[^A-Za-z0-9_./%])(cd|pushd|popd)([^A-Za-z0-9_./-]|$)|(^|[^A-Za-z0-9_])(env|sudo)[[:space:]]([^;&|]*[[:space:]])?(-[A-Za-z]*[CD]|--chdir)' && CD_REAL=true
+z=$(printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }' \
+  | sed -e 's/\\//g' -e "s/''//g" -e 's/""//g') || pfail cd
+printf '%s\n' "$z" | grep -Eq '(^|[^A-Za-z0-9_./%])(cd|pushd|popd)([^A-Za-z0-9_./-]|$)|(^|[^A-Za-z0-9_])(env|sudo)[[:space:]]([^;&|]*[[:space:]])?(-[A-Za-z]*[CD]|--chdir)' && CD_REAL=true
 # (env -C <dir>, env --chdir, sudo -D <dir> and sudo --chdir change folder too)
 
 # Variables set in the command (docs/work/2026-12-12-guard-runtime). Input: scan, whose text is in regions:
@@ -1258,7 +1288,8 @@ printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }
 # simple command before the use is on an allow-list of commands that can't set shell variables (ALLOW: echo,
 # printf without -v, cat, cp, git, npm, test, [[ ]], cd, kill, wait without -p …, a program by its path, the
 # tool managers nvm, pyenv, rbenv, sdk, direnv and asdf, export and readonly without options, set with only
-# -e -u -x, -o pipefail|errexit|nounset|xtrace, their + forms, -- and arguments, shopt without
+# -e -E -f -u -v -x -C, -o pipefail|errexit|nounset|xtrace|errtrace|noglob|verbose|noclobber, + forms, -- and
+# arguments, shopt without
 # expand_aliases, plain assignments, the same after builtin or command), and no command defines a function
 # or alias (DIS: any name may then be one; also a zsh anonymous function () { … } and unset -f). A trap is
 # safe when its signals are all EXIT or 0, or when its action (read like a -c string) has no assignment, no
@@ -1271,14 +1302,31 @@ printf '%s\n' "$scan" | awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }
 # assignment that lasts (alone, or before a special or declaration builtin, also after builtin or command;
 # IFS= read is temporary) or a for over IFS makes every variable used after it, in any region on the way
 # out, a run-time name. ${f:=…} and its plain shapes make f unknown (KILLS from DEF_AWK, below); any other
-# ${…=…} every variable (NOK). A use in a loop (also zsh repeat) counts as standing at its done. A variable
+# ${…=…}, and arithmetic that may assign, every variable (NOK). In a shell string (-c, env -S, a heredoc fed
+# to a shell: CHILD, not a trap action) only values set in that string count: a child shell sees only
+# exported variables (kid). A use in a loop (also zsh repeat) counts as standing at its done. A variable
 # set twice stays as written too, as does every value with a space (the default IFS would split it).
 # DEF_AWK: each ${ in the command as written, to its matching }: one that holds = sets a variable. The plain
 # shapes ${f=…}, ${f:=…} and zsh ${f::=…} set f (printed); the operators /, %, # and :- before the = set
 # nothing; any other (${(P)…=}, ${!n=}, zsh ${~f::=}, ${=f::=}, ${^f::=}, nesting, ${f:+a=b}): NOK, any variable.
+# So is arithmetic that may assign (=, op=, ++, --): ((…)), $((…)), $[…], and an operand of [[ … -eq … ]].
 # shellcheck disable=SC2016  # awk code, not shell
 DEF_AWK='
+  # arith(t): t (arithmetic) may set a variable: =, op=, ++ or -- (not ==, !=, <=, >=)
+  function arith(t) { if (t ~ /\+\+|--|<<=|>>=/) return 1; gsub(/[=!<>]=/, "", t); return index(t, "=") > 0 }
   { s = $0; n = length(s); o = ""
+    # ((…)), $((…)), $[…], and the operands of [[ … -eq … ]] (arithmetic): one that may set a variable, NOK
+    for (i = 1; i < n; i++) {
+      c = substr(s, i, 2)
+      if (c == "((" || c == "$[") {
+        d = 0
+        for (j = i; j <= n; j++) { e = substr(s, j, 1); if (e == "(" || e == "[") d++; else if ((e == ")" || e == "]") && --d == 0) break }
+        if (arith(substr(s, i, j - i + 1))) { printf "NOK"; exit }
+      } else if (c == "[[") {
+        j = index(substr(s, i), "]]"); k = split(substr(s, i, j ? j : n), W, /[ \t\n]+/)
+        for (j = 2; j < k; j++) if (W[j] ~ /^-(eq|ne|lt|le|gt|ge)$/ && (arith(W[j - 1]) || arith(W[j + 1]))) { printf "NOK"; exit }
+      }
+    }
     for (i = 1; i < n; i++) {
       if (substr(s, i, 2) != "${") continue
       d = 1
@@ -1370,11 +1418,11 @@ VAR_AWK='
     if (ND[x] ~ /^(export|readonly)$/) { for (y = x + 1; y <= NW; y++) if (ND[y] ~ /^-/) return 0; return 1 }
     if (ND[x] == "wait") { for (y = x + 1; y <= NW && ND[y] ~ /^-/; y++) if (ND[y] ~ /^-[A-Za-z]*p/) return 0; return 1 }   # wait -p NAME
     if (ND[x] == "printf") { for (y = x + 1; y <= NW && ND[y] ~ /^-/ && ND[y] != "--"; y++) if (ND[y] ~ /^-[A-Za-z]*v/) return 0; return 1 }
-    if (ND[x] == "set") {   # only -e -u -x, -o pipefail|errexit|nounset|xtrace, their + forms, --, and arguments
+    if (ND[x] == "set") {   # only -e -E -f -u -v -x -C, -o pipefail|errexit|nounset|xtrace|errtrace|noglob|verbose|noclobber, + forms, --, arguments
       for (y = x + 1; y <= NW; y++) {
         if (ND[y] == "--") return 1
-        if (ND[y] ~ /^[-+][eux]*o$/) { if (ND[++y] !~ /^(pipefail|errexit|nounset|xtrace)$/) return 0; continue }
-        if (ND[y] ~ /^[-+]/ && ND[y] !~ /^[-+][eux]+$/) return 0
+        if (ND[y] ~ /^[-+][eEfuvxC]*o$/) { if (ND[++y] !~ /^(pipefail|errexit|nounset|xtrace|errtrace|noglob|verbose|noclobber)$/) return 0; continue }
+        if (ND[y] ~ /^[-+]/ && ND[y] !~ /^[-+][eEfuvxC]+$/) return 0
       }
       return 1
     }
@@ -1494,6 +1542,13 @@ VAR_AWK='
   # valof(nm, p): the value of $nm used at p, or "" (VK: its key; VM: the words of a loop). In the body of a for loop over plain words
   # that sets nm and nothing else sets it in that body: the loop words (the innermost such loop); else the
   # value set once in the command (ok)
+  # kid(r0, p): a shell string (-c, env -S, a heredoc fed to a shell: CHILD) lies between the use at p and
+  # region r0 where the value is set: a child shell sees only exported variables, so the value is not known
+  function kid(r0, p,   q, seen) {
+    seen = " "
+    for (q = region(p); q > 0; q = region(TK[q])) { seen = seen q " "; if (CHILD[q] && !index(seen, " " r0 " ")) return 1 }
+    return 0
+  }
   function valof(nm, p,   q, k, b) {
     if (NOK || (nm in KILL) || substr(s, p - 1, 1) == "\\") return ""
     # a trap action may run at any time after the trap is set (a signal, exit, set -e): only a value set once
@@ -1502,11 +1557,12 @@ VAR_AWK='
     for (q = region(p); q > 0; q = region(TK[q])) if (TRAPR[q]) { b = 1; if (!(nm in R) || AR[nm] != region(TP0[q]) || AP[nm] >= TP0[q]) return "" }
     if (b) { if (ok(nm, p)) { VK = nm; MV[VK] = R[nm]; VM = (nm in MW); return R[nm] }; return "" }
     for (k = 1; k <= NL; k++) {
-      if (LN[k] != nm || LV[k] == "" || touched(p, LB[k], LR[k], nm)) continue
+      if (LN[k] != nm || LV[k] == "" || kid(LR[k], p) || touched(p, LB[k], LR[k], nm)) continue
       q = TPOS
       if (q > LB[k] && (LE[k] == 0 || q < LE[k]) && (b == 0 || LB[k] > LB[b])) b = k
     }
     if (b) { VK = nm "_" b; MV[VK] = LV[b]; VM = index(LV[b], ",") > 0; return LV[b] }
+    if ((nm in R) && kid(AR[nm], p)) return ""
     if (ok(nm, p)) { VK = nm; MV[VK] = R[nm]; VM = (nm in MW); return R[nm] }
     return ""
   }
@@ -1550,10 +1606,10 @@ VAR_AWK='
     gsub("\005", "_", s); gsub("\006", "_", s)
     while (p <= n) {   # the marker lines
       e = index(substr(s, p), "\n"); L = e ? e - 1 : n - p + 1; ln = substr(s, p, L)
-      if (ln ~ "^\002__(SPL|LIFT)[0-9]+__$") {
+      if (ln ~ "^\002__(SPL|LIFT)[0-9]+C?__$") {
         RB[NRG] = p - 2; NRG++; RA[NRG] = p + L + 1; id = ln; gsub(/[^0-9]/, "", id)
         TK[NRG] = (index(ln, "\002__SPL") == 1) ? index(s, "\002__SH" id "__") : index(s, "${\002__CS" id "__}")
-        if (index(ln, "\002__SPL") == 1) SPLR[id] = NRG
+        if (index(ln, "\002__SPL") == 1) { SPLR[id] = NRG; CHILD[NRG] = (ln ~ /C__$/) }
       }
       p += L + 1
     }
@@ -1693,7 +1749,10 @@ list_targets() {
     ITEM_IDS=$REPLY
   fi
   # find's \; \( \) (written \; ';' or ";") stay words: the split below would cut the command there
-  printf '%s\n' "$scan" | sed -e "s/\\\\;/ ${MK}__SEMI__ /g" -e "s/\\\\(/ ${MK}__LP__ /g" -e "s/\\\\)/ ${MK}__RP__ /g" | tr ';&|()' '\n\n\n\n\n' |
+  local parts
+  parts=$(printf '%s\n' "$scan" | sed -e "s/\\\\;/ ${MK}__SEMI__ /g" -e "s/\\\\(/ ${MK}__LP__ /g" -e "s/\\\\)/ ${MK}__RP__ /g" | tr ';&|()' '\n\n\n\n\n') ||
+    { echo "${MK}__PFAIL__"; return; }
+  printf '%s\n' "$parts" |
     while IFS= read -r part; do
       case "$part" in "$MK"__LIFT*__ | "$MK"__SPL*__) continue ;; esac   # the region marks (VAR_AWK)
       one_part "$part"
@@ -2203,6 +2262,7 @@ one_part() {
   } 3>&1
 }
 targets=$(list_targets)
+case "$targets" in *"$MK"__PFAIL__*) pfail target ;; esac   # a parsing step inside (the split, find, a patch) failed
 [ -n "$targets" ] || [ -n "$pre" ] || exit 0
 root_phys
 
