@@ -176,10 +176,12 @@ B1–B3 are fixed. Under Hem's 2026-12-13 decision, class (a) findings are fixed
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R11-B1 | blocking (a) | deep `$(`/`${` nesting makes PREP/MASK/DEF run past the 30 s timeout (4.5 KB input: 56 s; main 1.6 s), so a write in the same command runs | |
-| R11-B2 | blocking (a) | arithmetic assignments (`(( f = 5 ))`, `f++`, `$(( f = 5 ))`, `[[ 1 -eq f=5 ]]`) aren't setters; with `..` the number reaches code | |
-| R11-B3 | blocking (a) | parent variables are resolved inside single-quoted `bash -c`/`sh -c`/`zsh -c` strings and `env -S` (`:1497-1503`), but a child sees only exported ones: `g=docs/; bash -c 'echo x > "${g}src/lib/y.js"'` | |
-| R11-S1 | should-fix (a) | `set -E`, `-f`, `-v`, `-C` (and `-o errtrace/noglob/verbose/noclobber`) are refused, e.g. `set -Eeuo pipefail` | |
+| R11-B1 | blocking (a) | deep `$(`/`${` nesting makes PREP/MASK/DEF run past the 30 s timeout (4.5 KB input: 56 s; main 1.6 s), so a write in the same command runs |  Fixed: an O(n) pass before PREP refuses nesting past 32 levels (`$(`, `${`, `(`, `{`, backtick); both inputs refused in 0 s |
+| R11-B2 | blocking (a) | arithmetic assignments (`(( f = 5 ))`, `f++`, `$(( f = 5 ))`, `[[ 1 -eq f=5 ]]`) aren't setters; with `..` the number reaches code |  Fixed: assigning arithmetic in `((…))`, `$((…))`, `$[…]` or `[[ -eq … ]]` operands makes every variable unknown |
+| R11-B3 | blocking (a) | parent variables are resolved inside single-quoted `bash -c`/`sh -c`/`zsh -c` strings and `env -S` (`:1497-1503`), but a child sees only exported ones: `g=docs/; bash -c 'echo x > "${g}src/lib/y.js"'` |  Fixed: in a single-quoted/`\$`/heredoc `-c` or `env -S` splice, only variables set inside it count |
+| R11-S1 | should-fix (a) | `set -E`, `-f`, `-v`, `-C` (and `-o errtrace/noglob/verbose/noclobber`) are refused, e.g. `set -Eeuo pipefail` |  Fixed |
 | R11-S2 | should-fix (a) | record Hem's confirmation of the R10-B2 rule, which departs from "trap-action variables never known" | Done: Hem chose "Keep it" (work.md, 2026-12-13) |
-| R11-S3 | should-fix | some parse stages (S1 `:610`, cd `:1240`, target split `:1696`, find `:1033`, patch `:1193`) have no exit-code check, but the docs say every failure is refused | |
-| K1 | class (b) | `zsh --emulate sh -c '…'`: the `-c` string isn't read (also on main) | |
+| R11-S3 | should-fix | some parse stages (S1 `:610`, cd `:1240`, target split `:1696`, find `:1033`, patch `:1193`) have no exit-code check, but the docs say every failure is refused |  Fixed: every parse stage now fails closed |
+| K1 | class (b) | `zsh --emulate sh -c '…'`: the `-c` string isn't read (also on main) |  Fixed: `--emulate` takes a value |
+
+Fixes in ae2f32e (24 tests; the refusal ones gave 0 on 8207ca4), fa1f0e3 (guard), 0fe75e1 (docs): e2e 1137/0, full suite passes on /bin/bash 3.2. Only everyday change from round 10: `(( n = 1 ))` before a write is now refused (intended).
