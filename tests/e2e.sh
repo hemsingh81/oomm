@@ -559,6 +559,11 @@ t "bash: \\\$g in a double-quoted bash -c string is the child's (refused)" 2 "$(
 t "bash: a value set before a quoted heredoc fed to bash doesn't carry into it" 2 "$(gbash 'g=docs/; bash <<'"'"'EOF'"'"'
 echo x > "${g}src/lib/y.js"
 EOF')"
+# review round 12
+t "bash: a value set before a trap doesn't carry into a bash -c inside its action" 2 "$(gbash 'g=docs/; trap '"'"'bash -c "echo x > \"\${g}src/lib/y.js\""'"'"' EXIT')"
+for c in 'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT; curl -s x > "$tmp"' 'd=$(mktemp -d); trap '"'"'rm -rf "$d"'"'"' EXIT; echo x > "$d/a"'; do
+  t "bash: $c allowed" 0 "$(gbash "$c")"
+done
 # find -exec rm -r of a folder, without -type d
 mkdir -p src/lib; : > src/lib/x.js
 t "bash: find -name <folder> -exec rm -rf {} + of code blocked" 2 "$(gbash 'find src -name lib -exec rm -rf {} +')"
@@ -1130,6 +1135,9 @@ for c in 'out=docs/n.md; trap '"'"'kill $pid 2>/dev/null'"'"' EXIT INT TERM; ech
   'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT; curl -s x > "$tmp"'; do
   t "bash: $c allowed" 0 "$(gbash "$c")"
 done
+# review round 12
+t "bash: a value set before a trap doesn't carry into a bash -c inside its action (implement)" 2 "$(gbash 'g=/tmp/q/; trap '"'"'bash -c "echo x >> \"\${g}docs/work/F-1/work.md\""'"'"' EXIT')"
+t "bash: the mktemp trap idiom is still allowed (implement)" 0 "$(gbash 'tmp=$(mktemp); trap '"'"'rm -f "$tmp"'"'"' EXIT; curl -s x > "$tmp"')"
 ln -s work/F-1/work.md docs/l.md
 t "bash: git apply of 1,000 docs files and a link to work.md refused" 2 "$(gbash "git apply $W/big-link.patch")"
 rm docs/l.md
