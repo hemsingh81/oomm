@@ -143,6 +143,8 @@ Full suite: e2e 1060/0.
 
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
-| R9-B1 | blocking | zsh runs an EXIT trap set inside a function when the function returns; DIS misses anonymous functions `() { … }` (`:1501`), so `f=docs/n.md; () { trap 'printf -v f %s …/work.md' EXIT; }; echo x >> $f` writes the record at implement | |
-| R9-B2 | blocking | zsh `read -A` with no name sets `reply`, not `REPLY` (`:1356`) | |
-| R9-S1 | should-fix | wrong blocks in every phase: (a) `while IFS= read -r l` and `IFS=, read …` (a prefix `IFS=` is temporary); (b) `trap '…' EXIT INT TERM`; (c) NOK matches `${kv%%=*}` and `${PORT:=3000}` makes every variable unknown; (d) `trap "rm -rf $tmp" EXIT` | |
+| R9-B1 | blocking | zsh runs an EXIT trap set inside a function when the function returns; DIS misses anonymous functions `() { … }` (`:1501`), so `f=docs/n.md; () { trap 'printf -v f %s …/work.md' EXIT; }; echo x >> $f` writes the record at implement |  Fixed: DIS matches `()` with only blanks between |
+| R9-B2 | blocking | zsh `read -A` with no name sets `reply`, not `REPLY` (`:1356`) |  Fixed |
+| R9-S1 | should-fix | wrong blocks in every phase: (a) `while IFS= read -r l` and `IFS=, read …` (a prefix `IFS=` is temporary); (b) `trap '…' EXIT INT TERM`; (c) NOK matches `${kv%%=*}` and `${PORT:=3000}` makes every variable unknown; (d) `trap "rm -rf $tmp" EXIT` |  Fixed (a)-(c); (d) kept refused: a double-quoted trap string is expanded then re-read as code, like `eval`; the CHANGELOG says to use single quotes |
+
+Fixes in 535239e (tests: 13 new cases wrong on fb795ff), c7c6508 (guard), e0d3f80 (docs): e2e 1085/0, full suite passes on /bin/bash 3.2.
