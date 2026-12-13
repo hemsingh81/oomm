@@ -17,8 +17,8 @@ A hook that runs past its 30 s timeout doesn't block the command. Two crafted in
 a file write in the same command runs:
 - a `#` comment holding a quote, followed by about 1,500 nested `$(`: the nesting check doesn't skip comments or heredoc
   bodies, so it doesn't refuse it (55.7 s; main 1.5 s);
-- thousands of flat commands with no nesting, such as 3,000 `trap 'echo' INT` (51 KB, 45.6 s; main 3.2 s) or 2,500
-  `bash -c` (23.1 s).
+- thousands of flat commands with no nesting, such as 3,000 `trap 'echo' INT` (51 KB, 45.6 s; main 3.2 s). 2,500
+  `bash -c` take 23.1 s: still under the timeout, but the same trend.
 
 ## Who is affected, and how badly
 Only commands written on purpose to beat the guard. Everyday commands take well under a second. The guard is a
@@ -32,5 +32,5 @@ None needed for normal use.
 
 ## Cause (if known)
 The nesting check (before PREP in `guard-bash.sh`) counts `(`, `{` and `$(` without knowing comments or heredoc bodies,
-and the per-command passes are linear but slow per command. Fix: skip comments in the nesting pass, and add a lower size
+and the per-command passes grow faster than linearly (1,500 traps take 12.6 s, 3,000 take 45.6 s). Fix: skip comments in the nesting pass, and add a lower size
 cap or a time budget that fails closed.

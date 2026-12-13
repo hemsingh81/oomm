@@ -197,3 +197,11 @@ decision: `docs/known-issues/2026-12-14-shell-guard-crafted-slow-commands-outlas
 | # | Severity | Finding | Outcome |
 |---|----------|---------|---------|
 | R12-A1 | blocking (a) | the rest of R11-B3: inside a trap action, `valof` (`:1557-1558`) returns the parent's value before checking `kid()`, so `g=docs/; trap 'bash -c "echo x > \"\${g}src/lib/y.js\""' EXIT` is allowed |  Fixed in 5ea1b30 (tests 86b4a77 failed first on 15ed708): a trap-action value counts only when `!kid() && ok()`; e2e 1142/0, full suite passes |
+
+## Round 12 re-check: approved
+The `reviewer` subagent re-checked 6c5083b on 2026-12-14: **approved**, no class (a) findings left. R12-A1 re-probes as
+fixed (also with an `sh -c '…'` inner string); the everyday trap forms stay allowed. The one-line change applies the
+same child-shell rule as the non-trap path. Two wording nits in the slow-commands known issue were corrected. Judgment:
+much safer than main for this item's problems; every blocking finding from rounds 9 to 12 re-probes as fixed; the class
+(b) items are in the register. The full suite passed at 6c5083b in the fixer's run (e2e 1142/0).
+
