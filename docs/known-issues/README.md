@@ -12,15 +12,6 @@ removed once released; git history and the work items that name them keep the re
 |-------|----|----|----|
 | [Shell guard: strict rules refuse counters, exported values in child shells and mixed quoted strings](2026-12-14-shell-guard-strict-rules-refuse-counters-exported-.md) | low | open |  |
 | [Shell guard: crafted slow commands outlast the hook timeout](2026-12-14-shell-guard-crafted-slow-commands-outlast-the-hook.md) | medium | open |  |
-| [Shell guard: << inside arithmetic is read as a heredoc and hides the next lines](2026-12-11-shell-guard-inside-arithmetic-is-read-as-a-heredoc.md) | medium | fixed | docs/work/2026-12-12-guard-runtime/ |
-| [Shell guard: git stash (push) is not checked](2026-12-11-shell-guard-git-stash-push-is-not-checked.md) | low | fixed | docs/work/2026-12-12-guard-runtime/ |
-| [Shell guard: find -delete and find -exec rm are not parsed](2026-12-11-shell-guard-find-delete-and-find-exec-rm-are-not-p.md) | medium | fixed | docs/work/2026-12-12-guard-runtime/ |
-| [Shell guard: bash -c and sh -c strings are not read](2026-12-11-shell-guard-bash-c-and-sh-c-strings-are-not-read.md) | medium | fixed | docs/work/2026-12-12-guard-runtime/ |
-| [Shell guard: a target made when the command runs](2026-12-11-shell-guard-a-target-made-when-the-command-runs.md) | medium | fixed | docs/work/2026-12-12-guard-runtime/ |
-| [Shell guard: a redirect inside a double-quoted command substitution is not read](2026-12-11-shell-guard-a-redirect-inside-a-double-quoted-comm.md) | medium | fixed | docs/work/2026-12-12-guard-runtime/ |
 | [Edit hook reads patch headers in a Write's text as targets](2026-12-11-edit-hook-reads-patch-headers-in-a-write-s-text-as.md) | low | open |  |
-| [Slack and Teams webhook address is passed on the curl command line](2026-12-09-slack-and-teams-webhook-address-is-passed-on-the-c.md) | medium | fixed | docs/work/2026-12-10-webhook-on-stdin/ |
-| [Shell guard resolves relative paths without the command's earlier cd](2026-12-09-shell-guard-resolves-relative-paths-without-the-co.md) | medium | fixed | docs/work/2026-12-09-guard-cd-paths/ |
 | [Shell guard misses links made by other programs in the same command](2026-12-09-shell-guard-misses-and-misjudges-targets-and-bare-.md) | low | open | docs/work/2026-12-10-guard-rest/ |
-| [related speed test fails now and then with could not parse HEAD](2026-12-09-related-speed-test-fails-now-and-then-with-could-n.md) | low | fixed | docs/work/2026-12-10-related-flake/ |
 <!-- /oomm:index -->
