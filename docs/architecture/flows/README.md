@@ -10,6 +10,6 @@ steps, the code involved and what happens when something fails. Add one with
 |-------|----|----|
 | [Edit guard and PR check](edit-guard-and-pr-check.md) | tech-lead | 2026-12-12 |
 | [Gates and approvals](gates-and-approvals.md) | tech-lead | 2026-12-09 |
-| [Install, upgrade and release](install-upgrade-release.md) | tech-lead | 2026-12-09 |
+| [Install, upgrade and release](install-upgrade-release.md) | tech-lead | 2026-12-14 |
 | [Request to work item](request-to-work-item.md) | tech-lead | 2026-12-09 |
 <!-- /oomm:index -->
