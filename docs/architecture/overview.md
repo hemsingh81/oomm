@@ -1,7 +1,7 @@
 ---
 title: Architecture overview
 owner: tech-lead
-last_reviewed: 2026-12-10
+last_reviewed: 2026-12-12
 sources: install.sh, bin/oomm.js, template/.oomm/, template/.agents/skills/, template/.github/workflows/oomm.yml, template/AGENTS.md, .github/workflows/release.yml
 status: draft
 ---

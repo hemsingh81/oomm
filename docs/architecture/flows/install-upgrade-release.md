@@ -2,7 +2,7 @@
 id: install-upgrade-release
 title: Install, upgrade and release
 owner: tech-lead
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-14
 sources: install.sh, bin/oomm.js, package.json, .github/workflows/release.yml, template/.oomm/oomm.sh, template/.oomm/tools.sh, template/.oomm/lib.sh, template/.oomm/generated.txt
 status: draft
 ---

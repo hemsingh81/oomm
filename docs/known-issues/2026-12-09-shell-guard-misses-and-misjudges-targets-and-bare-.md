@@ -13,8 +13,9 @@ sources: template/.oomm/hooks/guard-bash.sh
 # Known issue: Shell guard misses links made by other programs in the same command
 
 ## What happens
-The list began as eight items on `main` (v1.2.8). `docs/work/2026-12-10-guard-gaps/` and
-`docs/work/2026-12-10-guard-rest/` fixed or now refuse every numbered item (lists below). What's left:
+The list began as eight items on `main` (v1.2.8). `docs/work/2026-12-10-guard-gaps/`,
+`docs/work/2026-12-10-guard-rest/` and `docs/work/2026-12-12-guard-runtime/` fixed or now refuse every
+numbered item and the issues split off from it (lists below). What's left:
 
 - **Links made by other programs.** A write through a symlink made in the same command by `tar`, `unzip`,
   `rsync`, `git clone`, a script, or `cp -R`/`-a` of a folder holding links. The guard looks at the file
@@ -24,11 +25,45 @@ The list began as eight items on `main` (v1.2.8). `docs/work/2026-12-10-guard-ga
   the file it shares.
 - **Relative folder names after a `cd`** (item 10) other than `.`, `..`, `docs`, `work` or an item id count
   as "could be any file": refused while code may not change, allowed once it may.
-- **Programs and interpreters** aren't parsed, by design. Separate known issues cover some of the cases:
-  `2026-12-11-shell-guard-a-target-made-when-the-command-runs.md`,
-  `2026-12-11-shell-guard-bash-c-and-sh-c-strings-are-not-read.md`,
-  `2026-12-11-shell-guard-find-delete-and-find-exec-rm-are-not-p.md`,
-  `2026-12-11-shell-guard-git-stash-push-is-not-checked.md`.
+- **Programs and interpreters** aren't parsed, by design: a pipe into a shell (`… | sh`), a script file
+  (`bash x.sh`, `bash -s < x.sh`), `python -c`, `node -e` and the like (Q5 of
+  `docs/work/2026-12-12-guard-runtime/`). Shell `-c` strings and heredocs fed to a shell are read.
+- **Other programs that run a command** (`chronic`, `ionice`, `flock`, `caffeinate`, `watch`, `parallel`)
+  aren't read as wrappers: the command after them is not judged.
+- **A run-time value that climbs back with `..`** after an absolute folder outside the repository
+  (`echo x > "/tmp/$f"` with `f=../<repository>/…` set outside the command): such a name is taken to stay in
+  that folder and is allowed (Q1 (a) of `docs/work/2026-12-12-guard-runtime/`).
+- **The output of file-listing commands** (`sed -i … $(grep -rl old src)`, `git ls-files '*.js' | xargs
+  sed -i ''`) isn't read: it is a name made when the command runs, refused in every phase when it could be a
+  `work.md`. Use a glob or `find … -exec`, which the guard judges by what they match (Q3 (a); reading it is
+  `docs/improvements/2026-12-12-shell-guard-read-the-output-of-file-listing-comman.md`).
+- **`rsync`** isn't read as a write: its destination isn't judged, also as `find … -exec rsync … {}`.
+- **Functions from the shell profile**: the guard only sees the command, so a name on its allow-list of
+  commands that can't set variables could be a function the user's profile defines (RVM's `cd`, lazy `npm`
+  or `node` loaders, zsh `chpwd` hooks run by `cd`). Such a function could change a variable the guard
+  thinks it knows. A profile lives outside the repository, so the guard doesn't stop an edit to one.
+
+### Fixed or refused by docs/work/2026-12-12-guard-runtime/
+20. **A redirect inside `"$(…)"`**: command substitutions, quoted or not, are read as commands.
+21. **`<<` inside arithmetic, quotes, a here-string or a comment** no longer hides the lines after it.
+22. **`find -delete`, `-exec`, `-ok` and `-fprint`** are judged by the files `find` could match.
+23. **`git stash` push** is judged by the files it rewrites (and, with `-u`/`-a`, removes).
+24. **Shell `-c` strings and heredocs fed to a shell** are read as commands; one the guard can't read
+    (`bash -c "$CMD"`, `$'…'` with escapes, more than three nested shells) is refused in every phase.
+25. **Targets made when the command runs.** Values the guard can know are worked out (a variable set once
+    in the command where it is surely set, for the uses after it, in `$(…)` and `bash -c` strings too,
+    `$TMPDIR`, `$PWD`, `$(pwd)`, `$(mktemp)`, values without `/`, `for` loops over plain
+    words or globs, one word at a time; a value counts only while every command before the use is on an
+    allow-list of commands that can't set shell variables, so an array element, a nameref, `${f:=…}`, a
+    `trap`, a function or an alias can't change it unseen; a `trap` action is read as commands); any other, and a `~` or `$HOME` the guard can't place, is judged by
+    its last part: refused in every phase when it could be a
+    `work.md` or a folder holding work items, otherwise code.
+26. **`xargs`, `nohup` and wrappers with options** (`nice -n 5`, `timeout 5`, `sudo -u x`, `env -i`,
+    `command -p`, `time -p`, `stdbuf -oL`, `exec -a`, bundles such as `env -iu X` or `sudo -nu root`, and long options with a value such as `sudo --user
+    root` or `timeout --signal KILL 5`), also named by a path (`/usr/bin/env`, `/usr/bin/xargs`) or spelled
+    `\nohup`, no longer hide the command after them. `env -S'…'`, `-iS` and `--split-string` strings are read.
+27. **Over 1,000 paths** (a big patch, a stash, a `find`): exempt paths and untracked ignored ones no longer
+    count as code.
 
 ### Fixed or refused by docs/work/2026-12-10-guard-rest/
 5. **A `cd` the guard can't see.** Every `eval` is refused in every phase. So is a command name made when
