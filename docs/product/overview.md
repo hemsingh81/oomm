@@ -1,7 +1,7 @@
 ---
 title: Product overview
 owner: product-owner
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-14
 sources: README.md, SETUP.md, USE-CASES.md, template/AGENTS.md, template/.oomm/PROCESS.md, template/.oomm/TOOLS.md, template/.oomm/config.json, template/.oomm/presets/, package.json
 status: draft
 ---
@@ -9,7 +9,7 @@ status: draft
 # Product overview
 
 ## What it is
-Oomm (npm package `oomm-ai-kit`, version 1.2.8: `package.json:3`, `template/.oomm/VERSION`) is a set of
+Oomm (npm package `oomm-ai-kit`, version 1.2.9: `package.json:3`, `template/.oomm/VERSION`) is a set of
 files added to a git repository that makes AI coding assistants follow one engineering process and keep
 one shared memory in the repository (`README.md:3-8`). It is a bash 3.2+ and `jq` engine
 (`template/.oomm/oomm.sh`, `template/.oomm/lib.sh:3`), instructions read by every assistant
