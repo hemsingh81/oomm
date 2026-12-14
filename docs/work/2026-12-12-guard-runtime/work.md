@@ -3,12 +3,12 @@ id: 2026-12-12-guard-runtime
 title: Shell guard: run-time targets, bash -c, find -delete, git stash, quoted substitutions, << in arithmetic, nohup/xargs
 tier: bug   # one of the tiers enabled in .oomm/config.json
 branch: bug/2026-12-12-guard-runtime
-phase: release   # one of the tier's phases, or done
+phase: done   # one of the tier's phases, or done
 parent: none   # the initiative this belongs to, if any
 ticket: none   # its Jira / GitHub / Azure Boards ticket; set by oomm.sh new --ticket, import or tracker link
 requested_by: Hem Singh <hemsingh81@gmail.com>
 owner: Hem Singh <hemsingh81@gmail.com>   # who is driving it now
-waiting_on: Hem Singh: approve release   # who or what it is blocked on, e.g. "product-owner: approve spec"
+waiting_on:    # who or what it is blocked on, e.g. "product-owner: approve spec"
 created: 2026-12-11   # last activity = last row of log.md
 # Approvals. Recorded by .oomm/oomm.sh approve, which checks the approver's role.
 discovery_approved: false
@@ -23,8 +23,8 @@ impl_plan_approved: false
 impl_plan_approved_by:
 qa_approved: false
 qa_approved_by:
-release_approved: false
-release_approved_by: 
+release_approved: true
+release_approved_by: Hem Singh <hemsingh81@gmail.com> on 2026-12-14
 # Emergency only (oomm.sh expedite): approvals before implement were deferred and must be confirmed.
 expedited: false
 expedite_confirmed_by:
@@ -52,8 +52,8 @@ expedite_confirmed_by:
 ## Handoff
 <!-- Rewritten (not appended) whenever someone stops working on this item. The next person,
      or the next AI session, starts here. -->
-- **State:** Phase release since 2026-12-14. Last: QA passed (qa.md): 142 rows, full suite, no defects.
-- **Next step:** Hem approves the release (release.md); then merge PR #34, push main, tag v1.2.9 so the release workflow publishes to npm; remove the fixed known-issue entries per the register\'s rule, with Hem told first.
+- **State:** Phase done since 2026-12-14. Last: Approved by Hem Singh <hemsingh81@gmail.com>: "Approve the release".
+- **Next step:** None: done.
 - **Open questions:** none
 - **Watch out for:** nothing yet
 
